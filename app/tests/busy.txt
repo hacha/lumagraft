@@ -1,0 +1,27 @@
+# A busy picture still reaches the camera: fine waves, colours apart, repeated, coloured
+wait 300
+spin K1 1800
+expect v00 2000
+spin K3 400
+expect v02 480
+tapkey 6
+turn K1 10
+turn K2 10
+tapkey 5
+tapkey 7
+# (r, g: spun past 0 they stop there, so g twice)
+spin K1 300
+expect v20 252
+spin K2 -300
+expect v21 0
+spin K2 -300
+expect v21 -252
+wait 1000
+expect flat 0
+expect vlost 0
+wait 2000
+expect vlost 0
+expect vframes 1
+shot busy.png
+expect fine 1
+expect fails 0

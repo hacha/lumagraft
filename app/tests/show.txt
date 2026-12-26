@@ -1,0 +1,153 @@
+# GLO's second page: what goes over the picture, on the FM-1's screen, never into the picture itself: the frame rates (2)
+# and the load (4). Kept over a restart, and not a part of a patch
+wait 300
+expect show 0
+expect patchkeep 0
+tap GLO
+expect face 4
+tap GLO
+expect face 5
+expect showsel 1
+# SELECT and the white keys choose, OCT+ turns it on or off
+turn SELECT 1
+expect showsel 2
+turn SELECT 5
+expect showsel 2
+tap OCT+
+expect show 4
+tapkey 0
+expect showsel 1
+expect show 4
+tap OCT+
+expect show 6
+tap OCT+
+expect show 4
+tap OCT+
+expect show 6
+# a key with no row
+tapkey 4
+expect showsel 1
+# no key, knob or ALGORITHM reaches the chain from here
+expect v00 200
+turn K1 5
+turn ALGO 2
+tapkey 3
+tapkey 9
+expect v00 200
+expect n 3
+expect pick 0
+expect face 5
+expect patchchanged 0
+# SAVE: the slots, and nothing saved yet; HOME, EDIT close
+tap SAVE
+expect face 4
+expect slots 0
+tap GLO
+tap HOME
+expect face 0
+tap GLO
+tap GLO
+tap EDIT
+expect face 0
+expect undos 0
+tap GLO
+tap GLO
+tap SEQ
+expect face 2
+tap SEQ
+# a question on the first page is taken back by GLO
+tap SAVE
+tap SAVE
+wait 100
+expect slots 1
+tap GLO
+tap OCT-
+expect slotask 1
+tap GLO
+expect face 5
+tap GLO
+expect face 4
+expect slotask 0
+tap OCT-
+expect slotask 1
+expect slots 1
+tap HOME
+# kept over a restart, the slot too, whichever came last
+reboot
+wait 200
+expect show 6
+expect slot 1
+expect face 0
+tap GLO
+tap GLO
+tap OCT+
+expect show 4
+reboot
+expect show 4
+expect slot 1
+# a load does not change it
+tap GLO
+tap OCT+
+wait 100
+expect show 4
+expect patchchanged 0
+# the picture itself has nothing of it: a shape stands still, both on or off
+tap GLO
+tap GLO
+tap OCT+
+expect show 6
+tap HOME
+turn PRESET 2
+wait 100
+expect buf 2
+expect keep 0
+# (the simulator is faster than the second the figures are made in: given ones)
+figures 13400602 1033 300
+wait 1200
+expect over 36
+shot show-on.png
+expect changed 0
+tap GLO
+tap GLO
+tapkey 0
+tap OCT+
+tapkey 2
+tap OCT+
+expect show 0
+wait 1200
+expect over 0
+shot show-off.png
+expect changed 0
+expect fails 0
+expect mixed 0
+expect unfree 0
+# a screen that takes its time: changed three times before it may be written, the last is kept
+slowlcd 40
+tap OCT+
+tap OCT+
+tap OCT+
+expect show 4
+wait 500
+slowlcd 0
+reboot
+expect show 4
+# the journal gone (nothing was ever saved there): neither; begun with the first change
+data_erase 0xCF000
+reboot
+expect show 0
+expect slot 1
+tap GLO
+tap GLO
+tap OCT+
+wait 100
+expect data.0xCF004 226
+reboot
+expect show 2
+expect slot 1
+# a build had the tempo there too (1): that is not looked at
+data_write 0xCF005 E1
+reboot
+expect show 0
+data_write 0xCF006 E5
+reboot
+expect show 4

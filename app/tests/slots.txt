@@ -1,0 +1,160 @@
+# Four slots for the whole patch: GLO or SAVE opens their page, OCT+ loads, SAVE saves
+wait 600
+expect slot 0
+expect slots 0
+tap GLO
+expect face 4
+expect slotsel 1
+# an empty slot: nothing happens
+tap OCT+
+expect face 4
+expect n 3
+# SELECT and white keys 1..4 choose; nothing on the page reaches the chain
+turn SELECT 9
+expect slotsel 5
+turn SELECT -1
+expect slotsel 4
+turn SELECT -9
+expect slotsel 1
+tapkey 2
+expect slotsel 2
+tapkey 8
+turn K1 3
+turn ALGO 1
+tapkey 3
+tap FX
+expect slotsel 2
+expect n 3
+expect focus 0
+expect v00 200
+expect pick 0
+expect o0 0
+tap SAVE
+wait 100
+expect face 0
+expect slot 2
+expect slots 2
+expect patchkeep 0
+# HOME and EDIT close the page; GLO turns it over, and back
+tap GLO
+tap GLO
+expect face 5
+tap GLO
+expect face 4
+tap HOME
+expect face 0
+tap GLO
+tap EDIT
+expect face 0
+expect patchchanged 0
+# change the patch and save it in slot 1 (at 130 BPM, o2 sent out)
+turn K1 9
+tapkey 0
+turn PRESET 2
+tap REC
+press PLAY
+turn ALGO 10
+release PLAY
+wait 100
+expect patchchanged 1
+expect bpm 1300
+# SAVE opens on the slot in use
+tap SAVE
+expect face 4
+expect slotsel 2
+tapkey 0
+tap SAVE
+wait 100
+expect slot 1
+expect slots 3
+# load slot 2: the tempo stays, the screen goes to the buffer sent out, no undos
+tap GLO
+turn SELECT 1
+tap OCT+
+wait 50
+expect face 0
+expect slot 2
+expect v00 200
+expect bpm 1300
+expect out 0
+expect buf 0
+expect n 3
+expect undos 0
+expect back 1
+# EDIT right after: the whole patch before, and its slot
+tap EDIT
+wait 50
+expect slot 1
+expect out 2
+expect buf 2
+expect n 1
+expect back 0
+# until something is changed: a knob
+tap GLO
+turn SELECT 1
+tap OCT+
+wait 50
+press PLAY
+turn ALGO -10
+release PLAY
+expect bpm 1200
+expect patchchanged 0
+expect back 1
+turn K1 1
+expect back 0
+# a node
+tap GLO
+tap OCT+
+expect back 1
+tapkey 0
+expect back 0
+tap EDIT
+expect n 3
+expect slot 2
+# a list
+tap GLO
+tap OCT+
+expect back 1
+tap SEQ
+key 0 down
+turn K1 2
+key 0 up
+expect back 0
+tap HOME
+# an LFO
+tap GLO
+tap OCT+
+expect back 1
+tap LFO
+turn K1 1
+expect back 0
+tap HOME
+# off and on
+tap GLO
+tap OCT+
+turn SELECT 2
+expect back 1
+tap FX
+expect o2 1
+expect back 0
+# SAVE, SAVE saves to the slot in use
+tap SAVE
+tap SAVE
+wait 100
+expect slot 2
+expect patchkeep 0
+turn K1 9
+expect patchchanged 1
+# a restart: the slot used last, with its tempo (slot 2 was saved at 120)
+press PLAY
+turn ALGO 20
+release PLAY
+reboot
+wait 300
+expect slot 2
+expect bpm 1200
+expect patchchanged 0
+expect undos 0
+expect back 0
+expect fine 1
+expect fails 0

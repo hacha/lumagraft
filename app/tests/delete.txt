@@ -1,0 +1,181 @@
+# OCT- on the slots' page: once asks, again deletes the chosen slot. Slot S copy C is at 0xB7000 + (S*2+C) * 0x3000,
+# its header first
+wait 300
+# an empty slot: there is nothing to ask
+tap GLO
+expect slotsel 1
+tap OCT-
+expect slotask 0
+expect face 4
+# slot 1 saved twice (both copies), slot 2 once, slot 3 once
+tap SAVE
+wait 100
+turn K1 3
+tap SAVE
+tap SAVE
+wait 100
+expect slot 1
+turn K1 5
+tap GLO
+tapkey 2
+tap SAVE
+wait 100
+turn K1 7
+tap GLO
+tapkey 4
+tap SAVE
+wait 100
+expect slot 3
+expect slots 7
+expect patchkeep 0
+# once: it asks, nothing is gone
+tap GLO
+expect slotsel 3
+tap OCT-
+expect slotask 1
+wait 100
+shot delete-ask.png
+expect slots 7
+# any other button is a no, and does nothing else: OCT+ does not load, SAVE does not save
+tap OCT+
+expect slotask 0
+expect face 4
+expect back 0
+tap OCT-
+expect slotask 1
+tap SAVE
+wait 100
+expect slotask 0
+expect face 4
+tap OCT-
+tap GLO
+expect slotask 0
+expect face 5
+tap GLO
+expect face 4
+expect slotask 0
+tap OCT-
+tap PLAY
+expect slotask 0
+wait 2500
+# another slot chosen: a no as well (by SELECT, by a key), and the next OCT- asks again
+tap OCT-
+turn SELECT -1
+expect slotsel 2
+expect slotask 0
+tap OCT-
+expect slotask 1
+tapkey 0
+expect slotsel 1
+expect slotask 0
+# the page closed and opened again
+tap OCT-
+expect slotask 1
+tap HOME
+expect face 0
+expect slotask 0
+tap GLO
+expect slotask 0
+tap OCT-
+tap SEQ
+expect face 2
+tap GLO
+expect slotask 0
+expect slots 7
+# (LFO too)
+tap OCT-
+tap LFO
+expect face 1
+tap GLO
+expect slotask 0
+wait 100
+expect slots 7
+# twice: slot 1 is gone, both its copies; the page stays, so do the others and the patch
+tapkey 0
+expect data.0xB7000 76
+expect data.0xBA000 76
+tap OCT-
+tap OCT-
+wait 100
+expect slotask 0
+expect slots 6
+expect face 4
+expect slotsel 1
+expect data.0xB7000 255
+expect data.0xBA000 255
+expect slot 3
+shot delete-done.png
+# a third OCT-: empty now
+tap OCT-
+expect slotask 0
+expect slots 6
+tap HOME
+# the slot in use: the patch plays on, in no slot
+tap GLO
+expect slotsel 3
+tap OCT-
+tap OCT-
+wait 100
+expect slots 2
+expect slot 0
+tap HOME
+expect fine 1
+# (the tempo was tapped once: nothing else is another)
+expect v00 215
+# a start: of the slots still there the one used last
+reboot
+wait 100
+expect slot 2
+expect v00 208
+# EDIT after a load, the slot it came from deleted meanwhile: the patch comes back, in no slot
+turn K1 4
+tap SAVE
+tapkey 0
+tap SAVE
+wait 100
+expect slot 1
+expect slots 3
+expect patchkeep 0
+tap GLO
+tapkey 2
+tap OCT+
+wait 50
+expect slot 2
+expect back 1
+tap GLO
+tapkey 0
+tap OCT-
+tap OCT-
+wait 100
+expect slots 2
+expect slot 2
+tap HOME
+expect back 1
+tap EDIT
+wait 50
+expect slot 0
+expect patchchanged 0
+# the last one: a start as new
+tap GLO
+tapkey 2
+tap OCT-
+tap OCT-
+wait 100
+expect slots 0
+reboot
+wait 100
+expect slot 0
+expect slots 0
+expect n 3
+expect v00 200
+# a save after that is there again
+tap SAVE
+tap SAVE
+wait 100
+expect slot 1
+expect slots 1
+reboot
+wait 100
+expect slot 1
+expect fine 1
+expect fails 0

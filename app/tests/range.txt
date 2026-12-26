@@ -1,0 +1,191 @@
+# An LFO's range, FROM and TO, on the shape's radius (0.30 here, 0 .. 1.27)
+wait 300
+turn PRESET 2
+tap LFO
+turn ALGO 1
+expect target 1
+expect a01 30
+expect b01 30
+# FORM on for the first time: a range around the value
+turn K1 1
+expect a01 10
+expect b01 50
+# each end by itself
+turn K3 -5
+turn K4 10
+expect a01 5
+expect b01 60
+wait 370
+expect x01 >4
+expect x01 <61
+wait 370
+expect x01 >4
+expect x01 <61
+wait 370
+expect x01 >4
+expect x01 <61
+wait 370
+expect x01 >4
+expect x01 <61
+wait 370
+expect x01 >4
+expect x01 <61
+# SEL held: both, evenly around the knob
+press SEL
+turn K3 -1
+expect a01 4
+expect b01 56
+turn K4 -6
+expect a01 10
+expect b01 50
+release SEL
+# the range goes with the knob
+tap HOME
+turn K2 10
+expect v01 40
+expect a01 20
+expect b01 60
+wait 300
+wait 370
+expect x01 >19
+expect x01 <61
+wait 370
+expect x01 >19
+expect x01 <61
+wait 370
+expect x01 >19
+expect x01 <61
+wait 370
+expect x01 >19
+expect x01 <61
+wait 370
+expect x01 >19
+expect x01 <61
+turn K2 -10
+expect a01 10
+expect b01 50
+# the other forms stay between them too (TRI, RANDOM, DRIFT)
+tap LFO
+turn K1 1
+wait 370
+expect x01 >9
+expect x01 <51
+wait 370
+expect x01 >9
+expect x01 <51
+wait 370
+expect x01 >9
+expect x01 <51
+wait 370
+expect x01 >9
+expect x01 <51
+turn K1 3
+expect f01 5
+wait 700
+expect x01 >9
+expect x01 <51
+wait 700
+expect x01 >9
+expect x01 <51
+wait 700
+expect x01 >9
+expect x01 <51
+wait 700
+expect x01 >9
+expect x01 <51
+turn K1 1
+expect f01 6
+wait 700
+expect x01 >9
+expect x01 <51
+wait 700
+expect x01 >9
+expect x01 <51
+wait 700
+expect x01 >9
+expect x01 <51
+wait 700
+expect x01 >9
+expect x01 <51
+turn K1 -5
+expect f01 1
+# the limits: FROM at the knob's lowest, then the knob goes down; a click up acts at once
+press SEL
+spin K3 -100
+release SEL
+expect a01 0
+expect b01 60
+tap HOME
+turn K2 -20
+expect v01 10
+expect a01 0
+expect b01 40
+tap LFO
+turn K3 1
+expect a01 1
+spin K4 200
+expect b01 127
+spin K4 -1
+expect b01 126
+# FROM above TO: RAMP goes from FROM down to TO over its bar
+spin K3 99
+spin K4 -106
+expect a01 100
+expect b01 20
+turn K1 2
+expect f01 3
+press PLAY
+wait 40
+release PLAY
+wait 208
+expect x01 >80
+expect x01 <101
+wait 1600
+expect x01 >19
+expect x01 <35
+# OFF gives the value back; on again, the range is still there
+turn K1 -3
+expect f01 0
+wait 100
+expect x01 10
+expect v01 10
+turn K1 1
+expect a01 100
+expect b01 20
+# on top of a list the range goes with the step: 0.05 to each side, SQUARE, steps 0.40 and 0.20
+tap HOME
+turn K2 20
+expect v01 30
+tap LFO
+press SEL
+turn K4 -5
+release SEL
+expect a01 25
+expect b01 35
+turn K1 3
+expect f01 4
+tap SEQ
+key 0 down
+turn K2 10
+key 0 up
+key 2 down
+turn K2 -10
+key 2 up
+wait 50
+expect l01 2
+expect q0101 40
+expect q0102 20
+expect v01 30
+press PLAY
+wait 40
+release PLAY
+wait 208
+expect x01 45
+wait 500
+expect x01 25
+wait 500
+expect x01 35
+wait 500
+expect x01 15
+expect fine 1
+expect fails 0

@@ -1,0 +1,156 @@
+# SEQ: the knob touched last as a list of values, a white key held and a knob turned to set a step
+turn PRESET 2
+wait 300
+tap SEQ
+expect face 2
+expect target 0
+turn ALGO 1
+expect target 1
+expect v01 30
+key 0 down
+turn K2 5
+key 0 up
+wait 50
+expect l01 1
+expect q0101 35
+expect l00 0
+key 4 down
+turn K2 -5
+key 4 up
+wait 50
+expect l01 3
+expect q0101 35
+expect q0102 30
+expect q0103 25
+expect v01 30
+# OCT+ OCT-: a step more (as the last one) or less; none left: no list
+tap OCT+
+expect l01 4
+expect q0104 25
+tap OCT-
+expect l01 3
+tap OCT-
+tap OCT-
+tap OCT-
+expect l01 0
+tap OCT-
+expect l01 0
+expect n 1
+key 0 down
+turn K2 5
+key 0 up
+key 4 down
+turn K2 -5
+key 4 up
+wait 50
+expect l01 3
+# the knob itself moves the whole list
+tap HOME
+expect face 0
+turn K2 5
+expect v01 35
+expect q0101 40
+expect q0102 35
+expect q0103 30
+# each knob has its own length
+tap SEQ
+turn ALGO 1
+expect target 2
+key 12 down
+turn K3 3
+key 12 up
+wait 50
+expect l02 8
+expect l01 3
+tap OCT-
+tap OCT-
+tap OCT-
+tap OCT-
+tap OCT-
+tap OCT-
+tap OCT-
+tap OCT-
+expect l02 0
+turn ALGO -1
+expect target 1
+# one tap: the beat starts here; a step a beat (500 ms at 120 BPM)
+wait 500
+press PLAY
+wait 40
+release PLAY
+wait 208
+expect x01 40
+wait 500
+expect x01 35
+wait 500
+expect x01 30
+wait 500
+expect x01 40
+# K1 with no step held: fast. Two steps a beat
+turn K1 2
+wait 2000
+press PLAY
+wait 40
+release PLAY
+wait 83
+expect x01 40
+wait 250
+expect x01 35
+wait 250
+expect x01 30
+turn K1 -2
+# K2 and K4: smooth and offset by 0.01 a click, further when turned fast; to 1.00 and to 0.99
+expect s01 0
+turn K2 1 300
+expect s01 1
+turn K2 34 100
+expect s01 35
+wait 400
+turn K2 -1
+expect s01 34
+wait 400
+turn K2 20 10
+expect s01 100
+wait 400
+turn K4 1 300
+expect h01 1
+turn K4 6 100
+expect h01 7
+turn K4 40 10
+expect h01 99
+wait 400
+turn K4 -40 10
+expect h01 0
+wait 400
+turn K2 -40 10
+expect s01 0
+# an ease with no smooth: all the way smooth
+turn K3 1
+expect s01 100
+turn K3 -1
+wait 400
+turn K2 -40 10
+expect s01 0
+# an LFO on top: SQUARE, a bar long, up for two beats and down for two (first 0.20 to each side of the knob)
+tap LFO
+expect face 1
+expect target 1
+turn K1 4
+expect f01 4
+expect a01 15
+expect b01 55
+wait 2000
+press PLAY
+wait 40
+release PLAY
+wait 208
+expect x01 60
+wait 500
+expect x01 55
+wait 500
+expect x01 10
+wait 500
+expect x01 20
+expect v01 35
+expect fine 1
+expect fails 0

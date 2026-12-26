@@ -1,0 +1,60 @@
+# The tempo: PLAY held and SELECT (0.1) or ALGORITHM (1 BPM), or PLAY tapped in time
+wait 300
+expect bpm 1200
+press PLAY
+turn SELECT 5
+expect bpm 1205
+turn ALGO 3
+expect bpm 1235
+turn SELECT -2
+expect bpm 1233
+release PLAY
+wait 50
+expect bpm 1233
+# 40 to 240
+press PLAY
+spin ALGO -100
+wait 50
+expect bpm 400
+spin ALGO 300
+wait 50
+expect bpm 2400
+spin ALGO -120
+wait 50
+expect bpm 1200
+release PLAY
+wait 50
+# 400 ms after a tap, a hold with turning is no tap
+press PLAY
+wait 40
+release PLAY
+wait 356
+press PLAY
+turn SELECT 1
+turn SELECT -1
+release PLAY
+wait 50
+expect bpm 1200
+# pressed longer than 600 ms: no tap
+wait 1000
+press PLAY
+wait 40
+release PLAY
+wait 356
+press PLAY
+wait 700
+release PLAY
+wait 50
+expect bpm 1200
+# two taps 400 ms apart: 150 BPM, when the second is let go
+wait 2000
+press PLAY
+wait 40
+release PLAY
+wait 356
+press PLAY
+wait 40
+expect bpm 1200
+release PLAY
+wait 50
+expect bpm 1500

@@ -1,0 +1,67 @@
+# Four buffers: PRESET chooses the one worked on, REC sends it out, any chain can read any of them
+wait 300
+expect buf 0
+expect out 0
+expect used 1
+turn PRESET 1
+expect buf 1
+expect out 0
+expect n 1
+expect used 3
+tap REC
+expect out 1
+expect used 2
+turn PRESET 5
+expect buf 3
+turn PRESET -5
+expect buf 0
+expect used 3
+tap REC
+expect used 1
+# o0 reads o2, then o2 reads o3: all of them are drawn
+tapkey 1
+tapkey 16
+expect t0 9
+expect used 5
+turn PRESET 2
+tapkey 18
+expect t0 10
+turn PRESET -2
+expect out 0
+expect used 13
+# a buffer reading itself keeps what it has
+tapkey 12
+expect t0 7
+expect n 3
+turn SELECT 2
+expect focus 2
+expect end 0
+tap OCT-
+expect n 1
+wait 100
+expect used 1
+expect flat 0
+expect keep 0
+wait 500
+expect changed 0
+# darker every frame: black
+tapkey 5
+tapkey 0
+spin K1 -100
+expect v10 0
+spin K1 -52
+expect v10 -52
+wait 4000
+expect brightest 0
+# two buffers reading each other
+tap EDIT
+tapkey 1
+tapkey 14
+expect t0 8
+turn PRESET 1
+tapkey 12
+expect t0 7
+wait 500
+expect used 3
+expect fine 1
+expect fails 0

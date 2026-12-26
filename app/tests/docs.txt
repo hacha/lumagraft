@@ -1,0 +1,152 @@
+# The manual's screens (app/docs/img), and what they show: ./build.sh --host, then
+#   app/build/host/lumagraft_host app/tests/docs.txt OUT_DIR
+wait 2500
+expect flat 0
+expect n 3
+shot screen-first.png
+# a group's list
+tapkey 3
+expect face 3
+wait 60
+shot screen-kinds.png
+tapkey 9
+wait 300
+expect n 4
+shot screen-playing.png
+# it goes again, a scroll in its place
+tap OCT-
+tapkey 11
+wait 300
+expect n 4
+# an empty place after the focus, and a kind picked for it: not in the picture yet
+tap OCT+
+wait 60
+shot screen-place.png
+tapkey 5
+turn ALGO 1
+wait 60
+expect pick 1
+shot screen-pick.png
+tap OCT-
+expect pick 0
+# a branch: a shape laid over the picture
+turn SELECT 9
+turn SELECT -1
+tapkey 8
+tapkey 2
+wait 300
+expect n 7
+shot screen-branch.png
+# SEQ: four steps of the first node's freq, far apart, the third held
+turn SELECT -20
+expect focus 0
+spin K1 -50
+turn K1 1
+tap SEQ
+wait 60
+expect face 2
+expect target 0
+shot screen-seq-empty.png
+key 2 down
+spin K1 850
+key 2 up
+key 4 down
+spin K1 250
+key 4 up
+key 6 down
+spin K1 1900
+key 6 up
+wait 60
+expect l00 4
+shot screen-seq.png
+key 4 down
+wait 60
+shot screen-seq-step.png
+turn K1 1
+key 4 up
+# the LFO of another knob, and the bars of the node with both
+tap LFO
+expect face 1
+turn ALGO 1
+expect target 1
+turn K1 1
+wait 60
+expect f01 1
+shot screen-lfo.png
+tap HOME
+wait 200
+shot screen-knobs.png
+# the slots, two in use
+tap SAVE
+tap SAVE
+wait 300
+turn SELECT 2
+tap FX
+tap GLO
+turn SELECT 1
+tap SAVE
+wait 300
+tap GLO
+wait 1500
+expect face 4
+shot screen-slots.png
+# the second page, and the figures over the picture (as an example: given ones)
+tap GLO
+expect face 5
+wait 60
+shot screen-show.png
+tap OCT+
+tapkey 2
+tap OCT+
+figures 13400602 1033 300
+wait 100
+tap HOME
+expect face 0
+expect over 36
+wait 100
+shot screen-load.png
+tap GLO
+tap GLO
+tapkey 0
+tap OCT+
+tapkey 2
+tap OCT+
+expect show 0
+tap HOME
+expect face 0
+expect over 0
+# the tempo while PLAY is held
+press PLAY
+turn SELECT 5
+wait 100
+shot screen-tempo.png
+release PLAY
+# feedback: o2's triangle going across, screened with its own last picture, a little darker and larger each time
+wait 1300
+turn PRESET 2
+wait 100
+expect n 1
+tapkey 3
+tapkey 11
+spin K1 -50
+spin K2 -50
+spin K3 30
+tapkey 8
+tapkey 11
+expect n 4
+tapkey 1
+tapkey 16
+expect n 4
+tapkey 5
+tapkey 0
+spin K1 -40
+spin K1 -4
+tapkey 3
+tapkey 2
+spin K1 -45
+expect n 6
+wait 3000
+expect flat 0
+shot screen-feedback.png
+expect fine 1
+expect fails 0

@@ -1,0 +1,379 @@
+# Old saves are read in the knobs' units of today. First version 1 (the knobs places 0..127, a depth for the LFO, a byte
+# a step), written into slot 1's first copy by hand (app.c: patch_pack, slot_hdr_t): the header, its patch 256 bytes on
+wait 200
+expect slot 0
+data_write 0xB7000 4C4750310100000001000000560000008D5A9FE0FFFFFFFFFFFFFFFFFFFFFF
+expect data_rc 0
+data_write 0xB701F FF22797032
+expect data_rc 0
+data_write 0xB7100 00004605040000000100406020004101022803050000000AF6001000020064
+expect data_rc 0
+data_write 0xB711F 20000000110003004060200000160004000600000000010001000500402800
+expect data_rc 0
+data_write 0xB713E 000001000400060005321E00000100030007000A141E0000
+expect data_rc 0
+reboot
+wait 100
+expect slot 1
+expect slots 1
+expect bpm 1350
+expect n 4
+# osc: freq (place 64), sync (96), offset (32); freq's LFO: SINE, 1/4, depth 40 (places 44 and 84); offset's list
+expect v00 600
+expect v01 52
+expect v02 160
+expect f00 1
+expect r00 2
+expect a00 284
+expect b00 1034
+expect l02 3
+expect q0201 210
+expect q0202 110
+expect q0203 160
+# rotate (100, 32), scale (64, 96, 32), kaleid's nSides (its sixth place after 1)
+expect t1 16
+expect v10 180
+expect v11 -103
+expect t2 17
+expect v20 100
+expect v21 202
+expect v22 49
+expect t3 21
+expect v30 7
+# the other buffers: noise, shape (a name's place, radius, smoothing), voronoi
+turn PRESET 1
+expect t0 1
+expect v00 151
+expect v01 20
+turn PRESET 1
+expect t0 4
+expect v00 5
+expect v01 50
+expect v02 11
+turn PRESET 1
+expect t0 3
+expect v00 2
+expect v01 7
+expect v02 30
+turn PRESET -3
+expect buf 0
+# saved again it is a version 5 save, in the other copy, and it reads the same
+expect data.0xB7004 1
+expect patchkeep 0
+tap SAVE
+tap SAVE
+wait 100
+expect data.0xBA004 5
+reboot
+wait 100
+expect patchchanged 0
+expect slot 1
+expect slots 1
+expect bpm 1350
+expect n 4
+# osc: freq (place 64), sync (96), offset (32); freq's LFO: SINE, 1/4, depth 40 (places 44 and 84); offset's list
+expect v00 600
+expect v01 52
+expect v02 160
+expect f00 1
+expect r00 2
+expect a00 284
+expect b00 1034
+expect l02 3
+expect q0201 210
+expect q0202 110
+expect q0203 160
+# rotate (100, 32), scale (64, 96, 32), kaleid's nSides (its sixth place after 1)
+expect t1 16
+expect v10 180
+expect v11 -103
+expect t2 17
+expect v20 100
+expect v21 202
+expect v22 49
+expect t3 21
+expect v30 7
+# the other buffers: noise, shape (a name's place, radius, smoothing), voronoi
+turn PRESET 1
+expect t0 1
+expect v00 151
+expect v01 20
+turn PRESET 1
+expect t0 4
+expect v00 5
+expect v01 50
+expect v02 11
+turn PRESET 1
+expect t0 3
+expect v00 2
+expect v01 7
+expect v02 30
+turn PRESET -3
+expect buf 0
+# Version 2, into slot 2's first copy; with no journal a start takes the newest save
+data_write 0xBD000 4C475031020000000A0000006E0000000951E147FFFFFFFFFFFFFFFFFFFFFF
+expect data_rc 0
+data_write 0xBD01F FFFD4FF7C4
+expect data_rc 0
+data_write 0xBD100 00008C0504000000010057032CFBC80022040398FF010103050000005D8132
+expect data_rc 0
+data_write 0xBD11F 00100002009D0011FC0013000300B7042C000025000400D504000100010005
+expect data_rc 0
+data_write 0xBD13E 000201D20400010004000600050032000502000300030007006800CC071E00
+expect data_rc 0
+data_write 0xBD15D 0002000800960021000040000900E80700
+expect data_rc 0
+data_erase 0xCF000
+reboot
+wait 100
+expect slots 3
+expect slot 2
+expect bpm 1420
+expect n 4
+# osc: freq (tenths then and now), sync -1.236 -> -1.24, offset; sync's LFO (SQUARE, 1/2), FROM -.104 and TO +.257
+# from it: -1.340, -.979 -> -.98; its list, steps -.047, +.153, 0: -1.283 -> -1.28, -1.083 -> -1.08, -1.24
+expect v00 855
+expect v01 -124
+expect v02 200
+expect f01 4
+expect r01 3
+expect a01 -134
+expect b01 -98
+expect l01 3
+expect q0101 -128
+expect q0102 -108
+expect q0103 -124
+# rotate's speed -1.007, pixelate 120.7 and 4.4, colorama 1.237
+expect t1 16
+expect v10 157
+expect v11 -101
+expect t2 18
+expect v20 121
+expect v21 4
+expect t3 37
+expect v30 124
+# noise 12.9 (twentieths) and 1.234; shape's smoothing .517; voronoi 5.20 (twentieths) and 1.996, noise1's offset
+# 1.65 (twentieths), modulate 2.024
+turn PRESET 1
+expect v00 129
+expect v01 123
+turn PRESET 1
+expect v00 5
+expect v01 50
+expect v02 52
+turn PRESET 1
+expect v00 52
+expect v01 200
+expect v02 30
+expect v10 150
+expect v11 165
+expect v20 202
+turn PRESET -3
+expect buf 0
+# saved again (version 5, in the other copy) it reads the same
+expect data.0xBD004 2
+expect patchkeep 0
+tap SAVE
+tap SAVE
+wait 100
+expect data.0xC0004 5
+reboot
+wait 100
+expect patchchanged 0
+expect slot 2
+expect bpm 1420
+expect n 4
+# osc: freq (tenths then and now), sync -1.236 -> -1.24, offset; sync's LFO (SQUARE, 1/2), FROM -.104 and TO +.257
+# from it: -1.340, -.979 -> -.98; its list, steps -.047, +.153, 0: -1.283 -> -1.28, -1.083 -> -1.08, -1.24
+expect v00 855
+expect v01 -124
+expect v02 200
+expect f01 4
+expect r01 3
+expect a01 -134
+expect b01 -98
+expect l01 3
+expect q0101 -128
+expect q0102 -108
+expect q0103 -124
+# rotate's speed -1.007, pixelate 120.7 and 4.4, colorama 1.237
+expect t1 16
+expect v10 157
+expect v11 -101
+expect t2 18
+expect v20 121
+expect v21 4
+expect t3 37
+expect v30 124
+# noise 12.9 (twentieths) and 1.234; shape's smoothing .517; voronoi 5.20 (twentieths) and 1.996, noise1's offset
+# 1.65 (twentieths), modulate 2.024
+turn PRESET 1
+expect v00 129
+expect v01 123
+turn PRESET 1
+expect v00 5
+expect v01 50
+expect v02 52
+turn PRESET 1
+expect v00 52
+expect v01 200
+expect v02 30
+expect v10 150
+expect v11 165
+expect v20 202
+turn PRESET -3
+expect buf 0
+# Version 3, into slot 3's first copy: smooth and offset were twentieths. freq's list: smooth .35, offset .15 (and
+# inOut, two steps); sync's: smooth 1.00, a step
+data_write 0xC3000 4C47503103000000140000004300000000EBBAE700FFFFFFFFFFFFFFFFFFFF
+expect data_rc 0
+data_write 0xC301F FFC038DE01
+expect data_rc 0
+data_write 0xC3100 00000005010000000100C8000A005000300207070403282701051400000001
+expect data_rc 0
+data_write 0xC311F 000100020064000A000001000400030001001E000100000100030004003200
+expect data_rc 0
+data_write 0xC313E 1E001E0000
+expect data_rc 0
+data_erase 0xCF000
+reboot
+wait 100
+expect slots 7
+expect slot 3
+expect bpm 1280
+expect n 1
+expect v00 200
+expect l00 2
+expect q0001 220
+expect q0002 180
+expect s00 35
+expect h00 15
+expect l01 1
+expect s01 100
+expect h01 0
+# saved again (version 5, in the other copy) it reads the same
+expect data.0xC3004 3
+expect patchkeep 0
+tap SAVE
+tap SAVE
+wait 100
+expect data.0xC6004 5
+reboot
+wait 100
+expect slot 3
+expect patchchanged 0
+expect s00 35
+expect h00 15
+wait 100
+expect fine 1
+expect fails 0
+# Version 4, into slot 4's first copy: GEOMETRY had aspect as its third kind (ratio)
+data_write 0xC9000 4C475031040000006400000091000000DDCC9FF400121316180140FFFFFFFF
+expect data_rc 0
+data_write 0xC901F FFADFFB519
+expect data_rc 0
+data_write 0xC9100 0000B004070400000100C8000A00500000120007004C00110104E6FF200003
+expect data_rc 0
+data_write 0xC911F 0523020C003C31130008001900140000160009000600000064000018000A00
+expect data_rc 0
+data_write 0xC913E 390000010005001D000A00004000060014000002010100020064000A000012
+expect data_rc 0
+data_write 0xC915D 000B00F4010003020400030001001E0001000012000C0014000017000D0032
+expect data_rc 0
+data_write 0xC917C 003500000000000001000300040032001E001E0000
+expect data_rc 0
+data_erase 0xCF000
+reboot
+wait 100
+expect slots 15
+expect slot 4
+expect n 7
+# aspect .76 (its LFO .50 .. 1.08, its list .76 1.06 .51) is a scale of yMult 1/.76, the LFO and the list with it
+expect t0 0
+expect t1 17
+expect v10 100
+expect v11 100
+expect v12 132
+expect f10 0
+expect f12 1
+expect r12 4
+expect a12 200
+expect b12 93
+expect l10 0
+expect l12 3
+expect q1201 132
+expect q1202 94
+expect q1203 196
+expect s12 35
+expect h12 12
+# the kinds after it, a place up: pixelate, kaleid, mirror
+expect t2 18
+expect v20 25
+expect t3 21
+expect v30 6
+expect t4 23
+expect v40 57
+# 5.00 and .20 are past yMult's ends; scroll
+turn PRESET 1
+expect n 2
+expect t1 17
+expect v12 25
+turn PRESET 1
+expect n 3
+expect t1 17
+expect v12 400
+expect t2 22
+expect v21 53
+turn PRESET -2
+expect buf 0
+shot old4.png
+# saved again (version 5, in the other copy) it reads the same
+expect data.0xC9004 4
+expect patchkeep 0
+tap SAVE
+tap SAVE
+wait 100
+expect data.0xCC004 5
+reboot
+wait 100
+expect patchchanged 0
+expect slot 4
+expect n 7
+# aspect .76 (its LFO .50 .. 1.08, its list .76 1.06 .51) is a scale of yMult 1/.76, the LFO and the list with it
+expect t0 0
+expect t1 17
+expect v10 100
+expect v11 100
+expect v12 132
+expect f10 0
+expect f12 1
+expect r12 4
+expect a12 200
+expect b12 93
+expect l10 0
+expect l12 3
+expect q1201 132
+expect q1202 94
+expect q1203 196
+expect s12 35
+expect h12 12
+# the kinds after it, a place up: pixelate, kaleid, mirror
+expect t2 18
+expect v20 25
+expect t3 21
+expect v30 6
+expect t4 23
+expect v40 57
+# 5.00 and .20 are past yMult's ends; scroll
+turn PRESET 1
+expect n 2
+expect t1 17
+expect v12 25
+turn PRESET 1
+expect n 3
+expect t1 17
+expect v12 400
+expect t2 22
+expect v21 53
+turn PRESET -2
+expect buf 0

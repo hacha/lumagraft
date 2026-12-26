@@ -1,0 +1,134 @@
+# The empty place past the last node ("+"): ALGORITHM there picks a new node
+wait 300
+turn SELECT 2
+expect focus 2
+expect end 0
+turn SELECT 3
+expect end 1
+expect focus 2
+expect n 3
+shot end.png
+# nothing to work on there
+turn K1 3
+expect v20 20
+tap OCT-
+tap FX
+expect o2 0
+tap LFO
+tap SEQ
+expect face 0
+press SEL
+turn SELECT -1
+release SEL
+expect end 1
+expect n 3
+expect t2 64
+expect undos 0
+# ALGORITHM: the first click shows the kind OCT+ would start with, further ones go along the group
+turn ALGO 1
+expect pick 1
+expect cand 16
+expect n 3
+turn ALGO 2
+expect cand 18
+# OCT-: back to the empty place
+tap OCT-
+expect pick 0
+expect end 1
+expect n 3
+# SELECT back: never mind, and on to the last node
+turn ALGO 1
+turn SELECT -1
+expect pick 0
+expect end 0
+expect focus 2
+expect n 3
+turn SELECT 1
+# OCT+ takes it, after the last node
+turn ALGO 1
+turn ALGO 1
+tap OCT+
+expect n 4
+expect t3 17
+expect focus 3
+expect end 0
+# the kind added last is what the next one starts with, whichever way the first click goes
+turn SELECT 1
+turn ALGO -1
+expect cand 17
+tap OCT-
+# a white key and OCT+ add after the last node
+tapkey 0
+expect n 5
+expect t4 16
+expect focus 4
+expect end 0
+turn SELECT 1
+tap OCT+
+expect pick 1
+tap OCT+
+expect n 6
+expect t5 16
+expect focus 5
+expect end 0
+# a blend brings its branch, and the focus goes to the branch's source
+turn SELECT 1
+tapkey 8
+tapkey 0
+expect n 8
+expect t6 0
+expect t7 48
+expect focus 6
+expect end 0
+# EDIT undoes and leaves the end
+turn SELECT 9
+expect end 1
+tap EDIT
+expect end 0
+expect n 6
+expect focus 5
+# so does PRESETS
+turn SELECT 1
+expect end 1
+turn PRESET 1
+expect end 0
+turn PRESET -1
+expect end 0
+wait 100
+expect fine 1
+# a full chain: ALGORITHM picks nothing
+turn PRESET 1
+tapkey 3
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+expect n 24
+turn SELECT 1
+expect end 1
+turn ALGO 1
+expect pick 0
+expect end 1
+expect n 24
+wait 200
+expect fine 1
+expect fails 0

@@ -1,0 +1,175 @@
+# A knob's steps: a slow click is one unit wherever the value is, turned faster it goes further
+# (a `wait` after `spin` or a fast turn: the next click on that knob is a slow one again)
+wait 300
+expect v00 200
+# freq (tenths): 0.1 at 20, 5, 15, 60 and 150, up and back to the same value
+turn K1 -1
+expect v00 199
+turn K1 1
+expect v00 200
+turn K1 1
+expect v00 201
+turn K1 -1
+expect v00 200
+spin K1 -150
+wait 300
+expect v00 50
+turn K1 1
+expect v00 51
+turn K1 4
+expect v00 55
+turn K1 -5
+expect v00 50
+spin K1 100
+wait 300
+turn K1 1
+expect v00 151
+turn K1 4
+expect v00 155
+turn K1 -5
+expect v00 150
+spin K1 450
+wait 300
+turn K1 1
+expect v00 601
+turn K1 4
+expect v00 605
+turn K1 -5
+expect v00 600
+spin K1 900
+wait 300
+turn K1 1
+expect v00 1501
+turn K1 4
+expect v00 1505
+turn K1 -5
+expect v00 1500
+# sync (hundredths): the same on both sides of 0.20
+expect v01 10
+spin K2 8
+wait 300
+expect v01 18
+turn K2 1
+expect v01 19
+turn K2 1
+expect v01 20
+turn K2 1
+expect v01 21
+turn K2 1
+expect v01 22
+turn K2 -4
+expect v01 18
+# as many clicks, slow and fast
+wait 300
+turn K1 10
+expect v00 1510
+spin K1 -10
+expect v00 1500
+wait 300
+turn K1 10 15
+expect v00 >1600
+wait 300
+turn K2 10 15
+expect v01 >38
+expect v01 <120
+# the limits
+spin K1 5000
+expect v00 2400
+spin K1 1
+expect v00 2400
+spin K1 -5000
+expect v00 0
+spin K1 -1
+expect v00 0
+# signed: from one side to the other it stops at 0 first (rot's speed)
+tapkey 0
+expect t1 16
+expect v11 0
+spin K2 30
+expect v11 30
+spin K2 -1000
+expect v11 0
+spin K2 -30
+expect v11 -30
+spin K2 1000
+expect v11 0
+spin K2 5000
+expect v11 400
+spin K2 -5000
+expect v11 0
+spin K2 -5000
+expect v11 -400
+# a scale stops at 1.00 the same way (0.10 .. 10.00)
+tap OCT-
+tapkey 2
+expect t1 17
+expect v10 150
+spin K1 -2000
+expect v10 100
+spin K1 -1
+expect v10 99
+spin K1 -2000
+expect v10 10
+spin K1 2000
+expect v10 100
+spin K1 2000
+expect v10 1000
+# pixelate: a whole pixel a click
+tap OCT-
+tapkey 4
+expect t1 18
+expect v10 20
+wait 300
+turn K1 1
+expect v10 21
+turn K1 -1
+expect v10 20
+# counts do not speed up (kaleid's nSides, 1 .. 12), nor do names (shape's sides)
+tap OCT-
+tapkey 9
+expect t1 21
+expect v10 4
+wait 300
+turn K1 5 15
+expect v10 9
+spin K1 100
+expect v10 12
+spin K1 -100
+expect v10 1
+# noise's scale and voronoi's: tenths
+turn PRESET 1
+expect v00 100
+wait 300
+turn K1 1
+expect v00 101
+turn PRESET 1
+expect v00 1
+turn K1 5 15
+expect v00 6
+spin K1 100
+expect v00 11
+spin K1 -100
+expect v00 0
+turn PRESET 1
+expect v00 50
+wait 300
+turn K1 1
+expect v00 51
+wait 100
+expect fine 1
+expect fails 0
+# the fastest turn: further than 30 clicks at the pace below it could (24 units each on freq, 8 on a narrow knob)
+spin K1 -400
+expect v00 0
+wait 300
+turn K1 30 5
+expect v00 >240
+turn PRESET -3
+turn SELECT -9
+expect focus 0
+spin K1 -2400
+expect v00 0
+wait 300
+turn K1 30 5
+expect v00 >720
+expect v00 <1801

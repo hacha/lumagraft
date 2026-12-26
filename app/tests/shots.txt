@@ -1,0 +1,66 @@
+# Screens to look at, each with a picture: ./build.sh --host, then
+#   app/build/host/lumagraft_host app/tests/shots.txt app/build/host
+wait 1500
+expect flat 0
+shot 01-first.png
+# the groups' kinds
+tapkey 3
+shot 02-kinds.png
+tapkey 11
+wait 300
+expect flat 0
+shot 03-kaleid.png
+# a layer and its branch
+tapkey 8
+tapkey 2
+wait 300
+expect flat 0
+shot 04-layer.png
+# an empty place, and the list with a kind picked: not in the picture yet
+tap OCT+
+shot 05-place.png
+turn ALGO 2
+expect pick 1
+shot 06-pick.png
+tap OCT-
+# a list and an LFO
+tapkey 1
+tapkey 0
+tap SEQ
+key 0 down
+spin K1 300
+key 0 up
+key 6 down
+spin K1 -300
+key 6 up
+shot 07-seq.png
+tap LFO
+turn K1 1
+expect focus 2
+expect f20 1
+wait 300
+shot 08-lfo.png
+# and one on a knob with no list, whose bar shows the stretch and where it is now
+turn ALGO 2
+turn K1 1
+spin K4 200
+expect f22 1
+expect a22 0
+expect b22 300
+tap HOME
+wait 300
+shot 09-knobs.png
+# the slots' page, empty and with a patch in slot 1
+tap GLO
+wait 100
+shot 10-slots-empty.png
+tap SAVE
+wait 100
+tap GLO
+wait 100
+expect face 4
+shot 11-slots.png
+tap HOME
+wait 100
+expect fine 1
+expect fails 0

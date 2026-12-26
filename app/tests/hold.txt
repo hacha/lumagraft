@@ -1,0 +1,72 @@
+# What a held key or SEL leaves behind: only what was done in it
+# a step held for one knob is no list on another; a step only tapped: the list of the knob touched last goes to it
+turn PRESET 2
+wait 300
+tap SEQ
+key 4 down
+turn K2 5
+key 4 up
+wait 50
+expect l00 0
+expect l01 3
+expect target 1
+tapkey 7
+wait 50
+expect l01 5
+expect l00 0
+tap SEQ
+# EDIT while SEL is held: the next move is a step of its own
+turn PRESET -2
+wait 100
+expect buf 0
+tapkey 0
+tapkey 5
+tapkey 0
+turn SELECT -5
+turn SELECT 1
+press SEL
+turn SELECT 1
+tap EDIT
+expect undos 2
+turn SELECT 1
+expect undos 3
+release SEL
+wait 50
+tap EDIT
+expect undos 2
+expect t1 16
+expect t2 32
+# another edit while SEL is held: the moves before and after it are steps of their own
+tap EDIT
+tap EDIT
+expect undos 0
+expect n 3
+tapkey 0
+press SEL
+turn SELECT 1
+tapkey 6
+turn SELECT -1
+expect undos 4
+release SEL
+wait 50
+tap EDIT
+tap EDIT
+tap EDIT
+expect undos 1
+expect n 4
+expect focus 1
+tapkey 0
+expect undos 2
+# there and back in one hold: nothing to undo
+press SEL
+turn SELECT 1
+turn SELECT -1
+release SEL
+wait 50
+expect undos 2
+expect focus 2
+tap EDIT
+expect undos 1
+expect n 4
+expect fine 1
+expect fails 0

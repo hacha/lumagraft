@@ -1,0 +1,143 @@
+# NEW, the row under the slots: the first chains again, in no slot; EDIT goes back
+wait 300
+expect patchkeep 0
+# the row is reached by SELECT and by white key 5; there SAVE and OCT- do nothing
+tap GLO
+turn SELECT 9
+expect slotsel 5
+tapkey 0
+expect slotsel 1
+tapkey 7
+expect slotsel 5
+tap SAVE
+wait 100
+expect face 4
+expect slots 0
+tap OCT-
+expect slotask 0
+expect face 4
+# asked about a slot, then on to NEW: no
+tapkey 0
+tap SAVE
+wait 100
+expect slot 1
+tap GLO
+tap OCT-
+expect slotask 1
+tapkey 7
+expect slotask 0
+tap OCT-
+wait 100
+expect slots 1
+tap HOME
+# something in every buffer, o2 sent out: a list, an LFO, a branch, a node off
+turn K1 9
+tap SEQ
+key 2 down
+turn K1 20
+key 2 up
+tap HOME
+tapkey 0
+tap LFO
+turn K1 2
+tap HOME
+turn PRESET 1
+tapkey 8
+tapkey 2
+turn PRESET 1
+tapkey 5
+tapkey 0
+tap FX
+tap REC
+turn PRESET 1
+turn K1 4
+expect buf 3
+expect out 2
+expect patchchanged 1
+tap SAVE
+tapkey 2
+tap SAVE
+wait 100
+expect slot 2
+expect slots 3
+# NEW: all four as at the first start, o0 on the screen and sent out
+tap GLO
+tapkey 7
+tap OCT+
+wait 100
+expect face 0
+expect patchchanged 0
+expect slot 0
+expect buf 0
+expect out 0
+expect n 3
+expect undos 0
+expect l00 0
+expect back 1
+expect slots 3
+expect fine 1
+# EDIT: the patch before, and its slot
+expect patchkeep 0
+tap EDIT
+wait 100
+expect slot 2
+expect buf 3
+expect out 2
+expect patchchanged 1
+expect back 0
+# NEW again, a change: EDIT is an undo as ever
+tap GLO
+tapkey 7
+tap OCT+
+wait 100
+expect patchchanged 0
+tapkey 3
+tapkey 0
+expect n 4
+expect back 0
+tap EDIT
+expect n 3
+expect slot 0
+# a save then goes to an empty slot, not over the last one
+tap SAVE
+expect slotsel 3
+tap SAVE
+wait 100
+expect slot 3
+expect slots 7
+# the tempo stays
+press PLAY
+turn ALGO 10
+release PLAY
+expect bpm 1300
+tap SAVE
+tapkey 6
+tap SAVE
+wait 100
+expect slots 15
+# all four taken: NEW is there all the same, the slots as they are; a start takes the one used last
+tap GLO
+tapkey 7
+tap OCT+
+wait 100
+expect slot 0
+expect slots 15
+expect bpm 1300
+turn K1 5
+reboot
+wait 100
+expect slot 4
+expect bpm 1300
+expect v00 200
+# a source that is a buffer, its line in the knobs' place
+tapkey 1
+tapkey 14
+expect t0 8
+wait 100
+shot new-other.png
+tapkey 12
+expect t0 7
+wait 100
+shot new-own.png
+expect fine 1
+expect fails 0

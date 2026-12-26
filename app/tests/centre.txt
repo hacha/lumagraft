@@ -1,0 +1,27 @@
+# A centred knob spun past its middle, 0, stops there first (rot's angle: 0.50, -3.15 .. 3.15)
+wait 300
+tapkey 0
+expect t1 16
+expect v10 50
+spin K1 400
+expect v10 315
+spin K1 -400
+expect v10 0
+spin K1 -400
+expect v10 -315
+spin K1 400
+expect v10 0
+# slow, through the middle: every value
+wait 300
+turn K1 -1
+expect v10 -1
+turn K1 -1
+expect v10 -2
+turn K1 1
+expect v10 -1
+turn K1 1
+expect v10 0
+turn K1 1
+expect v10 1
+expect fine 1
+expect fails 0

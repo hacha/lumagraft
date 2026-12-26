@@ -1,0 +1,57 @@
+# The FM-1's screen takes ~4 ms a band: the whole picture and the panel still get there, with the camera or without
+slowlcd 4
+cam 0
+wait 1000
+expect lcdbehind 0
+expect uidirty 0
+turn K1 5
+wait 100
+expect uidirty 0
+cam 1
+wait 2000
+expect lcdbehind 0
+expect vframes 1
+expect vover 0
+# the panel's own refresh: a picture goes behind it, none is overtaken (12 s: the two clocks drift through each other),
+# and the picture and the panel still get there, with the camera or without, a knob turning
+cam 0
+refresh 1
+wait 12000
+expect met 0
+expect lcdbehind 0
+expect uidirty 0
+turn K1 60 40
+wait 200
+expect uidirty 0
+cam 1
+wait 12000
+turn K1 -60 40
+expect met 0
+expect lcdbehind 0
+cam 0
+# four buffers, a screen slower than the pictures: what goes out is one picture, its three bands (the next is not drawn
+# into it meanwhile), however it is sent; a save lets it finish
+cam 0
+tapkey 8
+tapkey 4
+tapkey 1
+tapkey 14
+tapkey 8
+tapkey 4
+tapkey 1
+tapkey 16
+tapkey 8
+tapkey 4
+tapkey 1
+tapkey 18
+wait 500
+expect used 15
+slowlcd 14
+wait 1500
+expect mixed 0
+slowlcd 23
+wait 1500
+expect mixed 0
+refresh 0
+wait 1500
+expect mixed 0

@@ -1,0 +1,110 @@
+# The start's wordmark (engine/logo.c; app.c, the start): a second and a half, then the first screen; whatever is touched
+# ends it, and does what it does
+cam 0
+wait 300
+expect splash 0
+splash 1
+expect splash 1
+wait 1400
+expect splash 1
+expect n 3
+wait 150
+expect splash 0
+wait 300
+expect flat 0
+expect uidirty 0
+expect fails 0
+# a button
+splash 1
+wait 100
+expect splash 1
+tap OCT+
+expect splash 0
+expect gap 2
+tap OCT-
+expect gap 0
+# a knob: its click is not lost
+splash 1
+wait 500
+expect v00 200
+turn K1 1
+expect splash 0
+expect v00 201
+# a black key, SELECT, PRESET, ALGORITHM
+splash 1
+wait 900
+tapkey 3
+expect splash 0
+expect face 3
+tap HOME
+splash 1
+wait 1200
+turn SELECT 1
+expect splash 0
+expect focus 1
+splash 1
+wait 1300
+turn PRESET 1
+expect splash 0
+expect buf 1
+turn PRESET -1
+splash 1
+wait 30
+turn ALGO 1
+expect splash 0
+expect pick 2
+tap OCT-
+wait 300
+expect flat 0
+# the screen's refresh does not meet a frame, and the clock keeps the time however slow the screen is
+refresh 1
+slowlcd 3
+splash 1
+wait 1600
+expect splash 0
+expect met 0
+slowlcd 40
+splash 1
+wait 1900
+expect splash 0
+slowlcd 0
+refresh 0
+# at every start, over a heavy patch from a slot: four buffers, each reading the next
+tapkey 1
+tapkey 14
+turn PRESET 1
+tapkey 1
+tapkey 16
+turn PRESET 1
+tapkey 1
+tapkey 18
+turn PRESET 1
+tapkey 1
+tapkey 12
+tapkey 5
+tapkey 6
+expect used 15
+tap SAVE
+tap SAVE
+wait 200
+expect slot 1
+reboot
+expect slot 1
+expect splash 1
+wait 1200
+expect splash 1
+wait 500
+expect splash 0
+expect used 15
+expect fails 0
+# the camera, open already: from its end on
+cam 1
+splash 1
+wait 1700
+expect splash 0
+expect vframes 1
+expect vover 0
+# not any more
+splash 0
+reboot
+expect splash 0

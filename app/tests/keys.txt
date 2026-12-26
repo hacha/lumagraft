@@ -1,0 +1,91 @@
+# The keys: a black key chooses a group and it stays; a white key adds its node at once, after the focus
+wait 300
+expect n 3
+expect focus 0
+expect t0 0
+expect t1 1
+expect t2 64
+expect group 1
+# the same black key again puts the list of kinds away
+tapkey 5
+expect group 2
+expect face 3
+tapkey 5
+expect group 2
+expect face 0
+# white keys: one node a tap, the group stays
+tapkey 0
+expect n 4
+expect focus 1
+expect t1 32
+expect face 0
+tapkey 2
+expect n 5
+expect focus 2
+expect t2 33
+expect group 2
+# a blend node brings a source of its own, and the focus goes there
+turn SELECT -5
+tapkey 8
+tapkey 0
+expect n 7
+expect focus 1
+expect t1 0
+expect t2 48
+# a source takes the place of that branch's source
+tapkey 1
+tapkey 7
+expect n 7
+expect focus 1
+expect t0 0
+expect t1 4
+# from a node inside the branch too
+tapkey 3
+tapkey 0
+expect n 8
+expect focus 2
+tapkey 1
+tapkey 2
+expect n 8
+expect focus 1
+expect t0 0
+expect t1 1
+# past the branch's blend node the focus is in the outer picture
+turn SELECT 2
+expect focus 3
+tapkey 4
+expect focus 0
+expect t0 2
+expect t1 1
+# the kind it has already: nothing to undo
+expect undos 7
+tapkey 4
+expect undos 7
+# past the group's last kind: nothing (eight blends)
+tapkey 8
+tapkey 14
+expect n 8
+expect undos 7
+# a modulate node brings a noise
+tapkey 10
+tapkey 0
+expect n 10
+expect focus 1
+expect t1 1
+expect t2 64
+# a layer brings a shape, and luma to see through it
+tapkey 8
+tapkey 2
+expect n 13
+expect focus 2
+expect t2 4
+expect t3 41
+expect t4 49
+# a mask brings a shape
+tapkey 12
+expect n 15
+expect t3 4
+expect t4 55
+wait 100
+expect fine 1
+expect fails 0

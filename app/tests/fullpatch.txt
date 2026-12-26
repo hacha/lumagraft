@@ -1,0 +1,210 @@
+# A full patch (four chains of 24 nodes, lists and LFOs) through a slot and back
+cam 0
+wait 100
+tapkey 8
+tapkey 2
+tapkey 3
+tapkey 0
+tapkey 2
+tapkey 4
+tapkey 4
+tapkey 6
+tapkey 7
+tapkey 9
+tapkey 11
+tapkey 12
+tapkey 0
+tapkey 2
+tapkey 4
+tapkey 4
+tapkey 6
+tapkey 7
+tapkey 9
+tapkey 11
+tapkey 12
+expect n 24
+turn SELECT 30
+turn SELECT -1
+expect focus 23
+tap SEQ
+key 26 down
+turn K1 -3
+key 26 up
+tap LFO
+turn K1 2
+turn K2 1
+turn K3 1
+turn K4 -3
+tap HOME
+expect l230 16
+expect f230 2
+expect r230 5
+turn PRESET 1
+tapkey 8
+tapkey 2
+tapkey 3
+tapkey 2
+tapkey 4
+tapkey 4
+tapkey 6
+tapkey 7
+tapkey 9
+tapkey 11
+tapkey 12
+tapkey 0
+tapkey 2
+tapkey 4
+tapkey 4
+tapkey 6
+tapkey 7
+tapkey 9
+tapkey 11
+tapkey 12
+tapkey 0
+tapkey 2
+tapkey 4
+expect n 24
+turn SELECT 30
+turn SELECT -1
+expect focus 23
+tap SEQ
+key 26 down
+turn K1 -3
+key 26 up
+tap LFO
+turn K1 2
+turn K2 1
+turn K3 1
+turn K4 -3
+tap HOME
+expect l230 16
+expect f230 2
+expect r230 5
+turn PRESET 1
+tapkey 8
+tapkey 2
+tapkey 3
+tapkey 4
+tapkey 4
+tapkey 6
+tapkey 7
+tapkey 9
+tapkey 11
+tapkey 12
+tapkey 0
+tapkey 2
+tapkey 4
+tapkey 4
+tapkey 6
+tapkey 7
+tapkey 9
+tapkey 11
+tapkey 12
+tapkey 0
+tapkey 2
+tapkey 4
+tapkey 4
+expect n 24
+turn SELECT 30
+turn SELECT -1
+expect focus 23
+tap SEQ
+key 26 down
+turn K1 -3
+key 26 up
+tap LFO
+turn K1 2
+turn K2 1
+turn K3 1
+turn K4 -3
+tap HOME
+expect l230 16
+expect f230 2
+expect r230 5
+turn PRESET 1
+tapkey 8
+tapkey 2
+tapkey 3
+tapkey 4
+tapkey 6
+tapkey 7
+tapkey 9
+tapkey 11
+tapkey 12
+tapkey 0
+tapkey 2
+tapkey 4
+tapkey 4
+tapkey 6
+tapkey 7
+tapkey 9
+tapkey 11
+tapkey 12
+tapkey 0
+tapkey 2
+tapkey 4
+tapkey 4
+tapkey 6
+expect n 24
+turn SELECT 30
+turn SELECT -1
+expect focus 23
+tap SEQ
+key 26 down
+turn K1 -3
+key 26 up
+tap LFO
+turn K1 2
+turn K2 1
+turn K3 1
+turn K4 -3
+tap HOME
+expect l230 16
+expect f230 2
+expect r230 5
+tap REC
+tap SAVE
+tap SAVE
+wait 100
+expect slot 1
+expect patchkeep 0
+# a change, then the slot again
+turn K1 5
+tap OCT-
+expect patchchanged 1
+tap GLO
+tap OCT+
+wait 50
+expect patchchanged 0
+expect n 24
+expect l230 16
+expect f230 2
+expect r230 5
+# and after a restart
+turn K1 5
+expect patchchanged 1
+reboot
+wait 100
+cam 0
+expect slot 1
+expect patchchanged 0
+expect buf 3
+expect n 24
+expect fine 1
+expect fails 0
+# NEW from a full patch (every node taken), and EDIT back to it
+tap GLO
+tapkey 7
+expect slotsel 5
+tap OCT+
+wait 100
+expect n 3
+expect slot 0
+expect back 1
+expect patchchanged 1
+tap EDIT
+wait 100
+expect n 24
+expect slot 1
+expect patchchanged 0
+expect fine 1

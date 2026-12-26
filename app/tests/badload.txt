@@ -1,0 +1,55 @@
+# A load that fails (both copies damaged) changes nothing: the chain, and what EDIT goes back to
+wait 600
+tap SAVE
+tap SAVE
+wait 100
+turn K1 3
+tap SAVE
+tapkey 2
+tap SAVE
+wait 100
+expect slots 3
+turn K1 3
+expect v00 206
+tap GLO
+tapkey 0
+tap OCT+
+wait 50
+expect slot 1
+expect v00 200
+data_write 0xBD110 00000000
+tap GLO
+tapkey 2
+tap OCT+
+wait 50
+# (the page stays open, for another slot)
+expect face 4
+expect slot 1
+expect v00 200
+expect back 1
+tap HOME
+expect face 0
+# choosing the LFO's knob is no change either
+tap LFO
+turn ALGO 1
+expect target 1
+tap LFO
+expect back 1
+tap EDIT
+wait 50
+expect v00 206
+expect slot 2
+expect fine 1
+# another buffer sent out is a change
+tap GLO
+tapkey 0
+tap OCT+
+wait 50
+expect back 1
+tap REC
+expect back 1
+turn PRESET 1
+tap REC
+wait 50
+expect back 0
+expect out 1

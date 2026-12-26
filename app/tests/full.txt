@@ -1,0 +1,72 @@
+# The limits: 24 nodes in a chain, 4 pictures on the stack (a branch in a branch in a branch)
+turn PRESET 1
+wait 300
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+expect n 22
+# a layer is three nodes: no room, and no undo step either (EDIT takes back the last node added)
+tapkey 8
+tapkey 2
+expect n 22
+expect focus 21
+tap EDIT
+expect n 21
+tapkey 3
+tapkey 0
+tapkey 0
+expect n 23
+# a blend is two
+tapkey 8
+tapkey 0
+expect n 23
+expect focus 22
+tapkey 3
+tapkey 0
+expect n 24
+tapkey 0
+expect n 24
+tap OCT+
+expect pick 0
+expect n 24
+# a source only takes another's place
+tapkey 1
+tapkey 0
+expect n 24
+expect t0 0
+wait 200
+expect fails 0
+# three branches inside each other, not a fourth
+turn PRESET 1
+tapkey 8
+tapkey 0
+tapkey 0
+tapkey 0
+expect n 7
+expect focus 3
+expect undos 3
+tapkey 0
+expect n 7
+expect focus 3
+expect undos 3
+wait 200
+expect fine 1
+expect fails 0

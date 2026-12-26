@@ -1,0 +1,55 @@
+# The LFO page: the last touched knob's FORM, RATE, FROM and TO; HOME or LFO goes back (the ranges: range.txt)
+wait 300
+turn SELECT 1
+turn K2 1
+expect v11 11
+tap LFO
+expect face 1
+expect target 1
+expect f11 0
+expect a11 11
+expect b11 11
+turn K1 1
+expect f11 1
+expect r11 4
+expect a11 6
+expect b11 16
+turn K2 -2
+expect r11 2
+turn K3 -2
+expect a11 4
+turn K4 10
+expect b11 26
+expect v11 11
+shot lfo.png
+# OFF: the knob at its own value again
+turn K1 -1
+expect f11 0
+wait 200
+expect x11 11
+turn K1 1
+# ALGORITHM: another knob
+turn ALGO -1
+expect target 0
+expect f10 0
+turn ALGO 1
+expect target 1
+expect pick 0
+tap HOME
+expect face 0
+expect f11 1
+tap LFO
+expect face 1
+tap LFO
+expect face 0
+# a buffer as a source has no knobs
+turn SELECT -1
+tapkey 1
+tapkey 14
+tap LFO
+expect face 0
+tap SEQ
+expect face 0
+wait 100
+expect fine 1
+expect fails 0

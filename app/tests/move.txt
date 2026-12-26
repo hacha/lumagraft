@@ -1,0 +1,81 @@
+# SEL held, SELECT turned: the focused node moves; one EDIT undoes a whole hold
+wait 300
+tapkey 0
+tapkey 5
+tapkey 0
+# osc rot bri noi mod
+expect n 5
+expect focus 2
+# the first source never moves
+turn SELECT -5
+press SEL
+turn SELECT 2
+release SEL
+expect focus 0
+expect t0 0
+expect t1 16
+expect undos 2
+# and nothing goes before it
+turn SELECT 1
+press SEL
+turn SELECT -2
+release SEL
+expect focus 1
+expect t0 0
+expect t1 16
+expect undos 2
+# three places in one hold
+press SEL
+turn SELECT 3
+release SEL
+expect focus 4
+expect t1 32
+expect t2 1
+expect t3 64
+expect t4 16
+expect undos 3
+tap EDIT
+expect focus 1
+expect t1 16
+expect t2 32
+expect t3 1
+expect t4 64
+# into a branch: between its source and its modulate node
+press SEL
+turn SELECT 2
+release SEL
+expect focus 3
+expect t1 32
+expect t2 1
+expect t3 16
+expect t4 64
+# a modulate node takes its branch along
+turn SELECT 1
+expect focus 4
+press SEL
+turn SELECT -1
+expect focus 3
+expect t1 1
+expect t2 16
+expect t3 64
+expect t4 32
+# (no further: the first source)
+turn SELECT -1
+expect focus 3
+expect t1 1
+release SEL
+# so does the branch's source
+turn SELECT -2
+expect focus 1
+press SEL
+turn SELECT 1
+release SEL
+expect focus 2
+expect t1 32
+expect t2 1
+expect t3 16
+expect t4 64
+expect n 5
+wait 100
+expect fine 1
+expect fails 0

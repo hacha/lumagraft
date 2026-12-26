@@ -1,0 +1,114 @@
+# Choosing a kind (OCT+, ALGORITHM): nothing goes into the picture until it is taken
+turn PRESET 2
+wait 200
+expect n 1
+expect t0 4
+expect keep 0
+# OCT+: an empty place. ALGORITHM picks a new node there, first the kind last added in the white keys' group
+tap OCT+
+expect gap 2
+expect pick 0
+turn ALGO 1
+expect pick 1
+expect cand 16
+turn ALGO 1
+expect cand 17
+turn ALGO -2
+expect cand 23
+turn ALGO 1
+expect cand 16
+wait 1000
+expect pick 1
+expect n 1
+expect changed 0
+# a black key: another group (when adding, any)
+tapkey 5
+expect cand 32
+tapkey 3
+expect cand 16
+tap OCT+
+wait 100
+expect pick 0
+expect n 2
+expect focus 1
+expect t1 16
+expect changed 1
+# ALGORITHM: another kind for the focused node
+expect keep 0
+turn ALGO 1
+wait 1000
+expect pick 2
+expect cand 17
+expect t1 16
+expect changed 0
+tap OCT+
+wait 100
+expect pick 0
+expect n 2
+expect t1 17
+# OCT- while picking: never mind, the node stays
+turn ALGO 2
+tap OCT-
+expect pick 0
+expect n 2
+expect t1 17
+tap OCT+
+turn ALGO 1
+tap OCT-
+expect pick 0
+expect gap 0
+expect n 2
+# SELECT: never mind, and the focus moves
+turn ALGO 1
+turn SELECT -1
+expect pick 0
+expect focus 0
+expect n 2
+expect t1 17
+# OCT+ on the empty place shows the kind last added, OCT+ again takes it
+tap OCT+
+tap OCT+
+expect pick 1
+expect cand 16
+expect n 2
+tap OCT+
+expect pick 0
+expect n 3
+expect t1 16
+# changing: only among kinds that fit. A geometry node can be a color, not a source or a blend
+turn SELECT 1
+turn ALGO 1
+expect cand 18
+tapkey 1
+tapkey 8
+expect pick 2
+expect cand 18
+tapkey 5
+expect cand 32
+tap OCT+
+expect t2 32
+# a source can only be a source
+turn SELECT -5
+turn ALGO 1
+expect cand 5
+tapkey 3
+tapkey 10
+expect cand 5
+tap OCT+
+expect t0 5
+# a blend can be a modulate
+tapkey 8
+tapkey 0
+turn SELECT 1
+expect t2 48
+turn ALGO 1
+expect cand 49
+tapkey 3
+expect cand 49
+tapkey 10
+expect cand 64
+tap OCT+
+expect t2 64
+wait 100
+expect fine 1
+expect fails 0

@@ -1,0 +1,94 @@
+# EDIT: each buffer its own 12 steps back; the knobs stay as they are now
+wait 300
+turn PRESET 1
+tapkey 0
+expect undos 1
+turn PRESET -1
+expect undos 0
+tap EDIT
+expect n 3
+# a knob turned after the change is kept through the undo
+turn SELECT 1
+tapkey 0
+expect n 4
+turn SELECT -1
+turn K1 5
+expect v10 34
+tap EDIT
+expect n 3
+expect v10 34
+expect undos 0
+# a node taken out comes back with its knobs and its LFO
+expect focus 1
+tap LFO
+turn K1 1
+expect f10 1
+expect a10 24
+expect b10 44
+tap LFO
+tap OCT-
+expect n 1
+tap EDIT
+expect n 3
+expect t1 1
+expect v10 34
+expect f10 1
+expect a10 24
+expect b10 44
+# another kind, and back
+turn ALGO 1
+tap OCT+
+expect t1 2
+expect v10 100
+tap EDIT
+expect t1 1
+expect v10 34
+# off and on is played, not a step
+turn SELECT 1
+tap FX
+expect o2 1
+expect undos 0
+tap FX
+expect o2 0
+# twelve steps and no more
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+expect n 17
+expect undos 12
+tap EDIT
+tap EDIT
+tap EDIT
+tap EDIT
+tap EDIT
+tap EDIT
+tap EDIT
+tap EDIT
+tap EDIT
+tap EDIT
+tap EDIT
+tap EDIT
+expect n 5
+expect undos 0
+tap EDIT
+expect n 5
+# the other buffer still has its own
+turn PRESET 1
+expect n 2
+expect undos 1
+tap EDIT
+expect n 1
+wait 100
+expect fine 1
+expect fails 0

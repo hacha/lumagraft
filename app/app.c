@@ -1,522 +1,3833 @@
-/* SPDX-License-Identifier: MPL-2.0
- * Copyright (C) 2026 Charles Vestal */
-/* The template app: every control on the screen as it arrives, by the name the app knows it by (plat.h B_*, EN_*,
- * the keys), and a few of them doing something: the keys play a voice and go out over USB-MIDI (MIDI in plays it
- * too), OCT- / OCT+ set the octave, PRESET the wave, MASTER the volume, SAVE stores the settings; the keys are
- * played with velocity and pressure (lib/touch.h), shown on them. One of each thing the platform offers, kept short. Part of the unity build (device/unity.c, host/plat_host.c), after the platform:
- * gfx.c and announce.c are in scope. */
+/* SPDX-License-Identifier: GPL-3.0-only
+ * Copyright (C) 2026 hacha */
+/* Lumagraft: a video synthesizer played by building chains of small nodes. The engine (engine/chain.c) draws a chain;
+ * this file is the chains' editing, the panel, and the picture's way to the screen and to a computer (a USB camera,
+ * 320 x 180, MJPEG).
+ *
+ * Four buffers, o0..o3, each a chain with a picture of its own; any of them can be a source in any chain (its own: the
+ * frame before). The screen shows the buffer being worked on, the camera the one sent out.
+ *
+ *   SELECT       the focus, along the chain, and past its last node to the end: an empty place (+). With SEL held: moves the focused node instead (a blend or modulate node with
+ *                its branch)
+ *   black keys   the first five choose a group: SOURCE, GEOMETRY, COLOR, BLEND, MODULATE. It stays chosen
+ *   white keys   the group's kinds, one a key: tapped, that node goes in after the focus at once. A source takes the
+ *                place of the source of the picture the focus is in; a blend or a modulate node brings a branch with it (a
+ *                source of its own), and the focus goes to that source
+ *   ALGORITHM    another kind for the focused node: goes along its group (a black key: another group that fits), OCT+
+ *                takes it, OCT- or SELECT leaves the chain as it was (SELECT moves on)
+ *   OCT+         an empty place (+) after the focused node. There ALGORITHM picks a new node (OCT+ takes it, OCT- closes
+ *                the place), a white key puts its kind in at once. OCT+ held while ALGORITHM turns: let go, it is taken
+ *   OCT-         the focused node out (a branch's source or the node that takes it: the whole branch)
+ *   K1..K4       the focused node's knobs: a click is the last figure shown, turned faster a click goes further
+ *   SEQ          the knob touched last as a list of values: the white keys are its steps 1..16, a step held and a knob
+ *                turned sets that knob's value there. K1..K4 with no key held: fast, smooth, ease, offset. OCT+ / OCT- a
+ *                step more / less; ALGORITHM another knob
+ *   LFO          the same knob's LFO, on top of its list: FORM, RATE, and the two values it goes between, FROM and TO
+ *                (kept as distances from the knob: turning that moves both). With SEL held FROM and TO go apart evenly
+ *                around the knob. ALGORITHM another knob
+ *   HOME         back to the node's knobs
+ *   FX           the focused node off and on (not a source)
+ *   EDIT         undo, each buffer its own: the chain as it was before its last change (the knobs stay as they are)
+ *   PLAY         tapped in time: the tempo (it counts when let go); one tap: the beat starts here. Held: SELECT turns the
+ *                tempo by 0.1, ALGORITHM by 1
+ *   GLO, SAVE    the four slots a whole patch is kept in (the four chains, the buffer sent out, the tempo): SELECT or
+ *                white keys 1..4 choose one, OCT+ loads it, SAVE saves there, OCT- twice deletes it (any other button
+ *                in between: no), HOME closes the page. The row
+ *                under them, NEW (white key 5): OCT+ starts over from the first chains, in no slot. After a load or NEW
+ *                EDIT goes back to the patch before it, until something is changed. The tempo stays as it is at both;
+ *                the FM-1 starts with the slot used last, and its tempo
+ *   GLO again    the second page, what goes over the picture (on this screen alone), SELECT or white keys 1, 2 and OCT+
+ *                on or off: the frame rates, and what the two cores' time goes into. GLO goes back to the slots
+ *   PRESETS      the buffer worked on
+ *   REC          sends that buffer out to the camera
+ *   MASTER       nothing yet
+ *
+ * A frame: the buffers in use (the one shown, the one sent out, those they read), each: the lists and LFOs move the
+ * knobs, the engine draws the rows (split between the two cores). Then, while a computer takes the camera, the JPEG in
+ * rows. Between those parts the screen is fed: the picture (scaled 1.5 x, 240 x 135, in three bands of 45 rows) and the
+ * panel under it, each part when the screen has taken the last one, so neither waits for the other; a picture's first
+ * band when the panel's own refresh has just passed (pan_wait), the drawing and the JPEG going on meanwhile.
+ *
+ * Part of the unity build (device/unity.c, host/plat_host.c), after the platform: gfx.c and lcd.c are in scope. */
+#include "lg.h"
+#include "logo.h"
 #include "fastmath.h"
 
-#define SET_MAGIC 0x54504C31u            /* "TPL1": the settings record; another magic loads defaults */
+/* -------------------------------------------------------------- the chains --- */
+#define NSTEP 16u
 typedef struct {
-    uint32_t magic;
-    int8_t octave;                       /* -2 .. +2 */
-    uint8_t wave;                        /* 0 sine, 1 triangle */
-    uint8_t ble_off;                     /* Bluetooth switched off (REC held); 0, the default: on */
-    uint8_t rsv[1];
-} settings_t;
-static settings_t set;
-static uint8_t set_dirty;                /* changed since the last save: SAVE is lit */
+    uint16_t id;                             /* its own number (a random LFO's seed) */
+    uint8_t type, off;
+    int16_t p[LG_NP];                        /* the knobs, in their units (lg.h) */
+    uint8_t lf[LG_NP], lr[LG_NP];            /* each knob's LFO: form (0 none), rate */
+    int16_t le[2][LG_NP];                    /* its ends, FROM and TO, as far from the knob as they are */
+    uint8_t len[LG_NP];                      /* each knob's list: its steps (0 none), how they go */
+    uint8_t fast[LG_NP], smooth[LG_NP], ease[LG_NP], offset[LG_NP];
+    int16_t step[LG_NP][NSTEP];              /* how far from the knob: turning it moves the whole list */
+    float cur[LG_NP];                        /* the knobs' glide */
+    float ph[2];                             /* the engine's: its movement so far */
+} node_t;
+typedef struct {
+    uint8_t n, focus;
+    uint8_t ix[LG_MAX];                      /* its nodes: places in nodes[] */
+} chain_t;
+/* the chains and their undo steps hold places in one store: a node taken out waits there with its knobs as long as an
+ * undo step still has it */
+#define NNODES 112u                          /* (four whole chains: 96) */
+static node_t nodes[NNODES];                 /* (not in the pool: the pictures fill that) */
+static chain_t ch[LG_BUFS];
+static uint32_t ed, sent;                    /* the buffer worked on; the one sent out */
+static uint16_t next_id;
+#define UNDO_N 12u
+static chain_t undo[LG_BUFS][UNDO_N];
+static uint32_t undo_w[LG_BUFS], undo_n[LG_BUFS];
+static uint8_t fresh[4];                     /* nodes made, not in a chain yet */
+static uint32_t nfresh;
 
-static const char *const WAVE_NAME[] = {"SINE", "TRIANGLE"};
-/* the controls by their names in plat.h, in its order */
-static const char *const BTN_NAME[NB] = {"FX", "SEL", "ENV", "LFO", "EDIT", "GLO", "HOME", "SAVE", "ARP", "SEQ",
-                                         "PLAY", "REC", "OCT-", "OCT+"};
-static const char *const ENC_NAME[NE] = {"SELECT", "ALGO", "PRESET", "K1", "K2", "K3", "K4"};
+enum { LF_OFF, LF_SINE, LF_TRI, LF_RAMP, LF_SQUARE, LF_RANDOM, LF_DRIFT, LF_N };
+static const char *const FORM_NAME[LF_N] = {"OFF", "SINE", "TRI", "RAMP", "SQUARE", "RANDOM", "DRIFT"};
+#define NRATE 9u
+static const char *const RATE_NAME[NRATE] = {"1/16", "1/8", "1/4", "1/2", "1 BAR", "2 BARS", "4 BARS", "8 BARS",
+                                             "16 BARS"};
+static const float RATE_BEATS[NRATE] = {0.25f, 0.5f, 1.0f, 2.0f, 4.0f, 8.0f, 16.0f, 32.0f, 64.0f};
+#define LR_FIRST 4u                          /* a bar */
+#define NFAST 13u
+#define FAST_1 5u
+static const char *const FAST_NAME[NFAST] = {"1/8", "1/4", "1/3", "1/2", "3/4", "1", "1.5", "2", "3", "4", "6", "8", "16"};
+static const float FAST[NFAST] = {0.125f, 0.25f, 1.0f / 3.0f, 0.5f, 0.75f, 1.0f, 1.5f, 2.0f, 3.0f, 4.0f, 6.0f, 8.0f, 16.0f};
+enum { EA_LINEAR, EA_SIN, EA_IN, EA_OUT, EA_INOUT, EA_N };
+static const char *const EASE_NAME[EA_N] = {"linear", "sin", "in", "out", "inOut"};
+#define HUNDREDTH 100u                       /* smooth and offset go by hundredths */
 
-/* ------------------------------------------------------------------ voice --- */
-/* one voice, the last note wins; the main loop and MIDI in set it, the audio interrupt plays it */
-static volatile int32_t voice_note = -1;     /* MIDI note, -1 = released */
-static volatile float voice_vel = 1.0f;      /* the note's velocity, 0..1 */
-static float voice_phase, voice_level, gain_now;   /* gain_now glides to MASTER: no step at a block's edge */
+static node_t *node_at(uint32_t i) { return &nodes[ch[ed].ix[i]]; }
 
-static void note_on(int32_t note, uint32_t vel)
-{
-    voice_vel = (float)vel / 127.0f;
-    voice_note = note;
-}
-static void note_off(int32_t note)
-{
-    if (voice_note == note)
-        voice_note = -1;
-}
-
-static volatile uint32_t midi_last, midi_last_port, midi_count;   /* the last message in (shown), and how many */
-static void midi_in(void)                    /* audio interrupt: the packets that came in */
-{
-    uint32_t pkt;
-    int port;
-    while (plat_midi_in(&pkt, &port)) {
-        uint32_t st = (pkt >> 8) & 0xFFu, d1 = (pkt >> 16) & 0x7Fu, d2 = pkt >> 24;
-        if (st != 0xF8u && st != 0xFEu) {    /* (clock and active sensing would flood the screen) */
-            midi_last = pkt;
-            midi_last_port = (uint32_t)port;
-            midi_count++;
-        }
-        if ((st & 0xF0u) == 0x90u && d2)
-            note_on((int32_t)d1, d2);
-        else if ((st & 0xF0u) == 0x80u || (st & 0xF0u) == 0x90u)
-            note_off((int32_t)d1);
-    }
-}
-
-void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
+static void chain_copy(chain_t *d, const chain_t *s)
 {
     uint32_t i;
-    int32_t note = voice_note;
-    float target = note >= 0 ? 0.25f * voice_vel : 0.0f;
-    float inc = note >= 0 ? 440.0f * fm_exp2f((float)(note - 69) / 12.0f) / 44100.0f : 0.0f;
-    float gain = (float)master_q12 / 4096.0f * 8300000.0f;   /* MASTER, read once a block */
-    midi_in();
-    for (i = 0; i < n; i++) {
-        float s;
-        voice_level += (target - voice_level) * 0.002f;          /* ~10 ms attack and release */
-        gain_now += (gain - gain_now) * 0.004f;                  /* ~5 ms: turning MASTER does not click */
-        voice_phase += inc;
-        if (voice_phase >= 1.0f)
-            voice_phase -= 1.0f;
-        s = set.wave ? 4.0f * fm_fabsf(voice_phase - 0.5f) - 1.0f : fm_sinf(voice_phase * 6.2831853f);
-        s *= voice_level * gain_now;
-        lr[2 * i] = (int32_t)s;
-        lr[2 * i + 1] = (int32_t)s;
+    d->n = s->n;
+    d->focus = s->focus;
+    for (i = 0; i < LG_MAX; i++)
+        d->ix[i] = s->ix[i];
+}
+
+static uint32_t node_new(uint32_t type)      /* its knobs where that kind starts */
+{
+    uint8_t used[NNODES];
+    const lg_def_t *df = lg_def(type);
+    node_t *d;
+    uint32_t b, u, i, k, at;
+    for (;;) {
+        for (i = 0; i < NNODES; i++)
+            used[i] = 0;
+        for (b = 0; b < LG_BUFS; b++) {
+            for (i = 0; i < ch[b].n; i++)
+                used[ch[b].ix[i]] = 1;
+            for (u = 1; u <= undo_n[b]; u++) {
+                const chain_t *c = &undo[b][(undo_w[b] + UNDO_N - u) % UNDO_N];
+                for (i = 0; i < c->n; i++)
+                    used[c->ix[i]] = 1;
+            }
+        }
+        for (i = 0; i < nfresh; i++)
+            used[fresh[i]] = 1;
+        for (at = 0; at < NNODES && used[at]; at++)
+            ;
+        if (at < NNODES)
+            break;
+        for (b = 0, i = 0; i < LG_BUFS; i++)     /* full: the longest undo forgets its oldest step */
+            if (undo_n[i] > undo_n[b])
+                b = i;
+        if (!undo_n[b]) {
+            at = 0;                          /* (cannot be: four whole chains leave room) */
+            break;
+        }
+        undo_n[b]--;
+    }
+    if (nfresh < sizeof fresh)
+        fresh[nfresh++] = (uint8_t)at;
+    d = &nodes[at];
+    d->id = ++next_id;
+    d->type = (uint8_t)type;
+    d->off = 0;
+    for (i = 0; i < LG_NP; i++) {
+        d->p[i] = df->p[i].def;
+        d->cur[i] = (float)d->p[i];
+        d->lf[i] = LF_OFF;
+        d->lr[i] = LR_FIRST;
+        d->le[0][i] = d->le[1][i] = 0;
+        d->len[i] = d->smooth[i] = d->ease[i] = d->offset[i] = 0;
+        d->fast[i] = FAST_1;
+        for (k = 0; k < NSTEP; k++)
+            d->step[i][k] = 0;
+    }
+    d->ph[0] = d->ph[1] = 0.0f;
+    return at;
+}
+
+/* the chain as pictures on a stack (lg.h) */
+static uint32_t stack_at(const chain_t *c, uint32_t i, uint32_t *src)   /* after node i: how many pictures; the source of
+                                                                         * the one on top. 0: not a chain */
+{
+    uint32_t st[LG_STACK], sp = 0, k;
+    for (k = 0; k <= i; k++) {
+        uint32_t t = nodes[c->ix[k]].type;
+        if (LG_GROUP(t) == GR_SOURCE) {
+            if (sp >= LG_STACK)
+                return 0;
+            st[sp++] = k;
+        } else if (LG_BINARY(t)) {
+            if (sp < 2u)
+                return 0;
+            sp--;
+        } else if (!sp) {
+            return 0;
+        }
+    }
+    if (src)
+        *src = st[sp - 1u];
+    return sp;
+}
+static int chain_ok(const chain_t *c) { return c->n && c->n <= LG_MAX && c->focus < c->n && stack_at(c, c->n - 1u, 0) == 1u; }
+
+static void block(const chain_t *c, uint32_t i, uint32_t *a, uint32_t *b)   /* what goes with node i when it moves or goes:
+                                              * itself; a branch, its source to the node that takes it */
+{
+    uint32_t t = nodes[c->ix[i]].type, h, k;
+    *a = *b = i;
+    if (LG_BINARY(t)) {
+        stack_at(c, i - 1u, a);
+    } else if (LG_GROUP(t) == GR_SOURCE && i) {
+        h = stack_at(c, i, 0);
+        for (k = i + 1u; k < c->n && stack_at(c, k, 0) >= h; k++)
+            ;
+        *b = k;
     }
 }
 
-void app_panic(void)
+#define NODE_MAX (5u + 2u * LG_NP + 6u * LG_NP + (5u + 2u * NSTEP) * LG_NP)   /* a node packed (patch_pack), at its longest */
+#define PATCH_MAX 12032u                     /* a whole patch, as much as a slot takes: more than 96 nodes with all their
+                                              * LFOs and some 200 full lists. One with more is not packed at all */
+static struct {                              /* the patch as it was before a slot was loaded: EDIT's, until a change */
+    uint8_t ok;
+    int8_t slot;
+    uint32_t len;
+    uint8_t im[PATCH_MAX];
+} back;
+static void touched(void) { back.ok = 0; }   /* (called by every change to a chain, a knob, a list, an LFO) */
+
+static struct { uint8_t moved; } grab;       /* SEL held and the node moved: the newest undo step is that move's */
+
+static void undo_push(void)
 {
-    voice_note = -1;
-    voice_level = 0.0f;
+    grab.moved = 0;
+    touched();
+    chain_copy(&undo[ed][undo_w[ed]], &ch[ed]);
+    undo_w[ed] = (undo_w[ed] + 1u) % UNDO_N;
+    if (undo_n[ed] < UNDO_N)
+        undo_n[ed]++;
+}
+static int undo_pop(void)                    /* the chain as it was; its nodes' knobs as they are now */
+{
+    grab.moved = 0;                          /* (SEL still held: its next move is a step of its own) */
+    if (!undo_n[ed])
+        return 0;
+    undo_n[ed]--;
+    undo_w[ed] = (undo_w[ed] + UNDO_N - 1u) % UNDO_N;
+    chain_copy(&ch[ed], &undo[ed][undo_w[ed]]);
+    return 1;
 }
 
-/* --------------------------------------------------------------- settings --- */
-static void settings_defaults(void)
+static void chain_put(uint32_t at, uint32_t ix)   /* (room for it: the caller looked) */
 {
-    set.magic = SET_MAGIC;
-    set.octave = 0;
-    set.wave = 0;
-    set.ble_off = 0;
+    chain_t *c = &ch[ed];
+    uint32_t i;
+    for (i = c->n; i > at; i--)
+        c->ix[i] = c->ix[i - 1u];
+    c->ix[at] = (uint8_t)ix;
+    c->n++;
 }
 
-void app_init(void)
+enum { ADD_OK, ADD_FULL, ADD_DEEP };
+static int chain_add(uint32_t type)          /* a key's node, at the focus (the top of this file says how) */
 {
-    if (plat_store_load(OBJ_SETTINGS, &set, sizeof set) != (int)sizeof set || set.magic != SET_MAGIC
-        || set.octave < -2 || set.octave > 2 || set.wave > 1u || set.ble_off > 1u)
-        settings_defaults();
+    chain_t *c = &ch[ed];
+    uint32_t g = LG_GROUP(type), f = c->focus, s = 0, a, b = 0, l = 0, h = stack_at(c, f, &s);
+    if (g == GR_SOURCE) {
+        if (nodes[c->ix[s]].type != type) {
+            undo_push();
+            c->ix[s] = (uint8_t)node_new(type);
+        }
+        c->focus = (uint8_t)s;
+        nfresh = 0;
+        return ADD_OK;
+    }
+    if (!LG_BINARY(type)) {
+        if (c->n >= LG_MAX)
+            return ADD_FULL;
+        undo_push();
+        chain_put(f + 1u, node_new(type));
+        c->focus++;
+        nfresh = 0;
+        return ADD_OK;
+    }
+    if (c->n + 2u + (type == ND_LAYER) > LG_MAX)
+        return ADD_FULL;
+    if (h >= LG_STACK)
+        return ADD_DEEP;
+    undo_push();
+    a = node_new(g == GR_MODULATE ? ND_NOISE : type == ND_LAYER || type == ND_MASK ? ND_SHAPE : ND_OSC);
+    if (type == ND_LAYER)                    /* a layer needs something to see through */
+        l = node_new(ND_LUMA);
+    b = node_new(type);
+    chain_put(f + 1u, a);
+    if (type == ND_LAYER)
+        chain_put(f + 2u, l);
+    chain_put(f + 2u + (type == ND_LAYER), b);
+    c->focus++;
+    nfresh = 0;
+    return ADD_OK;
 }
 
-/* --------------------------------------------------------------------- UI --- */
+static void chain_retype(uint32_t type)      /* the focused node */
+{
+    chain_t *c = &ch[ed];
+    if (nodes[c->ix[c->focus]].type == type)
+        return;
+    undo_push();
+    c->ix[c->focus] = (uint8_t)node_new(type);
+    nfresh = 0;
+}
+
+static int chain_delete(void)                /* 0: the chain's source stays */
+{
+    chain_t *c = &ch[ed];
+    uint32_t a, b, i;
+    if (!c->focus)
+        return 0;
+    undo_push();
+    block(c, c->focus, &a, &b);
+    for (i = b + 1u; i < c->n; i++)
+        c->ix[a + i - b - 1u] = c->ix[i];
+    c->n = (uint8_t)(c->n - (b - a + 1u));
+    c->focus = (uint8_t)(a - 1u);
+    return 1;
+}
+
+static int chain_move(int32_t d)             /* the focused node one place on (d 1) or back (-1): 0 = no further */
+{
+    chain_t t;
+    uint32_t a, b, i, x;
+    chain_copy(&t, &ch[ed]);
+    if (!t.focus)
+        return 0;
+    block(&t, t.focus, &a, &b);
+    do {                                     /* (past a place where the branches would go too deep) */
+        if (d > 0) {
+            if (b + 1u >= t.n)
+                return 0;
+            x = t.ix[++b];
+            for (i = b; i > a; i--)
+                t.ix[i] = t.ix[i - 1u];
+            t.ix[a++] = (uint8_t)x;
+            t.focus++;
+        } else {
+            if (a <= 1u)
+                return 0;
+            x = t.ix[--a];
+            for (i = a; i < b; i++)
+                t.ix[i] = t.ix[i + 1u];
+            t.ix[b--] = (uint8_t)x;
+            t.focus--;
+        }
+    } while (!chain_ok(&t));
+    if (!grab.moved) {
+        undo_push();
+        grab.moved = 1;
+    }
+    chain_copy(&ch[ed], &t);
+    return 1;
+}
+
+static void chains_first(void)               /* o0: bent waves. The others: something to see, and to bend with */
+{
+    static const uint8_t FIRST[LG_BUFS] = {ND_OSC, ND_NOISE, ND_SHAPE, ND_VORONOI};
+    for (ed = 0; ed < LG_BUFS; ed++) {
+        ch[ed].n = 0;
+        chain_put(0, node_new(FIRST[ed]));
+        ch[ed].focus = 0;
+        nfresh = 0;
+    }
+    ed = 0;
+    chain_add(ND_MODULATE);
+    ch[0].focus = 0;
+    undo_n[0] = 0;
+    node_at(0)->p[0] = 200;                  /* osc(20, 0.1, 0.8) */
+    node_at(0)->p[2] = 80;
+    node_at(1)->p[0] = 29;                   /* noise(2.9), modulate(0.2) */
+    node_at(2)->p[0] = 20;
+}
+
+/* ---------------------------------------------------- the beat, the movement --- */
+static uint32_t bpm10 = 1200u;
+static float beat;
 static struct {
-    char msg[2][24];                     /* a short message over the header */
-    uint32_t msg_until;
-    uint32_t keys, btn;                  /* held at the last input */
-    uint8_t vel[NKEYS], prs[NKEYS];      /* each key's last velocity, and its pressure while held */
-    int32_t last_key;                    /* the key pressed last: its numbers in the header */
-    uint8_t looking;                     /* Bluetooth MIDI devices: REC pressed, the scan's list up (lib/btdev) */
-    uint32_t rec_t;                      /* REC went down (0: not held, or its hold already acted) */
-    int32_t turns[NE];                   /* detents since boot, per encoder */
-    uint32_t turned_at[NE];              /* when each was last turned: it shows lit for a moment */
-    uint8_t redraw;
-} ui;
+    uint32_t last, n, iv[4];
+    uint8_t any;
+} tap;
 
-static void text_cat(char *d, const char *s)
+static void tap_beat(uint32_t t)             /* PLAY, pressed at t: in time, the tempo from the last four gaps; the first, a new bar */
 {
-    while (*d)
-        d++;
-    while (*s)
-        *d++ = *s++;
-    *d = 0;
+    uint32_t iv = t - tap.last, i, n, sum = 0;
+    tap.last = t;
+    if (!tap.any || iv < 150u || iv > 2000u) {
+        tap.any = 1;
+        tap.n = 0;
+        beat = (float)(plat_ms() - t) * (float)bpm10 * (1.0f / 600000.0f);
+        return;
+    }
+    tap.iv[tap.n & 3u] = iv;
+    tap.n++;
+    n = tap.n < 4u ? tap.n : 4u;
+    for (i = 0; i < n; i++)
+        sum += tap.iv[i];
+    bpm10 = (uint32_t)clamp((int32_t)(600000u * n / sum), 400, 2400);
+    beat = (float)(tap.n & 1023u)            /* (each tap a beat since the first) */
+         + (float)(plat_ms() - t) * (float)bpm10 * (1.0f / 600000.0f);
 }
 
-static void int_text(int32_t v, char *b)     /* signed, no padding */
+/* the presses, from the 1 kHz tick: a pass of the main loop can take a picture's time, a quick press less */
+#define TAP_MS 600u                          /* PLAY held longer than this: not a tap */
+static struct {
+    volatile uint32_t btn_down, key_down;    /* pressed since the main loop last took them */
+    volatile uint32_t btn_held, key_held;    /* down at any moment since then (a knob turned, then let go: held) */
+    volatile uint32_t play_ms;               /* PLAY's press: when */
+    volatile uint8_t play_up;                /* PLAY let go: 1 in time for a tap, 2 later */
+    volatile uint32_t tap_ms;                /* (that press) */
+    uint32_t btn, keys;
+} edge;
+
+void app_tick(void)
+{
+    uint32_t b = plat_buttons(), k = plat_keys(), down = b & ~edge.btn;
+    if (down >> B_PLAY & 1u)
+        edge.play_ms = plat_ms();
+    if (edge.btn >> B_PLAY & 1u && !(b >> B_PLAY & 1u)) {
+        edge.tap_ms = edge.play_ms;
+        edge.play_up = plat_ms() - edge.play_ms <= TAP_MS ? 1u : 2u;
+    }
+    edge.btn_down |= down;
+    edge.key_down |= k & ~edge.keys;
+    edge.btn_held |= b;
+    edge.key_held |= k;
+    edge.btn = b;
+    edge.keys = k;
+}
+
+static float lfo_rand(int32_t n, uint32_t seed)   /* -1..1, the same for the same cycle */
+{
+    uint32_t x = (uint32_t)n * 0x9E3779B1u ^ seed * 0x85EBCA77u;
+    x ^= x >> 15;
+    x *= 0x2C1B3C6Du;
+    x ^= x >> 12;
+    x *= 0x297A2D39u;
+    x ^= x >> 15;
+    return (float)(x & 0xFFFFu) * (1.0f / 32767.5f) - 1.0f;
+}
+
+static float lfo_wave(uint32_t form, float cyc, uint32_t seed)   /* cyc in cycles, 0 or more -> -1..1 */
+{
+    int32_t n = (int32_t)cyc;
+    float t = cyc - (float)n, a;
+    switch (form) {
+    case LF_SINE: return fm_sin_turns(t);
+    case LF_TRI: return t < 0.25f ? 4.0f * t : t < 0.75f ? 2.0f - 4.0f * t : 4.0f * t - 4.0f;
+    case LF_RAMP: return 2.0f * t - 1.0f;
+    case LF_SQUARE: return t < 0.5f ? 1.0f : -1.0f;
+    case LF_RANDOM: return lfo_rand(n, seed);
+    case LF_DRIFT:
+        a = lfo_rand(n, seed);
+        return a + (lfo_rand(n + 1, seed) - a) * t * t * (3.0f - 2.0f * t);
+    default: return 0.0f;
+    }
+}
+
+static float ease_at(uint32_t e, float t)
+{
+    float u = 1.0f - t;
+    switch (e) {
+    case EA_SIN: return 0.5f - 0.5f * fm_sin_turns(t * 0.5f + 0.25f);
+    case EA_IN: return t * t * t;
+    case EA_OUT: return 1.0f - u * u * u;
+    case EA_INOUT: return t < 0.5f ? 4.0f * t * t * t : 1.0f - 4.0f * u * u * u;
+    default: return t;
+    }
+}
+
+/* knob k's list now, as far from the knob as it is: a value a beat (fast: more), each one's change to the next spread
+ * over `smooth` of it, half before and half after it is due; *at: the step */
+static float list_at(const node_t *n, uint32_t k, uint32_t *at)
+{
+    float len = (float)n->len[k], sm = (float)n->smooth[k] * (1.0f / (float)HUNDREDTH), x, t, a, b;
+    uint32_t i;
+    x = beat * FAST[n->fast[k]] + (float)n->offset[k] * (1.0f / (float)HUNDREDTH) - 0.5f * sm;
+    if (x < 0.0f)
+        x += len;
+    x -= len * (float)(int32_t)(x / len);
+    i = (uint32_t)x;
+    if (i >= n->len[k])                      /* (rounding) */
+        i = 0;
+    *at = i;
+    a = (float)n->step[k][i];
+    if (!n->smooth[k])
+        return a;
+    b = (float)n->step[k][(i + 1u) % n->len[k]];
+    t = (x - (float)i) / sm;
+    t = t < 1.0f ? t : 1.0f;
+    if (t > 0.5f)
+        *at = (i + 1u) % n->len[k];
+    return a + (b - a) * ease_at(n->ease[k], t);
+}
+
+/* ------------------------------------------------------------------- slots --- */
+/* A patch in bytes: the buffer worked on, the one sent out, the tempo (tenths, low byte first), then each chain: its
+ * length, its focus, its nodes: kind, off, id (low byte first), the knobs it has (two bytes each, in units), a byte of
+ * bits (0..3: that knob has an LFO, 4..7: a list), then those: form, rate, FROM, TO (two bytes each); length, fast,
+ * smooth, ease, offset and the steps (a byte up to 63 units from the knob, else two). The kinds' numbers, the knobs'
+ * units and the orders of the forms, rates, fasts and eases are in the slots: new ones go at an end, or SLOT_VER goes
+ * up. Version 4 had one kind more (kind_now), version 3 smooth and offset in twentieths too, version 2 some knobs in
+ * other units. Version 1 had places 0..127: all four knobs a byte each, depth for FROM and TO, a byte a step */
+static uint8_t *put16(uint8_t *p, int32_t v)
+{
+    *p++ = (uint8_t)v;
+    *p++ = (uint8_t)((uint32_t)v >> 8);
+    return p;
+}
+static int32_t get16(const uint8_t *s) { return (int16_t)(uint16_t)(s[0] | (uint32_t)s[1] << 8); }
+
+static uint32_t patch_pack(uint8_t *o)       /* 0: too much for a slot */
+{
+    uint8_t *p = o;
+    uint32_t b, i, k, j;
+    *p++ = (uint8_t)ed;
+    *p++ = (uint8_t)sent;
+    *p++ = (uint8_t)bpm10;
+    *p++ = (uint8_t)(bpm10 >> 8);
+    for (b = 0; b < LG_BUFS; b++) {
+        *p++ = ch[b].n;
+        *p++ = ch[b].focus;
+        for (i = 0; i < ch[b].n; i++) {
+            const node_t *n = &nodes[ch[b].ix[i]];
+            uint8_t *bits;
+            if ((uint32_t)(p - o) + NODE_MAX + 2u * LG_BUFS > PATCH_MAX)
+                return 0;
+            *p++ = n->type;
+            *p++ = n->off;
+            *p++ = (uint8_t)n->id;
+            *p++ = (uint8_t)(n->id >> 8);
+            for (k = 0; k < LG_NP; k++)
+                if (lg_def(n->type)->p[k].kind != PK_NONE)
+                    p = put16(p, n->p[k]);
+            bits = p++;
+            *bits = 0;
+            for (k = 0; k < LG_NP; k++) {
+                if (n->lf[k] || n->lr[k] != LR_FIRST || n->le[0][k] || n->le[1][k]) {
+                    *bits |= (uint8_t)(1u << k);
+                    *p++ = n->lf[k];
+                    *p++ = n->lr[k];
+                    p = put16(p, n->le[0][k]);
+                    p = put16(p, n->le[1][k]);
+                }
+                if (n->len[k] || n->fast[k] != FAST_1 || n->smooth[k] || n->ease[k] || n->offset[k]) {
+                    *bits |= (uint8_t)(16u << k);
+                    *p++ = n->len[k];
+                    *p++ = n->fast[k];
+                    *p++ = n->smooth[k];
+                    *p++ = n->ease[k];
+                    *p++ = n->offset[k];
+                    for (j = 0; j < n->len[k]; j++) {
+                        int32_t v = n->step[k][j];
+                        uint32_t z = v < 0 ? ((uint32_t)-v << 1) - 1u : (uint32_t)v << 1;
+                        if (z >= 128u) {     /* (15 bits: no knob is wider) */
+                            *p++ = (uint8_t)(128u | z >> 8);
+                            *p++ = (uint8_t)z;
+                        } else {
+                            *p++ = (uint8_t)z;
+                        }
+                    }
+                }
+            }
+        }
+    }
+    return (uint32_t)(p - o);
+}
+
+#define V1_MAX(q) ((q)->kind == PK_NONE ? 0 : (q)->kind >= PK_INT ? (q)->hi - (q)->lo : 127)   /* version 1's last place */
+static int32_t v1_place(const lg_param_t *q, float at) { return lg_from_v1(q, fm_clampf(at, 0.0f, (float)V1_MAX(q))); }
+
+static int32_t v2_units(const lg_param_t *q, int32_t v)   /* version 2's units, to the nearest of today's */
+{
+    int32_t half = v < 0 ? -(q->per2 / 2) : q->per2 / 2;
+    return (v * q->per + half) / q->per2;
+}
+
+/* Up to version 4 GEOMETRY's third kind was aspect, one knob: ratio, the picture that much flatter. It is read as a scale,
+ * its yMult one over that (the knob, its list, its LFO); the kinds after it have moved up a place */
+#define V4_ASPECT 0x12u
+static const lg_def_t ASPECT = {"", "", {{"", PK_OCT, 100, 20, 500, 56, 100, 2.0113f, 0}}};
+static uint32_t kind_now(uint32_t type, uint32_t ver)
+{
+    return ver < 5u && type >= V4_ASPECT && type <= 0x18u ? type - 1u : type;
+}
+static int32_t one_over(int32_t ratio)       /* hundredths */
+{
+    ratio = clamp(ratio, 20, 500);
+    return clamp((10000 + ratio / 2) / ratio, 25, 400);
+}
+static void aspect_now(node_t *n)            /* read as an aspect: its first knob is scale's third */
+{
+    int32_t r = n->p[0], v = one_over(r);
+    uint32_t j;
+    n->p[0] = n->p[1] = 100;
+    n->p[2] = (int16_t)v;
+    n->cur[0] = n->cur[1] = 100.0f;
+    n->cur[2] = (float)v;
+    n->lf[2] = n->lf[0];
+    n->lr[2] = n->lr[0];
+    n->lf[0] = LF_OFF;
+    n->lr[0] = LR_FIRST;
+    for (j = 0; j < 2u; j++) {
+        n->le[j][2] = (int16_t)(one_over(r + n->le[j][0]) - v);
+        n->le[j][0] = 0;
+    }
+    for (j = 0; j < NSTEP; j++) {
+        n->step[2][j] = (int16_t)(j < n->len[0] ? one_over(r + n->step[0][j]) - v : 0);
+        n->step[0][j] = 0;
+    }
+    n->len[2] = n->len[0];
+    n->fast[2] = n->fast[0];
+    n->smooth[2] = n->smooth[0];
+    n->ease[2] = n->ease[0];
+    n->offset[2] = n->offset[0];
+    n->len[0] = n->smooth[0] = n->ease[0] = n->offset[0] = 0;
+    n->fast[0] = FAST_1;
+}
+
+static int patch_unpack(const uint8_t *s, uint32_t len, uint32_t ver)   /* into the chains, their undo emptied; the tempo stays. 0: not a
+                                              * patch (every value looked at: they index tables), the chains in pieces */
+{
+    const uint8_t *e = s + len;
+    uint32_t b, i, k, j, at = 0;
+    if (len < 4u || s[0] >= LG_BUFS || s[1] >= LG_BUFS)
+        return 0;
+    ed = s[0];
+    sent = s[1];
+    s += 4;
+    nfresh = 0;
+    grab.moved = 0;
+    for (b = 0; b < LG_BUFS; b++) {
+        undo_n[b] = undo_w[b] = 0;
+        if (e - s < 2 || !s[0] || s[0] > LG_MAX || s[1] >= s[0])
+            return 0;
+        ch[b].n = s[0];
+        ch[b].focus = s[1];
+        s += 2;
+        for (i = 0; i < ch[b].n; i++) {
+            node_t *n = &nodes[at];
+            const lg_def_t *d;
+            uint32_t bits, type;
+            int aspect;
+            int32_t old[LG_NP] = {0};        /* (the knobs as saved: version 1's places, version 2's units) */
+            if (e - s < 5)
+                return 0;
+            type = kind_now(s[0], ver);
+            aspect = ver < 5u && s[0] == V4_ASPECT;
+            if (LG_GROUP(type) >= GR_N || (type & 15u) >= lg_group_n(LG_GROUP(type)))
+                return 0;
+            d = aspect ? &ASPECT : lg_def(type);
+            n->type = (uint8_t)type;
+            n->off = s[1] & 1u;
+            n->id = (uint16_t)(s[2] | s[3] << 8);
+            if (n->id > next_id)
+                next_id = n->id;
+            s += 4;
+            for (k = 0; k < LG_NP; k++) {
+                const lg_param_t *q = &d->p[k];
+                int32_t v = 0;
+                if (ver == 1u) {
+                    if (e - s < 1 || s[0] > V1_MAX(q))
+                        return 0;
+                    old[k] = *s++;
+                    if (q->kind != PK_NONE)
+                        v = lg_from_v1(q, (float)old[k]);
+                } else if (q->kind != PK_NONE) {
+                    if (e - s < 2)
+                        return 0;
+                    v = get16(s);
+                    s += 2;
+                    old[k] = v;
+                    if (ver == 2u)
+                        v = v2_units(q, v);
+                    if (v < q->lo || v > q->hi)
+                        return 0;
+                }
+                n->p[k] = (int16_t)v;
+                n->cur[k] = (float)v;
+            }
+            if (e - s < 1)
+                return 0;
+            bits = *s++;
+            for (k = 0; k < LG_NP; k++) {
+                const lg_param_t *q = &d->p[k];
+                n->lf[k] = LF_OFF;
+                n->lr[k] = LR_FIRST;
+                n->le[0][k] = n->le[1][k] = 0;
+                n->len[k] = n->smooth[k] = n->ease[k] = n->offset[k] = 0;
+                n->fast[k] = FAST_1;
+                for (j = 0; j < NSTEP; j++)
+                    n->step[k][j] = 0;
+                if ((bits >> k | bits >> (k + 4u)) & 1u && q->kind == PK_NONE)
+                    return 0;
+                if (bits >> k & 1u) {
+                    if (e - s < (ver == 1u ? 3 : 6) || s[0] >= LF_N || s[1] >= NRATE)
+                        return 0;
+                    n->lf[k] = s[0];
+                    n->lr[k] = s[1];
+                    if (ver == 1u) {         /* a depth: that far to both sides, at most half the knob */
+                        float w = (float)s[2] * (float)V1_MAX(q) * (0.5f / 127.0f);
+                        if (s[2] > 127u)
+                            return 0;
+                        if (n->lf[k]) {
+                            n->le[0][k] = (int16_t)(v1_place(q, (float)old[k] - w) - n->p[k]);
+                            n->le[1][k] = (int16_t)(v1_place(q, (float)old[k] + w) - n->p[k]);
+                        }
+                        s += 3;
+                    } else {
+                        for (j = 0; j < 2u; j++) {
+                            int32_t v = get16(s + 2u + 2u * j);
+                            n->le[j][k] = (int16_t)(ver == 2u ? v2_units(q, old[k] + v) - n->p[k] : v);
+                        }
+                        s += 6;
+                    }
+                }
+                if (bits >> (k + 4u) & 1u) {
+                    uint32_t per = ver < 4u ? 5u : 1u;   /* (they were twentieths) */
+                    if (e - s < 5 || s[0] > NSTEP || s[1] >= NFAST || s[2] * per > HUNDREDTH || s[3] >= EA_N
+                        || s[4] * per >= HUNDREDTH)
+                        return 0;
+                    n->len[k] = s[0];
+                    n->fast[k] = s[1];
+                    n->smooth[k] = (uint8_t)(s[2] * per);
+                    n->ease[k] = s[3];
+                    n->offset[k] = (uint8_t)(s[4] * per);
+                    s += 5;
+                    for (j = 0; j < n->len[k]; j++) {
+                        uint32_t z;
+                        if (e - s < 1)
+                            return 0;
+                        z = *s++;
+                        if (ver == 1u) {
+                            n->step[k][j] = (int16_t)(v1_place(q, (float)(old[k] + (int8_t)(uint8_t)z)) - n->p[k]);
+                            continue;
+                        }
+                        if (z >= 128u) {
+                            if (e - s < 1)
+                                return 0;
+                            z = (z & 127u) << 8 | *s++;
+                        }
+                        n->step[k][j] = (int16_t)(z & 1u ? -(int32_t)(z >> 1) - 1 : (int32_t)(z >> 1));
+                        if (ver == 2u)
+                            n->step[k][j] = (int16_t)(v2_units(q, old[k] + n->step[k][j]) - n->p[k]);
+                    }
+                }
+            }
+            if (aspect)
+                aspect_now(n);
+            n->ph[0] = n->ph[1] = 0.0f;
+            ch[b].ix[i] = (uint8_t)at++;
+        }
+        if (!chain_ok(&ch[b]))
+            return 0;
+    }
+    return s == e;
+}
+
+/* The slots in the flash (plat_data), 0xB7000..0xCFFFF: clear of where the author's other firmwares for the FM-1 keep
+ * theirs (up to 0xB6FFF and from 0xDA000). Each slot two copies, a save writes the older one: the sectors it needs
+ * erased, the patch, read back, its header last. So a save that breaks off leaves the one before it.
+ * The journal: a byte for each slot loaded or saved, the last one what the next start begins with; and one for each
+ * change of what the screen shows (SHOW_MARK: not in a patch). Bytes go in with no
+ * erase (an erase stops everything for tens of ms: the pictures would halt at a load); a save erases it when it is full */
+#define NSLOT 4u
+#define SEL_NEW NSLOT
+#define SLOT_LO 0xB7000u
+#define SLOT_SPAN 0x3000u                    /* a copy: three sectors */
+#define SLOT_BODY 256u                       /* the patch's place in it */
+#define SLOT_JOURNAL 0xCF000u
+#define SHOW_MARK 0xE0u                      /* the journal's other bytes: what the screen shows (show.on, 3 bits) */
+#define SLOT_MAGIC 0x3150474Cu               /* "LGP1" */
+#define JOURNAL_MAGIC 0x314A474Cu            /* "LGJ1" */
+#define SLOT_VER 5u                          /* (1 to 4 are read too) */
+#define SLOT_TAGS 12u
+#define SECTOR 4096u
+_Static_assert(SLOT_BODY + PATCH_MAX == SLOT_SPAN, "a slot's copy holds any patch");
+_Static_assert(SLOT_LO + 2u * NSLOT * SLOT_SPAN <= SLOT_JOURNAL, "the journal is after the slots");
+typedef struct {
+    uint32_t magic, ver, seq, len, crc;      /* seq: the save's number, over all slots */
+    uint8_t tags[SLOT_TAGS];                 /* the kinds its output chain begins with (0xFF: no more) */
+    uint32_t hcrc;                           /* of what is above */
+} slot_hdr_t;
+static struct {
+    struct {
+        uint8_t copy;                        /* the newer one; 2: none */
+        uint32_t seq;
+        uint8_t tags[SLOT_TAGS];
+    } s[NSLOT];
+    int32_t slot;                            /* loaded or saved last: the one in use; -1 none */
+    uint32_t sel;                            /* chosen on the page; SEL_NEW: the row under the slots */
+    uint8_t job;                             /* flash work asked for: run between two pictures */
+    uint8_t ask;                             /* OCT- pressed once: again, and the chosen slot is deleted */
+    uint32_t bpm10;                          /* the tempo in the patch loaded last */
+    char word[32];
+} sl;
+
+enum { JOB_NONE, JOB_SAVE, JOB_DELETE };
+
+static uint32_t crc32(const uint8_t *p, uint32_t n)
+{
+    uint32_t c = 0xFFFFFFFFu, k;
+    while (n--) {
+        c ^= *p++;
+        for (k = 0; k < 8u; k++)
+            c = c >> 1 ^ (0xEDB88320u & (0u - (c & 1u)));
+    }
+    return ~c;
+}
+
+static uint32_t slot_at(uint32_t s, uint32_t copy) { return SLOT_LO + (s * 2u + copy) * SLOT_SPAN; }
+
+static int slot_head(uint32_t s, uint32_t copy, slot_hdr_t *h)   /* 1: a save is there (its header is whole) */
+{
+    const uint8_t *f = plat_data(slot_at(s, copy));
+    uint8_t *o = (uint8_t *)h;
+    uint32_t i;
+    if (!f)
+        return 0;
+    for (i = 0; i < sizeof *h; i++)
+        o[i] = f[i];
+    return h->magic == SLOT_MAGIC && h->ver && h->ver <= SLOT_VER && h->len <= PATCH_MAX && h->hcrc == crc32(o, sizeof *h - 4u);
+}
+
+static void slot_look(uint32_t s)            /* what is in slot s */
+{
+    slot_hdr_t h;
+    uint32_t c, i;
+    sl.s[s].copy = 2;
+    for (c = 0; c < 2u; c++)
+        if (slot_head(s, c, &h) && (sl.s[s].copy > 1u || h.seq > sl.s[s].seq)) {
+            sl.s[s].copy = (uint8_t)c;
+            sl.s[s].seq = h.seq;
+            for (i = 0; i < SLOT_TAGS; i++) {
+                uint32_t t = kind_now(h.tags[i], h.ver);
+                sl.s[s].tags[i] = LG_GROUP(t) < GR_N && (t & 15u) < lg_group_n(LG_GROUP(t)) ? (uint8_t)t : 0xFFu;
+            }
+        }
+}
+
+static uint32_t slot_free(void)              /* the first empty one, else the first */
+{
+    uint32_t s;
+    for (s = 0; s < NSLOT; s++)
+        if (sl.s[s].copy > 1u)
+            return s;
+    return 0;
+}
+
+static uint32_t journal_end(void)            /* where its next byte goes; 0: it is not one yet */
+{
+    const uint8_t *j = plat_data(SLOT_JOURNAL);
+    uint32_t i = 4u;
+    if (!j || (j[0] | (uint32_t)j[1] << 8 | (uint32_t)j[2] << 16 | (uint32_t)j[3] << 24) != JOURNAL_MAGIC)
+        return 0;
+    while (i < SECTOR && j[i] != 0xFFu)
+        i++;
+    return i;
+}
+
+static uint32_t journal_last(uint32_t mark)   /* the last byte of a kind in it: SHOW_MARK, or 0 a slot's. 0xFF: none */
+{
+    const uint8_t *j = plat_data(SLOT_JOURNAL);
+    uint32_t i = journal_end();
+    for (; i > 4u; i--)
+        if (mark ? (j[i - 1u] & 0xF8u) == mark : j[i - 1u] < NSLOT)
+            return j[i - 1u];
+    return 0xFFu;
+}
+
+static int journal_put(uint32_t i, uint32_t v)
+{
+    static uint8_t io[1];
+    io[0] = (uint8_t)v;
+    return plat_data_write(SLOT_JOURNAL + i, io, 1u);
+}
+
+static void journal_add(uint32_t v, int saving)   /* saving: it may be begun again (an erase: everything stops a moment) */
+{
+    static uint8_t io[4];
+    uint32_t i = journal_end(), k;
+    if (journal_last(v < NSLOT ? 0u : SHOW_MARK) == v)
+        return;
+    if (!i || i >= SECTOR) {
+        uint32_t keep[2] = {journal_last(SHOW_MARK), journal_last(0)};
+        if (!saving || plat_data_erase(SLOT_JOURNAL))
+            return;
+        io[0] = (uint8_t)JOURNAL_MAGIC;
+        io[1] = (uint8_t)(JOURNAL_MAGIC >> 8);
+        io[2] = (uint8_t)(JOURNAL_MAGIC >> 16);
+        io[3] = (uint8_t)(JOURNAL_MAGIC >> 24);
+        if (plat_data_write(SLOT_JOURNAL, io, 4u))
+            return;
+        i = 4u;
+        for (k = 0; k < 2u; k++)             /* (what it said, but for what comes now) */
+            if (keep[k] != 0xFFu && (keep[k] < NSLOT) != (v < NSLOT))
+                journal_put(i++, keep[k]);
+    }
+    journal_put(i, v);
+}
+
+enum { SAVE_BAD, SAVE_BIG, SAVE_OK };
+static struct {                              /* what the screen shows besides (GLO's second page) */
+    uint8_t on;                              /* SHOW_.. */
+    uint8_t sel;                             /* the row chosen there */
+    uint8_t keep;                            /* changed: to be written, when the screen has taken its last part (run) */
+} show;
+enum { SHOW_FPS = 2u, SHOW_LOAD = 4u, SHOW_N = 2u };   /* (1 was the tempo's, for a build: it is always there) */
+
+static int slot_save(uint32_t s, uint8_t *im)   /* im: PATCH_MAX bytes of RAM to work in. Not OK: what was in the slot is
+                                              * still there */
+{
+    static slot_hdr_t h;
+    uint32_t len = patch_pack(im), at = slot_at(s, sl.s[s].copy == 0u), i;
+    const uint8_t *f = plat_data(at);
+    int ok = f != 0;
+    if (!len)
+        return SAVE_BIG;
+    h.magic = SLOT_MAGIC;
+    h.ver = SLOT_VER;
+    h.seq = 0;
+    for (i = 0; i < NSLOT; i++)
+        if (sl.s[i].copy < 2u && sl.s[i].seq > h.seq)
+            h.seq = sl.s[i].seq;
+    h.seq++;
+    h.len = len;
+    h.crc = crc32(im, len);
+    for (i = 0; i < SLOT_TAGS; i++)
+        h.tags[i] = i < ch[sent].n ? nodes[ch[sent].ix[i]].type : 0xFFu;
+    h.hcrc = crc32((const uint8_t *)&h, sizeof h - 4u);
+    for (i = 0; ok && i < SLOT_BODY + len; i += SECTOR)
+        ok = plat_data_erase(at + i) == 0;
+    ok = ok && plat_data_write(at + SLOT_BODY, im, len) == 0 && crc32(f + SLOT_BODY, len) == h.crc
+         && plat_data_write(at, &h, sizeof h) == 0;
+    slot_look(s);
+    ok = ok && sl.s[s].seq == h.seq && sl.s[s].copy < 2u;
+    if (ok)
+        journal_add(s, 1);
+    return ok ? SAVE_OK : SAVE_BAD;
+}
+
+static int slot_delete(uint32_t s)           /* the older copy first: cut short, the slot is still what it was. Only what
+                                              * is a save of ours is erased (its header's sector) */
+{
+    slot_hdr_t h;
+    uint32_t t, newest = sl.s[s].copy;
+    for (t = 0; newest < 2u && t < 2u; t++) {
+        uint32_t c = newest ^ (t ^ 1u);
+        if (slot_head(s, c, &h) && plat_data_erase(slot_at(s, c)))
+            break;
+    }
+    slot_look(s);
+    if (sl.s[s].copy < 2u)
+        return 0;
+    if (sl.slot == (int32_t)s)               /* (the patch plays on, in no slot) */
+        sl.slot = -1;
+    if (back.slot == (int32_t)s)
+        back.slot = -1;
+    return 1;
+}
+
+enum { LOAD_NONE, LOAD_BAD, LOAD_BIG, LOAD_OLD, LOAD_OK };
+static int slot_load(uint32_t s)             /* the patch before it stays in back, for EDIT */
+{
+    slot_hdr_t h;
+    const uint8_t *f = 0;
+    uint32_t c = 0, t;
+    if (sl.s[s].copy > 1u)
+        return LOAD_NONE;
+    for (t = 0; t < 2u; t++) {               /* the newer copy; should it be damaged, the one before */
+        c = sl.s[s].copy ^ t;
+        f = plat_data(slot_at(s, c) + SLOT_BODY);
+        if (slot_head(s, c, &h) && crc32(f, h.len) == h.crc)
+            break;
+    }
+    if (t > 1u)
+        return LOAD_BAD;                     /* (nothing touched: not back either) */
+    back.len = patch_pack(back.im);
+    if (!back.len)                           /* (what is there could not be come back to) */
+        return LOAD_BIG;
+    back.slot = (int8_t)sl.slot;
+    back.ok = 1;
+    if (!patch_unpack(f, h.len, h.ver)) {    /* (whole, and yet no patch of this version's) */
+        patch_unpack(back.im, back.len, SLOT_VER);
+        back.ok = 0;
+        return LOAD_BAD;
+    }
+    sl.bpm10 = f[2] | (uint32_t)f[3] << 8;
+    sl.s[s].copy = (uint8_t)c;               /* (the next save goes over the other: the older, or the damaged one) */
+    sl.s[s].seq = h.seq;
+    return t ? LOAD_OLD : LOAD_OK;
+}
+
+static void slots_boot(void)                 /* a start: the slot used last of those there, with its tempo */
+{
+    const uint8_t *j = plat_data(SLOT_JOURNAL);
+    uint32_t s, i = journal_end(), seq = 0;
+    int32_t last = -1;
+    for (s = 0; s < NSLOT; s++) {
+        slot_look(s);
+        if (sl.s[s].copy < 2u && sl.s[s].seq > seq) {
+            seq = sl.s[s].seq;
+            last = (int32_t)s;               /* (no journal: the newest save) */
+        }
+    }
+    show.on = 0;
+    if (journal_last(SHOW_MARK) != 0xFFu)
+        show.on = (uint8_t)(journal_last(SHOW_MARK) & (SHOW_FPS | SHOW_LOAD));
+    show.sel = 0;
+    show.keep = 0;
+    while (i > 4u && (j[i - 1u] >= NSLOT || sl.s[j[i - 1u]].copy > 1u))
+        i--;                                 /* (deleted since) */
+    if (i > 4u)
+        last = j[i - 1u];
+    sl.slot = -1;
+    if (last >= 0 && slot_load((uint32_t)last) >= LOAD_OLD) {
+        bpm10 = (uint32_t)clamp((int32_t)sl.bpm10, 400, 2400);
+        sl.slot = last;
+        ed = sent;
+    }
+    back.ok = 0;
+}
+
+/* ----------------------------------------------------------------- picking --- */
+enum { PICK_NONE, PICK_ADD, PICK_CHANGE };
+static struct {
+    uint8_t mode;
+    uint32_t group, k;                       /* the kind picked now: k in its group */
+} pick;
+enum { FACE_KNOBS, FACE_LFO, FACE_SEQ, FACE_KINDS, FACE_SLOTS, FACE_SHOW };   /* (from FACE_SLOTS on: GLO's pages) */
+enum { GAP_NONE, GAP_END, GAP_OPEN };
+static struct {
+    uint8_t gap;                             /* the focus is on an empty place, after the focused node: GAP_END by
+                                              * SELECT, past the last one; GAP_OPEN by OCT+, anywhere */
+    uint8_t face, target;                    /* target: the knob the LFO and SEQ pages are about (the last one touched) */
+    uint8_t tempo;                           /* PLAY held and a knob turned: the tempo in the knobs' place */
+    const char *msg;
+    uint32_t msg_until;
+    uint32_t group;                          /* the white keys' */
+    uint8_t last[GR_N];                      /* each group's kind added last: where OCT+ starts */
+} ui;
+static const uint8_t WK[16] = PLAT_WHITE_KEYS, BK[11] = PLAT_BLACK_KEYS;
+
+/* What the cores' time goes into. The first core: always in one of these, changed where another begins and put back where
+ * it ends (ld_to), so what is fed to the screen in the middle of the drawing counts as the screen's. Nothing to do:
+ * LD_FREE, with the passes of the main loop that only look at the panel and the USB. The second: its jobs' own time */
+enum { LD_FREE, LD_DRAW, LD_JPEG, LD_SCREEN, LD_WAIT, LD_N };   /* LD_WAIT: for the second core, or the screen */
+static struct {
+    uint32_t at, in, sum[LD_N];              /* in it since; which; ticks this second */
+} ld;
+static uint32_t ld_to(uint32_t in)           /* -> the one before */
+{
+    uint32_t now = plat_ticks24(), was = ld.in;
+    ld.sum[was] += now - ld.at;
+    ld.at = now;
+    ld.in = in;
+    return was;
+}
+
+enum { UI_HEAD = 1u, UI_CHAIN = 2u, UI_KNOBS = 4u, UI_ALL = 7u, UI_BARS = 8u, UI_OVER = 16u };   /* UI_BARS: a
+                                              * strip of UI_KNOBS's, when nothing else waits; UI_OVER: the
+                                              * figures over the picture */
+static struct {
+    uint8_t fresh;                           /* a picture made since the screen's last started */
+    uint32_t band, left;                     /* the next band; bands of the picture still to send */
+    uint32_t shot;                           /* that picture (of pict): the same for its three bands */
+    uint32_t ui_run;                         /* panel rows sent in a row */
+    uint32_t ui_dirty;
+    uint32_t bands;
+    uint32_t t_sec, b_sec, f_sec, p_sec, c1_sec[2], c0_acc;
+    uint32_t usb10, pic10;                   /* the last second: frame rates (tenths) */
+    uint32_t c0;                             /* % of it from the drawing's and the JPEG's beginning to their end: near 100,
+                                              * pictures are lost (on the console only) */
+    uint32_t pc[LD_N], pc1[2], two;          /* % the first core drew, .. (ld), the second drew, encoded; it is on */
+    int32_t rnd, enc, bytes;                 /* smoothed: draw and encode (us), the JPEG's size */
+} scr;
+
+static void say(const char *m)               /* a word in the header, a moment */
+{
+    ui.msg = m;
+    ui.msg_until = plat_ms() + 1200u;
+    scr.ui_dirty |= UI_HEAD;
+}
+
+static uint32_t nknobs(uint32_t type)
+{
+    uint32_t k = 0;
+    while (k < LG_NP && lg_def(type)->p[k].kind != PK_NONE)
+        k++;
+    return k;
+}
+
+static uint32_t step_tap;                    /* SEQ: steps pressed, no knob turned yet (let go so: the list goes to there) */
+
+static void focus_new(void)                  /* the focus on another node, or another kind there */
+{
+    uint32_t n = nknobs(node_at(ch[ed].focus)->type);
+    step_tap = 0;
+    if (ui.target >= n)
+        ui.target = 0;
+    if (!n && (ui.face == FACE_LFO || ui.face == FACE_SEQ))
+        ui.face = FACE_KNOBS;
+    scr.ui_dirty |= UI_ALL;
+}
+
+static uint32_t fits(uint32_t group)         /* groups whose kinds can take each other's place */
+{
+    return group == GR_SOURCE ? 0u : group <= GR_COLOR ? 1u : 2u;
+}
+
+static void pick_start(uint32_t mode)
+{
+    uint32_t t = node_at(ch[ed].focus)->type;
+    pick.mode = (uint8_t)mode;
+    pick.group = mode == PICK_ADD ? ui.group : LG_GROUP(t);
+    pick.k = mode == PICK_ADD ? ui.last[pick.group] : t & 15u;
+    ui.face = FACE_KNOBS;
+    scr.ui_dirty |= UI_ALL;
+}
+
+static struct { uint8_t on, tap, turned; } oct;   /* OCT+ held since it opened a place, or pressed on one (tap);
+                                              * ALGORITHM turned meanwhile */
+
+static void pick_end(void)                   /* never mind */
+{
+    oct.on = 0;
+    if (pick.mode)
+        scr.ui_dirty |= UI_ALL;
+    pick.mode = PICK_NONE;
+}
+
+static void add(uint32_t type)
+{
+    int r = chain_add(type);
+    ui.last[LG_GROUP(type)] = (uint8_t)(type & 15u);
+    if (r == ADD_FULL) {
+        say("FULL: 24 NODES");
+        return;
+    }
+    if (r == ADD_DEEP) {
+        say("BRANCHES: 3 DEEP AT MOST");
+        return;
+    }
+    ui.gap = GAP_NONE;
+    ui.target = 0;
+}
+
+static void gap_close(void)                  /* the place OCT+ opened (the end's is SELECT's: it stays) */
+{
+    if (ui.gap == GAP_OPEN) {
+        ui.gap = GAP_NONE;
+        scr.ui_dirty |= UI_ALL;
+    }
+}
+
+static void pick_take(void)                  /* the kind picked goes into the chain */
+{
+    uint32_t mode = pick.mode, type = pick.group << 4 | pick.k;
+    pick_end();
+    if (mode == PICK_ADD)
+        add(type);
+    else if (mode == PICK_CHANGE)
+        chain_retype(type);
+    focus_new();
+}
+
+static void pick_turn(int32_t d)             /* round its group */
+{
+    int32_t n = (int32_t)lg_group_n(pick.group), k = ((int32_t)pick.k + d) % n;
+    pick.k = (uint32_t)(k < 0 ? k + n : k);
+    scr.ui_dirty |= UI_ALL;
+}
+
+static void slot_word(const char *a, uint32_t s, const char *b)   /* "SAVED 2" */
+{
+    uint32_t i = 0;
+    while (*a && i < sizeof sl.word - 2u)
+        sl.word[i++] = *a++;
+    sl.word[i++] = (char)('1' + s);
+    while (*b && i < sizeof sl.word - 1u)
+        sl.word[i++] = *b++;
+    sl.word[i] = 0;
+    say(sl.word);
+}
+
+static void patch_new(void)                  /* another patch in the chains: the panel at its focus */
+{
+    pick.mode = PICK_NONE;
+    oct.on = 0;
+    ui.gap = GAP_NONE;
+    ui.face = FACE_KNOBS;
+    ui.target = 0;
+    focus_new();
+}
+
+static void slots_load(void)                 /* the page's OCT+ */
+{
+    int r = slot_load(sl.sel);
+    if (r == LOAD_NONE) {
+        slot_word("SLOT ", sl.sel, " IS EMPTY");
+        return;
+    }
+    if (r == LOAD_BAD) {
+        slot_word("SLOT ", sl.sel, " IS DAMAGED");
+        return;
+    }
+    if (r == LOAD_BIG) {                     /* (nor could it be saved: it would be lost) */
+        say("TOO MANY LISTS TO LEAVE");
+        return;
+    }
+    sl.slot = (int32_t)sl.sel;
+    ed = sent;                               /* (the screen: what goes out) */
+    journal_add(sl.sel, 0);
+    patch_new();
+    if (r == LOAD_OLD)
+        slot_word("DAMAGED: ", sl.sel, "'S SAVE BEFORE");
+    else
+        slot_word("LOADED ", sl.sel, "    [EDIT] GOES BACK");
+}
+
+static void slots_new(void)                  /* OCT+ on NEW: the first chains, o0 sent out, no slot (so that a save does
+                                              * not go over the last one) */
+{
+    uint32_t b;
+    back.len = patch_pack(back.im);
+    if (!back.len) {
+        say("TOO MANY LISTS TO LEAVE");
+        return;
+    }
+    back.slot = (int8_t)sl.slot;
+    for (b = 0; b < LG_BUFS; b++)            /* (every node free) */
+        ch[b].n = undo_n[b] = undo_w[b] = 0;
+    grab.moved = 0;
+    next_id = 0;                             /* (so RANDOM and DRIFT go as after a start, too) */
+    chains_first();
+    sent = 0;
+    sl.slot = -1;
+    back.ok = 1;                             /* (after the chains' changes: touched) */
+    patch_new();
+    say("NEW    [EDIT] GOES BACK");
+}
+
+static void slots_back(void)                 /* EDIT right after a load, or NEW */
+{
+    patch_unpack(back.im, back.len, SLOT_VER);
+    sl.slot = back.slot;
+    back.ok = 0;
+    if (sl.slot >= 0)
+        journal_add((uint32_t)sl.slot, 0);
+    patch_new();
+    say("BACK TO THE PATCH BEFORE");
+}
+
+static void slots_save(uint8_t *im)          /* the page's SAVE */
+{
+    int r = slot_save(sl.sel, im);
+    if (r != SAVE_OK) {
+        if (r == SAVE_BIG)
+            say("TOO MANY LISTS TO SAVE");
+        else
+            slot_word("COULD NOT SAVE ", sl.sel, "");
+        return;
+    }
+    sl.slot = (int32_t)sl.sel;
+    slot_word("SAVED ", sl.sel, "");
+    ui.face = FACE_KNOBS;
+    scr.ui_dirty |= UI_ALL;
+}
+
+static void slots_delete(void)               /* the page's second OCT-: the page stays */
+{
+    slot_word(slot_delete(sl.sel) ? "DELETED " : "COULD NOT DELETE ", sl.sel, "");
+    scr.ui_dirty |= UI_KNOBS;
+}
+
+/* ------------------------------------------------------------------ frames --- */
+static uint8_t pict[LG_BUFS + 1u][FB_BYTES] PLAT_POOL;   /* the buffers' pictures and one being drawn: done, it takes its
+                                              * buffer's place, and the old picture is the next one to draw into */
+static uint32_t cur[LG_BUFS], spare, gray;   /* each buffer's picture; bit b of gray: it has no colour */
+#ifdef PLAT_HOST
+static uint32_t drawn[LG_BUFS + 1u], drawn_n;   /* the simulator: which picture each of pict holds, counted */
+#endif
+static uint32_t last_ticks, pic_t3, pics;    /* the last picture's time (thirds of a ms); pictures made */
+
+static int c1_wait(void)                     /* plat_cpu2_wait, counted */
+{
+    uint32_t was = ld_to(LD_WAIT);
+    int r = plat_cpu2_wait();
+    ld_to(was);
+    return r;
+}
+static volatile uint32_t c1_ticks[2];        /* the second core's time in jobs: drawing, the JPEG */
+static uint32_t job_step, cpu2_dropped;
+#define JOB_US 1500u                         /* a job about this long at most (its limit is 8 ms) */
+
+static void job(uint32_t a)                  /* the second core: its half of a round */
+{
+    uint32_t t0 = plat_ticks24(), b = a + job_step;
+    lg_rows(a, b < FB_H ? b : FB_H, 1, 2);
+    c1_ticks[0] += plat_ticks24() - t0;
+}
+
+static void scr_feed(void);
+static void scr_drain(void);
+static struct {                              /* the start's wordmark (below, "the start") */
+    uint8_t on, armed;                       /* going; this start's is still to come */
+    uint8_t next;                            /* a picture for the letters is ready in pict[spare] */
+    uint8_t ready;                           /* the next band is drawn */
+    uint8_t live;                            /* the buffers' own pictures have begun */
+    uint8_t told;                            /* its times went to the console */
+    uint32_t t0, at;                         /* when it began, when this frame did (ticks) */
+    uint32_t left, band, shot;               /* the frame's bands to send, the next one; the first screen's picture in it */
+    lg_node_t node[3];                       /* the letters' own chain */
+    uint32_t n, work, work_max, gap_max, met;   /* frames; drawing one (us), the most; the longest between two; those the
+                                              * panel's refresh overtook */
+} intro;
+static void intro_feed(void);
+static void intro_drain(void);
+
+static void spare_free(void)                 /* before anything is drawn into the spare picture: if it is still going to
+                                              * the screen (its buffer has a newer one already), the rest of it first */
+{
+    if (intro.left && intro.shot == spare)
+        intro_drain();
+    if (scr.left && scr.shot == spare)
+        scr_drain();
+#ifdef PLAT_HOST
+    drawn[spare] = ++drawn_n;
+#endif
+}
+
+static void draw_rows(void)                  /* the picture in rounds, the second core every other row of each: a row a
+                                              * core first (the chain may just have become a heavy one), then up to 3,
+                                              * as long as the last round took */
+{
+    uint32_t a, b, t;
+    job_step = 2u;
+    for (a = 0; a < FB_H; a = b) {
+        int two = plat_cpu2_on() && plat_cpu2_run(job, a);
+        b = a + job_step < FB_H ? a + job_step : FB_H;
+        t = plat_ticks24();
+        lg_rows(a, b, 0, two ? 2 : 1);
+        if (two && c1_wait() != 0) {
+            cpu2_dropped++;
+            lg_rows(a, b, 1, 2);
+        }
+        t = (plat_ticks24() - t) / PLAT_TICKS_PER_US / (two ? job_step / 2u : job_step);   /* a row */
+        job_step = 2u * (uint32_t)clamp((int32_t)(JOB_US / (t + 1u)), 1, 3);
+        scr_feed();
+    }
+}
+
+static float frame_dt(void)                  /* seconds since the last frame (the host: its simulated time) */
+{
+#ifdef PLAT_HOST
+    uint32_t now = plat_ms();
+    float dt = (float)(now - last_ticks) * 1e-3f;
+#else
+    uint32_t now = plat_ticks24();
+    float dt = (float)((now - last_ticks) / PLAT_TICKS_PER_US) * 1e-6f;
+#endif
+    last_ticks = now;
+    return dt > 10.0f ? 10.0f : dt;
+}
+
+static float knob_at(const node_t *n, uint32_t k, const lg_param_t *q)   /* knob k now, in units: its list, its LFO on top */
+{
+    float lo = (float)q->lo, hi = (float)q->hi, v = n->cur[k], a, b;
+    uint32_t at;
+    if (n->len[k])
+        v += list_at(n, k, &at);
+    v = fm_clampf(v, lo, hi);
+    if (n->lf[k]) {                          /* between its ends, as far as the knob goes */
+        a = fm_clampf(v + (float)n->le[0][k], lo, hi);
+        b = fm_clampf(v + (float)n->le[1][k], lo, hi);
+        v = a + (b - a) * (0.5f + 0.5f * lfo_wave(n->lf[k], beat / RATE_BEATS[n->lr[k]], n->id * 4u + k));
+    }
+    return v;
+}
+
+static lg_node_t plan[LG_MAX];
+
+static void draw_buffer(uint32_t b, float dt)
+{
+    const uint8_t *bufs[LG_BUFS];
+    float g = fm_minf(1.0f, dt * 16.0f);
+    uint32_t i, k;
+    for (i = 0; i < ch[b].n; i++) {
+        node_t *n = &nodes[ch[b].ix[i]];
+        const lg_def_t *d = lg_def(n->type);
+        lg_node_t *e = &plan[i];
+        e->type = n->type;
+        e->off = n->off;
+        e->ph[0] = n->ph[0];
+        e->ph[1] = n->ph[1];
+        for (k = 0; k < LG_NP; k++) {
+            uint32_t kind = d->p[k].kind;
+            e->v[k] = 0.0f;
+            if (kind == PK_NONE)
+                continue;
+            if (kind == PK_INT || kind == PK_ENUM)
+                n->cur[k] = (float)n->p[k];
+            else                             /* a turned knob glides there, no steps in the picture */
+                n->cur[k] += ((float)n->p[k] - n->cur[k]) * g;
+            e->v[k] = lg_value(&d->p[k], knob_at(n, k, &d->p[k]));
+        }
+        lg_advance(e, dt);                   /* (one that is off goes on moving, unseen) */
+        n->ph[0] = e->ph[0];
+        n->ph[1] = e->ph[1];
+    }
+    for (i = 0; i < LG_BUFS; i++)
+        bufs[i] = pict[cur[i]];
+    spare_free();
+    k = (uint32_t)lg_prepare(plan, ch[b].n, pict[spare], bufs, gray);
+    draw_rows();
+    i = cur[b];
+    cur[b] = spare;
+    spare = i;
+    gray = (gray & ~(1u << b)) | k << b;
+}
+
+static uint32_t bufs_used(void)              /* bit b: buffer b is shown, sent out, or read by one that is */
+{
+    uint32_t m = 1u << ed | 1u << sent, was = 0, b, i;
+    while (m != was) {
+        was = m;
+        for (b = 0; b < LG_BUFS; b++)
+            for (i = 0; was >> b & 1u && i < ch[b].n; i++) {
+                uint32_t t = nodes[ch[b].ix[i]].type;
+                if (t >= ND_O0 && t <= ND_O3)
+                    m |= 1u << (t - ND_O0);
+            }
+    }
+    return m;
+}
+
+static void make_frame(void)                 /* every buffer in use, once */
+{
+    float dt = frame_dt();
+    uint32_t b, m = bufs_used(), was = ld_to(LD_DRAW);
+    beat += dt * (float)bpm10 * (1.0f / 600.0f);   /* (all of it: a save stops the pictures, not the beat) */
+    if (beat >= 32768.0f)
+        beat -= 32768.0f;                    /* (whole cycles of the slowest LFO) */
+    dt = fm_minf(dt, 0.2f);
+    for (b = 0; b < LG_BUFS; b++)
+        if (m >> b & 1u)
+            draw_buffer(b, dt);
+    ld_to(was);
+}
+
+/* ------------------------------------------------------------------ screen --- */
+#define PIC_H 135u
+#define BAND 45u
+#define HEAD_H 18u
+#define CHAIN_H 24u
+#define KNOB_H 63u
+static uint16_t band_px[240u * BAND] PLAT_POOL;   /* (between parts: a save's bytes) */
+_Static_assert(sizeof band_px >= PATCH_MAX, "a save works in it");
+
+static inline uint32_t px565(int32_t y, int32_t dr, int32_t dg, int32_t db)   /* swapped as the screen takes it */
+{
+    int32_t r = y + dr, g = y - dg, b = y + db;
+    r = r < 0 ? 0 : r > 255 ? 255 : r;
+    g = g < 0 ? 0 : g > 255 ? 255 : g;
+    b = b < 0 ? 0 : b > 255 ? 255 : b;
+    return swap16((uint16_t)((r >> 3) << 11 | (g >> 2) << 5 | (b >> 3)));
+}
+
+/* The figures over the picture, as gray, two pixels a byte (ui_draw makes them once a second); the picture under them a
+ * quarter as bright. On the FM-1's screen alone: the pictures themselves, the camera's, have nothing of it */
+#define OVER_H 36u
+_Static_assert(OVER_H <= BAND, "in the first band");
+static uint8_t over_px[240u * OVER_H / 2u] PLAT_POOL;
+static uint32_t over_h;                      /* its rows now */
+static void over_band(void)
+{
+    uint16_t gr[16];
+    uint32_t i, k;
+    for (i = 0; i < 16u; i++)
+        gr[i] = swap16(RGB(i * 17u, i * 17u, i * 17u));
+    for (i = 0; i < 240u * over_h; i += 2u) {
+        uint32_t v = over_px[i / 2u];
+        for (k = 0; k < 2u; k++, v >>= 4) {
+            uint32_t a = v & 15u;
+            band_px[i + k] = a > 3u ? gr[a] : swap16((uint32_t)swap16(band_px[i + k]) >> 2 & 0x39E7u);
+        }
+    }
+}
+
+static void pic_band(uint32_t b)             /* band b of the picture going out, 1.5 x (2 x 2 pixels as 3 x 3), to the screen */
+{
+    const uint8_t *src = pict[scr.shot] + b * 30u * FB_W;
+    uint32_t r, x;
+    for (r = 0; r < 30u; r += 2u) {
+        uint16_t *o0 = band_px + (r / 2u * 3u) * 240u, *o1 = o0 + 240u, *o2 = o1 + 240u;
+        const uint8_t *y0 = src + r * FB_W, *y1 = y0 + FB_W, *c0 = y0 + FB_N, *c1 = y1 + FB_N;
+        for (x = 0; x < FB_W; x += 2u, o0 += 3, o1 += 3, o2 += 3) {
+            int32_t cb = c0[x] - 128, cr = c0[x + 1u] - 128, dr = 359 * cr >> 8, dg = (88 * cb + 183 * cr) >> 8,
+                    db = 454 * cb >> 8;
+            o0[0] = o0[1] = o1[0] = o1[1] = (uint16_t)px565(y0[x], dr, dg, db);
+            o0[2] = o1[2] = (uint16_t)px565(y0[x + 1u], dr, dg, db);
+            cb = c1[x] - 128;
+            cr = c1[x + 1u] - 128;
+            dr = 359 * cr >> 8;
+            dg = (88 * cb + 183 * cr) >> 8;
+            db = 454 * cb >> 8;
+            o2[0] = o2[1] = (uint16_t)px565(y1[x], dr, dg, db);
+            o2[2] = (uint16_t)px565(y1[x + 1u], dr, dg, db);
+        }
+    }
+    if (!b && over_h)
+        over_band();
+    lcd_blit(0, b * BAND, 240, BAND, band_px);
+}
+
+static void ui_draw(uint32_t part);
+
+static uint16_t *ui_copy;                    /* set: the panel's parts go there (240 x 105), not to the screen */
+static void ui_blit(uint32_t y)              /* the canvas, one of them, at row y of the panel */
+{
+    uint32_t i;
+    if (!ui_copy) {
+        cv_blit(0, PIC_H + y);
+        return;
+    }
+    for (i = 0; i < cv_w * cv_h; i++)
+        ui_copy[y * 240u + i] = cv_px[i];
+}
+
+#ifdef PLAT_HOST
+static struct {
+    uint8_t intro;                           /* `splash 1`: every start begins with the wordmark, as the FM-1's */
+    uint32_t lcd_ms, lcd_until;              /* `slowlcd MS`: the screen busy this long after each part */
+    uint8_t figures;                         /* `figures`: the load's and the rates' stay as given */
+    uint8_t unfree;                          /* a pass of the main loop ended in something (ld_to not put back) */
+    uint8_t nocam;                           /* `cam 0`: no app has the camera open */
+    uint32_t shot, mixed;                    /* the picture whose first band went; bands of another one after it */
+} sim;
+static void sim_sent(void)
+{
+    uint32_t now = plat_ms();
+    sim.lcd_until = ((int32_t)(sim.lcd_until - now) > 0 ? sim.lcd_until : now) + sim.lcd_ms;
+}
+#else
+#define sim_sent() ((void)0)
+#endif
+
+static int lcd_free(void)                    /* the screen has taken the last part */
+{
+#ifdef PLAT_HOST
+    if (sim.lcd_ms && (int32_t)(plat_ms() - sim.lcd_until) < 0)
+        return 0;
+#endif
+    return lcd_idle();
+}
+
+static int cam_on(void)
+{
+#ifdef PLAT_HOST
+    if (sim.nocam)
+        return 0;
+#endif
+    return plat_video_on();
+}
+
+static int bars_move(void);
+
+/* The panel refreshes itself 60 times a second, whatever is being written: a refresh that overtakes a picture on its way
+ * shows the new one above that row and the last one below it, a step in anything that moves sideways. A row takes the
+ * panel ~48 us and the wire ~87 us, so a picture begun just after the refresh has passed its first row stays behind it,
+ * and is all there before the next one comes down: no step. Where the refresh is, the panel says when asked
+ * (lcd_scanline); if it does not, a picture goes when it is ready */
+#define T_US(us) ((us) * PLAT_TICKS_PER_US)
+#define BAND_T T_US(3950u)                   /* a band on the wire (21,600 B at ~44 MHz) */
+static struct {
+    uint8_t ok;                              /* the panel says where its refresh is */
+    uint8_t waits;                           /* a picture waits for its moment */
+    uint32_t rows;                           /* a picture's rows: PIC_H (the start's: all 240) */
+    uint32_t row_t, full_t;                  /* a row, a refresh (ticks) */
+    uint32_t wait_t, next_t;                 /* waiting since; until the next good moment */
+    uint32_t t0, w;                          /* a picture's first band: when; first to last row, the most lately */
+    int32_t since;                           /* that: after the refresh began (-1 unknown) */
+    uint32_t n, clean, late, w_max, w_sum;   /* this second's pictures: no refresh met, sent after waiting in vain */
+    uint32_t met;                            /* pictures a refresh overtook, in all */
+} pan;
+
+static uint32_t pan_ticks(void)
+{
+#ifdef PLAT_HOST
+    return T_US(plat_ms() * 1000u);          /* (its simulated time) */
+#else
+    return plat_ticks24();
+#endif
+}
+
+static int32_t pan_since(void)               /* ticks since the refresh began at the top; -1: not known */
+{
+    if (!pan.ok)
+        return -1;
+#ifdef PLAT_HOST
+    return (int32_t)(pan_ticks() % pan.full_t);
+#else
+    {
+        uint32_t t = lcd_scanline() * pan.row_t;
+        return t <= pan.full_t + T_US(500u) ? (int32_t)t : -1;
+    }
+#endif
+}
+
+static int pan_clean(int32_t since, uint32_t w)   /* a picture begun then, w long: no refresh passes it */
+{
+    int32_t from = (int32_t)(16u * pan.row_t), to = (int32_t)(pan.full_t + (pan.rows - 1u) * pan.row_t - w);
+    return (since >= from && since <= to) || since + (int32_t)pan.full_t <= to;   /* (from: a porch before row 0) */
+}
+
+static int pan_wait(void)                    /* 1: not now (next_t: the time until it is) */
+{
+    uint32_t now = pan_ticks(), w = pan.w + T_US(700u), most = pan.full_t + (pan.rows - 16u) * pan.row_t - T_US(2000u);
+    int32_t s = pan_since();
+    pan.since = s;
+    if (s < 0)
+        return 0;
+    if (pan_clean(s, w < most ? w : most)) { /* (at least 2 ms to begin in) */
+        pan.waits = 0;
+        return 0;
+    }
+    if (!pan.waits) {
+        pan.waits = 1;
+        pan.wait_t = now;
+    } else if (now - pan.wait_t > pan.full_t * 3u / 2u) {
+        pan.waits = 0;
+        pan.late++;
+        return 0;
+    }
+    pan.next_t = ((uint32_t)s < 16u * pan.row_t ? 0u : pan.full_t) + 16u * pan.row_t - (uint32_t)s;
+    return 1;
+}
+
+static void scr_band(void)                   /* the picture's next band (the screen has taken the last part) */
+{
+    uint32_t now = pan_ticks(), was;
+#ifdef PLAT_HOST
+    if (sim.lcd_ms && (int32_t)(sim.lcd_until - plat_ms()) > 0)
+        now = T_US(sim.lcd_until * 1000u);   /* (scr_drain: no time goes by) */
+    if (!scr.band)
+        sim.shot = drawn[scr.shot];
+    sim.mixed += drawn[scr.shot] != sim.shot;
+#endif
+    if (!scr.band)
+        pan.t0 = now;
+    was = ld_to(LD_SCREEN);
+    pic_band(scr.band++);
+    ld_to(was);
+    if (!--scr.left) {                       /* (its last band is on the wire from here) */
+#ifndef PLAT_HOST
+        now = pan_ticks();
+#endif
+        uint32_t w = now - pan.t0 + BAND_T;
+        pan.w = w > pan.w ? w : pan.w - (pan.w - w) / 16u;
+        pan.w_max = w > pan.w_max ? w : pan.w_max;
+        pan.w_sum += w / PLAT_TICKS_PER_US;
+        pan.n++;
+        if (pan.since >= 0 && pan_clean(pan.since, w))
+            pan.clean++;
+        else
+            pan.met += pan.since >= 0;
+    }
+    scr.bands++;
+    sim_sent();
+}
+
+static void scr_drain(void)                  /* the rest of the picture, waiting for the screen */
+{
+    while (scr.left) {
+        uint32_t was = ld_to(LD_WAIT);
+        while (!lcd_idle())                  /* (not lcd_free: the simulator's time stands still here) */
+            ;
+        ld_to(was);
+        scr_band();
+    }
+}
+
+static void scr_feed(void)                   /* one part to the screen, if it has taken the last: the rest of the
+                                              * picture, else a panel row that changed, else a new picture's first band
+                                              * (as soon as it may: the panel while it may not) */
+{
+    uint32_t p;
+    if (intro.on) {
+        intro_feed();
+        return;
+    }
+    if (!lcd_free() || ((sl.job || show.keep) && !scr.left))   /* (a save waits for band_px) */
+        return;
+    if (scr.left) {
+        scr_band();
+        return;
+    }
+    if (scr.fresh && (!(scr.ui_dirty & UI_ALL) || scr.ui_run >= 3u || pan.ok)) {
+        if (!pan_wait()) {
+            scr.fresh = 0;
+            scr.left = 3u;
+            scr.band = 0;
+            scr.shot = cur[ed];
+            scr.ui_run = 0;
+            scr_band();
+            return;
+        }
+        if (pan.next_t < T_US(6500u))        /* (the knobs' part takes 5.5 ms) */
+            return;
+    }
+    if (scr.ui_dirty & UI_BARS && (scr.ui_dirty & UI_KNOBS || !bars_move()))
+        scr.ui_dirty &= ~(uint32_t)UI_BARS;
+    for (p = 1u; p <= UI_OVER; p <<= 1)
+        if (scr.ui_dirty & p) {
+            uint32_t was = ld_to(LD_SCREEN);
+            scr.ui_dirty &= ~p;
+            ui_draw(p);
+            ld_to(was);
+            scr.ui_run++;                    /* (three in a row: the next picture before more) */
+            sim_sent();
+            return;
+        }
+}
+
+#ifndef PLAT_HOST
+#define PAN_N 256u
+#define PAN_STEP T_US(300u)
+static int pan_look(void)                    /* where the refresh is, every 300 us, 77 ms of it: its rows climb evenly and
+                                              * start again -> how long a row and a refresh take. 0: they do not */
+{
+    uint16_t *at = band_px, *when = band_px + PAN_N;   /* (when: 4 us each; something may hold a look up) */
+    uint32_t i, t0, t, top = 0, sum = 0, time = 0, good = 0, wraps = 0, again = 0;
+    float first = 0.0f, last = 0.0f, row;
+    lcd_sync();                              /* (band_px may still be going out) */
+    t0 = plat_ticks24();
+    for (i = 0; i < PAN_N; i++) {
+        while ((t = plat_ticks24() - t0) < i * PAN_STEP)
+            ;
+        if (t > T_US(200000u))
+            return 0;                        /* (it hangs) */
+        at[i] = (uint16_t)lcd_scanline();
+        when[i] = (uint16_t)(t / T_US(4u));
+    }
+    for (i = 0; i < PAN_N; i++) {
+        top = at[i] > top ? at[i] : top;
+        if (i && at[i - 1u] && at[i] > at[i - 1u] && at[i] - at[i - 1u] <= 12) {
+            sum += (uint32_t)(at[i] - at[i - 1u]);
+            time += (uint32_t)(when[i] - when[i - 1u]);
+            good++;
+        }
+    }
+    if (top < 280u || top > 420u || good < PAN_N * 7u / 10u)
+        return 0;
+    row = (float)(time * T_US(4u)) / (float)sum;
+    for (i = 1u; i < PAN_N; i++) {
+        if (at[i] + 100u < at[i - 1u])
+            again = 1;                       /* it began again (1 for ~1.2 ms, then where it is) */
+        if (again && at[i] >= 20u) {         /* that many rows before this look */
+            again = 0;
+            last = (float)(when[i] * T_US(4u)) - (float)at[i] * row;
+            if (!wraps++)
+                first = last;
+        }
+    }
+    if (wraps < 3u)
+        return 0;
+    pan.row_t = (uint32_t)row;
+    pan.full_t = (uint32_t)((last - first) / (float)(wraps - 1u));
+    t = pan.full_t / pan.row_t;              /* (rows a refresh: as many as it counts to, and a little) */
+    return pan.full_t > T_US(10000u) && pan.full_t < T_US(30000u) && t + 4u > top && t < top + 30u;
+}
+#endif
+
+static void pan_find(void)                   /* at the start: does the panel say where its refresh is */
+{
+#ifndef PLAT_HOST
+    uint32_t go;
+    for (go = 0; go < 3u && !pan.ok; go++)
+        pan.ok = (uint8_t)pan_look();
+#endif
+    if (!pan.ok) {                           /* (the host's `refresh`; an FM-1's: 16.64 ms, 344 rows) */
+        pan.full_t = T_US(16643u);
+        pan.row_t = pan.full_t / 344u;
+    }
+    pan.w = T_US(13000u);
+    pan.rows = PIC_H;
+}
+
+/* -------------------------------------------------------------------- text --- */
+static void put_uint(char **p, uint32_t v)
 {
     char t[12];
     int n = 0;
-    uint32_t u = (uint32_t)(v < 0 ? -v : v);
-    do
-        t[n++] = (char)('0' + u % 10u);
-    while ((u /= 10u) && n < 11);
-    if (v < 0)
-        *b++ = '-';
+    do {
+        t[n++] = (char)('0' + v % 10u);
+        v /= 10u;
+    } while (v);
     while (n)
-        *b++ = t[--n];
-    *b = 0;
+        *(*p)++ = t[--n];
+}
+static void put_int(char **p, int32_t v)
+{
+    if (v < 0) {
+        *(*p)++ = '-';
+        v = -v;
+    }
+    put_uint(p, (uint32_t)v);
+}
+static void put_str(char **p, const char *s)
+{
+    while (*s)
+        *(*p)++ = *s++;
+}
+static void put_tenths(char **p, uint32_t v)
+{
+    put_uint(p, v / 10u);
+    *(*p)++ = '.';
+    put_uint(p, v % 10u);
 }
 
-void app_say(const char *a, const char *b)
+/* the console (a USB serial port): lines wait here until it takes them */
+#ifndef PLAT_HOST
+static char out_buf[2048];
+static uint32_t out_w, out_r;
+#endif
+static void out_line(const char *s)
 {
-    uint32_t i;
-    char t[48];
-    for (i = 0; i < 23u && a && a[i]; i++)
-        ui.msg[0][i] = a[i];
-    ui.msg[0][i] = 0;
-    for (i = 0; i < 23u && b && b[i]; i++)
-        ui.msg[1][i] = b[i];
-    ui.msg[1][i] = 0;
-    ui.msg_until = plat_ms() + 1300u;
-    ui.redraw = 1;
-    if (ann_on()) {                          /* and to a screen reader (announce.c, fm1-reader) */
-        t[0] = 0;
-        text_cat(t, ui.msg[0]);
-        if (ui.msg[1][0]) {
-            text_cat(t, " ");
-            text_cat(t, ui.msg[1]);
-        }
-        ann_say(t, 0, ANN_NOW);
+#ifdef PLAT_HOST
+    printf("  > %s\n", s);
+#else
+    for (; *s; s++)
+        if (out_w - out_r < sizeof out_buf - 2u)
+            out_buf[out_w++ % sizeof out_buf] = *s;
+    out_buf[out_w++ % sizeof out_buf] = '\r';
+    out_buf[out_w++ % sizeof out_buf] = '\n';
+#endif
+}
+static void out_flush(void)
+{
+#ifndef PLAT_HOST
+    if (!plat_console_open()) {
+        out_r = out_w;
+        return;
+    }
+    while (out_r != out_w && plat_console_room()) {
+        plat_console_write(&out_buf[out_r % sizeof out_buf], 1);
+        out_r++;
+    }
+#endif
+}
+
+/* ------------------------------------------------------------------- panel --- */
+static const char *const BUF_NAME[LG_BUFS] = {"o0", "o1", "o2", "o3"};
+
+static void put_value(char **p, const lg_param_t *q, int32_t u)   /* as hydra would write it: 60.0, 0.30, 20 */
+{
+    uint32_t m = (uint32_t)(u < 0 ? -u : u), one = (uint32_t)q->per;
+    if (q->kind == PK_ENUM) {
+        put_str(p, q->names[u]);
+        return;
+    }
+    if (u < 0)
+        *(*p)++ = '-';
+    put_uint(p, m / one);
+    if (one > 1u)
+        *(*p)++ = '.';
+    while (one > 1u) {
+        m %= one;
+        one /= 10u;
+        *(*p)++ = (char)('0' + m / one);
     }
 }
 
-static void octave_text(char *t)
+#define C_KEY RGB(90, 200, 255)          /* a button's name in a hint: nothing else on the panel is blue (amber: what is
+                                              * chosen, the nodes) */
+static int32_t cv_hint(int32_t x, int32_t y, const felucca_font_t *f, const char *s, uint16_t c)   /* what a button does:
+                                              * the button's name, between [ and ], in its own colour, all else in c */
 {
-    t[0] = set.octave < 0 ? '-' : '+';
-    t[1] = (char)('0' + (set.octave < 0 ? -set.octave : set.octave));
-    t[2] = 0;
+    uint16_t now = c;
+    for (; *s; s++) {
+        char t[2] = {*s, 0};
+        if (*s == '[')
+            now = C_KEY;
+        else if (*s == ']')
+            now = c;
+        else
+            x = cv_text(x, y, f, t, now);
+    }
+    return x;
 }
 
-/* a screen reader that has just started listening (or asks) hears the whole screen */
-static void speak(void)
+static int32_t hint_w(const felucca_font_t *f, const char *s)
 {
-    char t[96], o[4];
-    if (ann_on() && ann_where()) {
-        octave_text(o);
-        t[0] = 0;
-        text_cat(t, APP_NAME ". OCTAVE ");
-        text_cat(t, o);
-        text_cat(t, ". WAVE ");
-        text_cat(t, WAVE_NAME[set.wave]);
-        if (midi_count) {                    /* the last MIDI message in, as the screen shows it */
-            static const char *const PORT[NPORTS] = {"USB", "BLE", "TRS"};
-            static const char HEX[] = "0123456789ABCDEF";
-            uint32_t m = midi_last, b;
-            char h[10];
-            for (b = 0; b < 3u; b++) {
-                uint32_t v = (m >> (8u + 8u * b)) & 0xFFu;
-                h[3 * b] = HEX[v >> 4];
-                h[3 * b + 1] = HEX[v & 15u];
-                h[3 * b + 2] = b < 2u ? ' ' : 0;
+    int32_t w = 0;
+    for (; *s; s++) {
+        char t[2] = {*s, 0};
+        if (*s != '[' && *s != ']')
+            w += text_w(f, t);
+    }
+    return w;
+}
+
+static void draw_head(void)                  /* y 135..152: the buffer, what is focused (or a word), the tempo, the load */
+{
+    char t[24], *p = t;
+    const node_t *n = node_at(ch[ed].focus);
+    int32_t x;
+    cv_begin(240, HEAD_H, C_BLACK);
+    x = text_w(&FONT_XS, BUF_NAME[ed]) + 8;
+    cv_rect(3, 1, x, 16, ed == sent ? C_HI : C_DIM);   /* filled: this is what goes out */
+    if (ed != sent)
+        cv_rect(4, 2, x - 2, 14, C_BLACK);
+    cv_text(7, 2, &FONT_XS, BUF_NAME[ed], ed == sent ? C_BLACK : C_GRAY);
+    x += 9;
+    if (ui.msg) {
+        cv_hint(x, 2, &FONT_XS, ui.msg, C_HI);
+    } else {
+        const char *hint = 0;
+        if (ui.face == FACE_SLOTS) {
+            if (sl.ask) {
+                char t[32], *p = t;
+                put_str(&p, "DELETE ");
+                put_uint(&p, sl.sel + 1u);
+                put_str(&p, "?   [OCT-] AGAIN");
+                *p = 0;
+                cv_hint(x, 2, &FONT_XS, t, C_WHITE);
+            } else {
+                cv_hint(x, 3, &FONT_T, sl.sel == SEL_NEW ? "[OCT+] START OVER   [HOME] CLOSE   [GLO] DISPLAY"
+                                                         : "[OCT+] LOAD   [SAVE] SAVE   [OCT-] DELETE   [GLO] DISPLAY", C_GRAY);
             }
-            text_cat(t, ". MIDI IN ");
-            text_cat(t, midi_last_port < NPORTS ? PORT[midi_last_port] : "");
-            text_cat(t, " ");
-            text_cat(t, h);
+            ui_blit(0);
+            return;
         }
-        ann_say(t, 0, ANN_NOW);
+        if (ui.face == FACE_SHOW) {
+            cv_hint(x, 3, &FONT_T, "[OCT+] ON / OFF   [GLO] SLOTS   [HOME] CLOSE", C_GRAY);
+            ui_blit(0);
+            return;
+        }
+        if (pick.mode)
+            hint = "[OCT+] TAKE IT";
+        else if (ui.gap)
+            hint = "[ALGORITHM] CHOOSE";
+        else if (ui.face == FACE_SEQ && !ui.tempo)
+            hint = n->len[ui.target] ? "[OCT+] [OCT-] LENGTH" : "HOLD A [KEY]: A STEP";
+        x = cv_text(x, 2, &FONT_XS, pick.mode ? lg_def(pick.group << 4 | pick.k)->name
+                                    : ui.gap  ? "ADD HERE" : lg_def(n->type)->name, C_WHITE);
+        if (hint && x + 6 + hint_w(&FONT_T, hint) < 174)   /* (the tempo is next) */
+            cv_hint(x + 6, 3, &FONT_T, hint, C_GRAY);
+        else if (!hint && n->off)
+            cv_text(x + 6, 2, &FONT_XS, "OFF", C_HI);
     }
-    ann_tick(plat_ms());
+    if (!ui.msg) {
+        put_tenths(&p, bpm10);
+        *p = 0;
+        cv_text(235 - text_w(&FONT_XS, t), 2, &FONT_XS, t, C_GRAY);
+    }
+    ui_blit(0);
 }
 
-static void note_name(int32_t note, char *b)
+static void draw_chain(void)                 /* y 153..176: the chain, the focus kept in sight; a line under each branch */
 {
-    static const char *const N[] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
-    char o[12];
-    b[0] = 0;
-    text_cat(b, N[note % 12]);
-    int_text(note / 12 - 1, o);
-    text_cat(b, o);
+    const chain_t *c = &ch[ed];
+    uint32_t n, at = c->focus, ins, plus = LG_MAX + 2u, i, k, s;
+    int32_t x[LG_MAX + 2u], off, w;
+    ins = pick.mode == PICK_ADD ? pick.group != GR_SOURCE : !pick.mode && ui.gap;   /* a place between the nodes: the
+                                              * kind picked, or empty (+) */
+    if (ins)
+        at++;
+    else if (pick.mode == PICK_ADD)
+        stack_at(c, c->focus, &at);          /* (a source: it takes that one's place) */
+    n = c->n + ins;
+    if (!pick.mode)
+        plus = ui.gap ? at : n++;            /* (no empty place open: the end's, dim) */
+    cv_begin(240, CHAIN_H, C_BLACK);
+    x[0] = 0;
+    for (i = 0; i < n; i++) {                /* how long it is, where the focus is */
+        const char *tag = i == plus ? "+" : lg_def(pick.mode && i == at ? pick.group << 4 | pick.k
+                                                                        : node_at(i - (ins && i > at))->type)->tag;
+        x[i + 1u] = x[i] + text_w(&FONT_XS, tag) + 8 + 4;
+    }
+    w = x[n] - 4;
+    off = w <= 234 ? 3 : clamp(120 - (x[at] + x[at + 1u]) / 2, 237 - w, 3);
+    for (i = 0; i < n; i++) {
+        int cand = pick.mode && i == at, on = i == at && !pick.mode;
+        const node_t *d = cand || i == plus ? 0 : node_at(i - (ins && i > at));
+        const char *tag = i == plus ? "+" : lg_def(cand ? pick.group << 4 | pick.k : d->type)->tag;
+        int32_t a = off + x[i], h = 17;
+        uint32_t moves = 0;
+        w = x[i + 1u] - x[i] - 4;
+        if (a + w <= 0 || a >= 240)
+            continue;
+        if (cand) {                          /* being picked: an outline, not in the picture yet */
+            cv_rect(a, 0, w, h, C_WHITE);
+            cv_rect(a + 1, 1, w - 2, h - 2, C_BLACK);
+            cv_text(a + 4, 2, &FONT_XS, tag, C_WHITE);
+            continue;
+        }
+        if (i == plus) {
+            cv_rect(a, 0, w, h, on ? C_HI : C_BLACK);
+            cv_text(a + 4, 2, &FONT_XS, tag, on ? C_BLACK : C_DIM);
+            continue;
+        }
+        cv_rect(a, 0, w, h, d->off ? C_BLACK : on ? C_HI : C_LINE);
+        cv_text(a + 4, 2, &FONT_XS, tag, d->off ? C_DIM : on ? C_BLACK : LG_GROUP(d->type) == GR_SOURCE ? C_WHITE : C_AMB);
+        if (d->off) {                        /* off: a line through it */
+            cv_rect(a + 2, h / 2, w - 4, 1, on ? C_HI : C_DIM);
+            if (on)
+                cv_rect(a, h, w, 1, C_HI);
+        }
+        for (k = 0; k < LG_NP; k++)
+            moves |= (uint32_t)d->lf[k] | d->len[k];
+        if (moves)                           /* a list or an LFO in it */
+            cv_rect(a + w - 4, 1, 3, 3, on ? C_BLACK : C_HI);
+    }
+    for (i = 1; i < c->n; i++) {             /* the branches */
+        uint32_t deep = LG_BINARY(node_at(i)->type) ? stack_at(c, i, 0) : 0u, p, q;
+        if (!deep)
+            continue;
+        stack_at(c, i - 1u, &s);
+        p = s + (ins && s >= at);
+        q = i + (ins && i >= at);
+        k = c->focus >= s && (ins ? c->focus < i : c->focus <= i);   /* (a new node here would be in it) */
+        cv_rect(off + x[p], 16 + (int32_t)deep * 2, x[q + 1u] - x[p] - 4, 1, k ? C_HI : C_GRAY);
+    }
+    ui_blit(HEAD_H);
 }
 
-static void octave_step(int32_t d)
+static void knob_cell(uint32_t k, const char *name, const char *val)
 {
-    int32_t o = clamp(set.octave + d, -2, 2);
-    char t[4];
-    if (o == set.octave)
-        return;
-    voice_note = -1;                         /* a key held across the change would not find its note off */
-    set.octave = (int8_t)o;
-    set_dirty = 1;
-    octave_text(t);
-    app_say("OCTAVE", t);
-}
-
-int template_ble_off(void) { return set.ble_off; }
-
-/* REC held a second: Bluetooth off or on (kept with the settings, so it stays so at the next power-on) */
-static void ble_toggle(void)
-{
-    set.ble_off = (uint8_t)!set.ble_off;
-    set_dirty = 1;
-    plat_ble_enable(!set.ble_off);
-    app_say("BLUETOOTH", set.ble_off ? "OFF" : "ON");
-}
-
-/* REC: a Bluetooth MIDI device (FM1B_BLE_CENTRAL, lib/btdev): look for devices, then connect to the one ALGORITHM
- * picks, then let it go */
-static void ble_device_say(void)
-{
-    char name[21];
-    if (btdev_found(btdev_pick(), name, 0))
-        app_say("DEVICE", name);
+    int32_t x = (int32_t)k * 60 + 4;
+    cv_text(x, 13, &FONT_XS, name, C_GRAY);
+    if (text_w(&FONT_S, val) > 55)
+        cv_text(x, 34, &FONT_XS, val, C_WHITE);
     else
-        app_say("BLE", "SCANNING");
+        cv_text(x, 29, &FONT_S, val, C_WHITE);
 }
-static void ble_device_button(void)
+
+static int32_t knob_near(const node_t *n, uint32_t k, int32_t far)   /* the value that far from knob k, as far as it goes */
 {
-    int ev;
-    if (!btdev_busy() && !ui.looking) {
-        ui.looking = 1;
-        app_say("BLE", "SCANNING");
+    const lg_param_t *q = &lg_def(n->type)->p[k];
+    return clamp((int32_t)n->p[k] + far, q->lo, q->hi);
+}
+static int32_t step_at(const node_t *n, uint32_t k, uint32_t i) { return knob_near(n, k, n->step[k][i]); }
+static int32_t bar_px(const lg_param_t *q, float u, int32_t w) { return (int32_t)(lg_place(q, u) * (float)w + 0.5f); }
+
+/* The knobs' bars, y 56..59 of the panel's last part, a strip of their own: a knob an LFO moves shows the stretch
+ * between its ends and, as a point, where it is now, so the strip is sent again and again while the rest stays */
+#define BARS_Y 56
+static void draw_bar(const node_t *n, uint32_t k, int32_t x, int32_t w, int32_t y)
+{
+    const lg_param_t *q = &lg_def(n->type)->p[k];
+    int32_t a, b;
+    cv_rect(x, y + 1, w, 2, C_LINE);
+    if (!n->lf[k]) {
+        cv_rect(x, y + 1, bar_px(q, (float)n->p[k], w), 2, C_HI);
         return;
     }
-    ev = btdev_save();
-    ui.looking = 0;
-    app_say(ev == BTDEV_CONNECTING ? btdev_word(ev) : "BLE", ev == BTDEV_CONNECTING ? btdev_name() : btdev_word(ev));
+    a = bar_px(q, (float)knob_near(n, k, n->le[0][k]), w);
+    b = bar_px(q, (float)knob_near(n, k, n->le[1][k]), w);
+    cv_rect(x + (a < b ? a : b), y + 1, (a < b ? b - a : a - b) + 1, 2, C_HI);
+    a = bar_px(q, knob_at(n, k, q), w - 3);
+    cv_rect(x + a, y, 3, 4, C_WHITE);
 }
+
+static void draw_bars(int32_t y)
+{
+    const node_t *n = node_at(ch[ed].focus);
+    uint32_t k, i, nk = nknobs(n->type);
+    if (ui.face == FACE_LFO) {
+        cv_rect(4, y + 1, 52, 2, C_LINE);
+        cv_rect(4, y + 1, (int32_t)(n->lf[ui.target] * 52u / (LF_N - 1u)), 2, C_HI);
+        cv_rect(64, y + 1, 52, 2, C_LINE);
+        cv_rect(64, y + 1, (int32_t)(n->lr[ui.target] * 52u / (NRATE - 1u)), 2, C_HI);
+        draw_bar(n, ui.target, 124, 112, y);
+        return;
+    }
+    for (k = 0; k < nk; k++) {
+        int32_t x = (int32_t)k * 60 + 4;
+        if (!n->len[k])
+            draw_bar(n, k, x, 52, y);
+        for (i = 0; i < n->len[k]; i++) {    /* a list: its steps, up from below the strip's end (the strip: their feet) */
+            int32_t a = (int32_t)(i * 52u / n->len[k]), h = 2 + bar_px(&lg_def(n->type)->p[k], (float)step_at(n, k, i), 12);
+            cv_rect(x + a, y + 5 - h, (int32_t)((i + 1u) * 52u / n->len[k]) - a - 1, h, C_HI);
+        }
+    }
+}
+
+static int bars_move(void)                   /* 1: the strip is on the screen, and an LFO in it */
+{
+    const node_t *n = node_at(ch[ed].focus);
+    uint32_t k;
+    if (ui.tempo || pick.mode || ui.gap)
+        return 0;
+    if (ui.face == FACE_LFO)
+        return n->lf[ui.target] != LF_OFF;
+    for (k = 0; k < LG_NP; k++)
+        if (n->lf[k] && !n->len[k])
+            return ui.face == FACE_KNOBS;
+    return 0;
+}
+
+static void draw_kinds(void)                 /* the groups; the chosen one's kinds. Both as the keys lie: black ones 3
+                                              * and 2, white ones a row for each run of 4, 3 and 4 between the gaps */
+{
+    uint32_t g = pick.mode ? pick.group : ui.group, k, n = lg_group_n(g);
+    int32_t x = 4;
+    for (k = 0; k < GR_N; k++) {
+        int32_t w = text_w(&FONT_T, LG_GROUP_NAME[k]);
+        if (k == g)
+            cv_rect(x - 2, 0, w + 4, 12, C_HI);
+        cv_text(x, 0, &FONT_T, LG_GROUP_NAME[k], k == g ? C_BLACK : pick.mode == PICK_CHANGE && fits(k) != fits(g) ? C_LINE
+                                                                                                             : C_GRAY);
+        x += w + (k == 2u ? 24 : 9);
+    }
+    for (k = 0; k < n; k++) {
+        const char *tag = lg_def(g << 4 | k)->tag;
+        uint32_t row = k < 4u ? 0u : k < 7u ? 1u : 2u, col = k - (row == 0u ? 0u : row == 1u ? 4u : 7u);
+        int32_t y = 15 + (int32_t)row * 16;
+        int on = pick.mode && k == pick.k;
+        x = 4 + (int32_t)col * 60;
+        if (on)
+            cv_rect(x - 3, y, text_w(&FONT_XS, tag) + 6, 16, C_HI);
+        cv_text(x, y, &FONT_XS, tag, on ? C_BLACK : C_AMB);
+    }
+}
+
+#define SLOT_ROW(i) ((int32_t)(i) * 25 / 2)   /* five rows in the panel's 63 */
+static void draw_slots(void)                 /* a row a slot: what its output chain begins with; a mark at the one in use.
+                                              * Under them NEW */
+{
+    uint32_t i, k;
+    cv_rect(0, SLOT_ROW(sl.sel), 240, 13, sl.ask ? C_WHITE : C_HI);
+    for (i = 0; i <= SEL_NEW; i++) {
+        int32_t y = SLOT_ROW(i) - 1, x;
+        int on = i == sl.sel;
+        char t[2] = {(char)('1' + i), 0};
+        if (i == SEL_NEW) {
+            x = cv_text(9, y, &FONT_XS, "NEW", on ? C_BLACK : C_WHITE);
+            cv_text(x + 8, y + 1, &FONT_T, "START OVER FROM THE FIRST CHAINS", on ? C_BLACK : C_GRAY);
+            break;
+        }
+        if ((int32_t)i == sl.slot)
+            cv_rect(2, y + 4, 3, 7, on ? C_BLACK : C_HI);
+        cv_text(9, y, &FONT_XS, t, on ? C_BLACK : C_WHITE);
+        x = 24;
+        if (sl.s[i].copy > 1u) {
+            cv_text(x, y, &FONT_XS, "empty", on ? C_BLACK : C_DIM);
+            continue;
+        }
+        for (k = 0; k < SLOT_TAGS && sl.s[i].tags[k] != 0xFFu; k++) {
+            const char *tag = lg_def(sl.s[i].tags[k])->tag;
+            if (x + text_w(&FONT_XS, tag) > 222) {
+                cv_text(x, y, &FONT_XS, "..", on ? C_BLACK : C_AMB);
+                break;
+            }
+            x = cv_text(x, y, &FONT_XS, tag, on ? C_BLACK : LG_GROUP(sl.s[i].tags[k]) == GR_SOURCE ? C_WHITE : C_AMB) + 6;
+        }
+    }
+}
+
+static void draw_show(void)                  /* GLO's second page: what the screen shows besides */
+{
+    static const char *const NAME[SHOW_N] = {"FPS", "LOAD"};
+    static const char *const WHAT[SHOW_N] = {"FRAMES A SECOND", "WORK OF THE TWO CORES"};
+    uint32_t i;
+    cv_rect(0, SLOT_ROW(show.sel), 240, 13, C_HI);
+    for (i = 0; i < SHOW_N; i++) {
+        int32_t y = SLOT_ROW(i) - 1;
+        int on = i == show.sel, is = (show.on & SHOW_FPS << i) != 0;
+        cv_text(9, y, &FONT_XS, NAME[i], on ? C_BLACK : C_WHITE);
+        cv_text(50, y + 1, &FONT_T, WHAT[i], on ? C_BLACK : C_GRAY);
+        cv_text(234 - text_w(&FONT_XS, is ? "ON" : "OFF"), y, &FONT_XS, is ? "ON" : "OFF", on ? C_BLACK : is ? C_WHITE : C_DIM);
+    }
+}
+
+/* the figures: a word, and a number that ends at x */
+static void over_num(int32_t x, int32_t y, const char *name, int32_t at, uint32_t v, int tenths, const char *end)
+{
+    char t[12], *p = t;
+    cv_text(x, y, &FONT_T, name, RGB(170, 170, 170));
+    if (tenths)
+        put_tenths(&p, v);
+    else
+        put_uint(&p, v);
+    put_str(&p, end);
+    *p = 0;
+    cv_text(at - text_w(&FONT_T, t), y, &FONT_T, t, C_WHITE);
+}
+
+static void draw_over(void)                  /* into over_px */
+{
+    int32_t y = 0;
+    uint32_t i;
+    over_h = (show.on & SHOW_FPS ? 12u : 0u) + (show.on & SHOW_LOAD ? 24u : 0u);
+    if (!over_h)
+        return;
+    cv_begin(240, over_h, C_BLACK);
+    if (show.on & SHOW_FPS) {
+        cv_text(4, y, &FONT_T, "FPS", RGB(170, 170, 170));
+        over_num(66, y, "PICTURE", 126, scr.pic10, 1, "");
+        if (cam_on())
+            over_num(148, y, "CAMERA", 204, scr.usb10, 1, "");
+        else
+            cv_text(148, y, &FONT_T, "CAMERA OFF", RGB(170, 170, 170));
+        y += 12;
+    }
+    if (show.on & SHOW_LOAD) {               /* (a total is the sum of what is after it, but for the waiting) */
+        over_num(4, y, "CORE 1", 58, scr.pc[LD_DRAW] + scr.pc[LD_JPEG] + scr.pc[LD_SCREEN], 0, "%");
+        over_num(66, y, "DRAW", 101, scr.pc[LD_DRAW], 0, "");
+        over_num(108, y, "JPEG", 141, scr.pc[LD_JPEG], 0, "");
+        over_num(148, y, "SCREEN", 193, scr.pc[LD_SCREEN], 0, "");
+        over_num(200, y, "WAIT", 236, scr.pc[LD_WAIT], 0, "");
+        y += 12;
+        if (scr.two) {
+            over_num(4, y, "CORE 2", 58, scr.pc1[0] + scr.pc1[1], 0, "%");
+            over_num(66, y, "DRAW", 101, scr.pc1[0], 0, "");
+            over_num(108, y, "JPEG", 141, scr.pc1[1], 0, "");
+        } else {
+            cv_text(4, y, &FONT_T, "CORE 2 OFF", RGB(170, 170, 170));
+        }
+    }
+    for (i = 0; i < 120u * over_h; i++)
+        over_px[i] = (uint8_t)((swap16(cv_px[2u * i]) >> 7 & 15u) | (swap16(cv_px[2u * i + 1u]) >> 7 & 15u) << 4);
+}
+
+#define EASE_W 23
+#define EASE_H 20
+static void draw_ease(int32_t x, int32_t y, uint32_t e, uint32_t on)   /* how a step goes over to the next: from the one
+                                              * below, at the left, to the one above, at the right (gray: no smooth, so
+                                              * it does nothing) */
+{
+    int32_t i, v, was = EASE_H - 1;
+    cv_rect(x, y + EASE_H + 2, EASE_W, 1, C_LINE);
+    cv_rect(x, y - 2, EASE_W, 1, C_LINE);
+    for (i = 0; i < EASE_W; i++) {
+        v = EASE_H - 1 - (int32_t)(ease_at(e, (float)i * (1.0f / (float)(EASE_W - 1))) * (float)(EASE_H - 1) + 0.5f);
+        cv_rect(x + i, y + v, 1, (was > v ? was - v : 1) + 1, on ? C_HI : C_GRAY);   /* (joined to the last) */
+        was = v;
+    }
+}
+
+
+static void draw_seq(void)                   /* the target knob's list, its steps as bars. Under it what K1..K4 do now, each
+                                              * in its column: with no key held how the list goes, and over it the names of
+                                              * the knobs a held key turns; a step held, those and their values there */
+{
+    static const char *const HOW[4] = {"fast", "smooth", "ease", "offset"};
+    const node_t *n = node_at(ch[ed].focus);
+    const lg_def_t *d = lg_def(n->type);
+    uint32_t g = ui.target, i, keys = plat_keys(), held = NSTEP, many = 0;
+    char t[32], *p = t;
+    int32_t x;
+    put_str(&p, "STEP");
+    for (i = 0; i < NSTEP; i++)
+        if (keys >> WK[i] & 1u) {
+            held = i;
+            if (many++ < 6u) {
+                *p++ = ' ';
+                put_uint(&p, i + 1u);
+            }
+        }
+    if (many > 6u)
+        put_str(&p, " ..");
+    *p = 0;
+    if (held < NSTEP)
+        cv_text(4, 0, &FONT_XS, t, C_WHITE);
+    for (i = 0; i < NSTEP; i++) {
+        int32_t h = i < n->len[g] ? 2 + bar_px(&d->p[g], (float)step_at(n, g, i), 13) : 0;
+        x = 4 + (int32_t)i * 14 + (int32_t)(i / 4u) * 3;
+        cv_rect(x, 31, 12, 1, C_LINE);
+        if (h)
+            cv_rect(x, 31 - h, 12, h, keys >> WK[i] & 1u ? C_WHITE : C_HI);
+    }
+    for (i = 0; i < LG_NP; i++) {
+        const lg_param_t *q = &d->p[i];
+        uint32_t v = i == 1u ? n->smooth[g] : n->offset[g], c = C_WHITE;
+        x = 4 + (int32_t)i * 60;
+        p = t;
+        if (held < NSTEP) {                  /* (gray: that knob has no such step yet, its own value) */
+            if (q->kind == PK_NONE)
+                continue;
+            cv_text(x, 33, &FONT_XS, q->name, i == g ? C_HI : C_GRAY);
+            put_value(&p, q, held < n->len[i] ? step_at(n, i, held) : n->p[i]);
+            c = held < n->len[i] ? C_WHITE : C_GRAY;
+        } else {
+            if (q->kind != PK_NONE) {
+                cv_text(x, 0, &FONT_XS, q->name, i == g ? C_HI : C_GRAY);
+                if (n->len[i])               /* it has a list */
+                    cv_rect(x - 4, 6, 3, 3, C_HI);
+            }
+            cv_text(x, 33, &FONT_XS, HOW[i], C_GRAY);
+            if (i == 0u) {
+                put_str(&p, FAST_NAME[n->fast[g]]);
+            } else if (i == 2u) {
+                put_str(&p, EASE_NAME[n->ease[g]]);
+                draw_ease(x + 31, 37, n->ease[g], n->smooth[g]);
+            } else {
+                put_uint(&p, v / HUNDREDTH);
+                *p++ = '.';
+                put_uint(&p, v % 100u / 10u);
+                put_uint(&p, v % 10u);
+            }
+        }
+        *p = 0;
+        cv_text(x, 47, &FONT_XS, t, c);
+    }
+}
+
+static void draw_knobs(void)                 /* y 177..239: the node's knobs, or a page in their place */
+{
+    const node_t *n = node_at(ch[ed].focus);
+    const lg_def_t *d = lg_def(n->type);
+    char t[40], *p = t;
+    uint32_t k, i, g = ui.target;
+    cv_begin(240, KNOB_H, C_BLACK);
+    if (ui.tempo) {
+        put_tenths(&p, bpm10);
+        *p = 0;
+        cv_text(120 - text_w(&FONT_L, t) / 2, 6, &FONT_L, t, C_WHITE);
+        cv_hint(4, 51, &FONT_T, "BPM      [SELECT] BY 0.1      [ALGORITHM] BY 1", C_GRAY);
+    } else if (ui.face == FACE_SLOTS) {
+        draw_slots();
+    } else if (ui.face == FACE_SHOW) {
+        draw_show();
+    } else if (pick.mode || ui.face == FACE_KINDS || ui.gap) {
+        draw_kinds();
+    } else if (ui.face == FACE_SEQ) {
+        draw_seq();
+    } else if (ui.face == FACE_LFO) {
+        const lg_param_t *q = &d->p[g];
+        int32_t x = cv_text(4, 0, &FONT_XS, q->name, C_HI);
+        put_value(&p, q, n->p[g]);
+        *p = 0;
+        x = cv_text(x + 5, 0, &FONT_XS, t, C_WHITE);
+        if (x + 9 + hint_w(&FONT_T, "[SEL] FROM AND TO TOGETHER") < 240)
+            cv_hint(x + 9, 1, &FONT_T, "[SEL] FROM AND TO TOGETHER", C_GRAY);
+        knob_cell(0, "FORM", FORM_NAME[n->lf[g]]);
+        knob_cell(1, "RATE", RATE_NAME[n->lr[g]]);
+        for (i = 0; i < 2u; i++) {
+            p = t;
+            put_value(&p, q, knob_near(n, g, n->le[i][g]));
+            *p = 0;
+            knob_cell(2u + i, i ? "TO" : "FROM", t);
+        }
+        draw_bars(BARS_Y);
+    } else {
+        cv_hint(4, 0, &FONT_T, "[OCT+] ADD   [OCT-] CUT   [SEL+SELECT] MOVE   [EDIT] UNDO", C_GRAY);
+        if (!nknobs(n->type)) {              /* o0..o3 */
+            uint32_t b = n->type - ND_O0;
+            if (b != ed)
+                put_str(&p, "PICTURE OF ");
+            put_str(&p, BUF_NAME[b]);
+            put_str(&p, b == ed ? ", ONE FRAME AGO - NO KNOBS" : " - NO KNOBS");
+            *p = 0;
+            cv_text(4, 29, &FONT_XS, t, C_AMB);
+        }
+        for (k = 0; k < LG_NP; k++) {
+            const lg_param_t *q = &d->p[k];
+            int32_t x = (int32_t)k * 60 + 4;
+            if (q->kind == PK_NONE)
+                continue;
+            p = t;
+            put_value(&p, q, n->p[k]);
+            *p = 0;
+            knob_cell(k, q->name, t);
+            if (n->lf[k])                    /* an LFO moves it */
+                cv_text(x + text_w(&FONT_XS, q->name) + 3, 13, &FONT_XS, "~", C_HI);
+            if (n->len[k])                   /* a list: its steps in the bar's place (draw_bars) */
+                cv_rect(x, 47, 52, 16, C_BLACK);
+        }
+        draw_bars(BARS_Y);
+    }
+    ui_blit(HEAD_H + CHAIN_H);
+}
+
+static void ui_draw(uint32_t part)
+{
+    if (part == UI_HEAD)
+        draw_head();
+    else if (part == UI_CHAIN)
+        draw_chain();
+    else if (part == UI_BARS) {
+        cv_begin(240, 4, C_BLACK);
+        draw_bars(0);
+        ui_blit(HEAD_H + CHAIN_H + BARS_Y);
+    }
+    else if (part == UI_OVER)
+        draw_over();
+    else
+        draw_knobs();
+}
+
+/* ------------------------------------------------------------------- video --- */
+/* While a computer takes the camera: the frame just made as a JPEG into a free buffer of two (the other may still be
+ * going out), the rows split between the cores; a frame the platform cannot take yet is held and offered again,
+ * without encoding another. The quality: up to VQ_MAX, lower while the pictures are busy (a busy one at 75 can pass
+ * the 32 KB a frame can be) */
+#define VQ_MAX 75u
+#define VQ_MIN 20u
+static uint8_t vbuf[2][PLAT_VIDEO_MAX] PLAT_POOL __attribute__((aligned(4)));
+static uint8_t enc_tmp[8192] PLAT_POOL;      /* the second core's row */
+static volatile int32_t enc_tmp_n;
+static struct {
+    int32_t held;
+    uint32_t held_n;
+    uint32_t encoded, over, lost;            /* lost: too big, in a row up to now */
+    uint32_t q;                              /* the quality now */
+} vid;
+
+static void job_enc(uint32_t row)
+{
+    uint32_t t0 = plat_ticks24();
+    enc_tmp_n = lg_jpeg_row(1, row, enc_tmp, sizeof enc_tmp);
+    c1_ticks[1] += plat_ticks24() - t0;
+}
+
+static int32_t rst(uint8_t *out, int32_t pos, uint32_t row)   /* RSTn after each row but the last */
+{
+    if (row + 1u < LG_JPEG_ROWS) {
+        out[pos++] = 0xFF;
+        out[pos++] = (uint8_t)(0xD0u + (row & 7u));
+    }
+    return pos;
+}
+
+static int32_t encode(uint8_t *out, uint32_t cap)   /* the buffer sent out -> bytes, -1 too big */
+{
+    int32_t pos = lg_jpeg_head(pict[cur[sent]], vid.q, out, cap), n;
+    uint32_t r, i;
+    if (pos < 0)
+        return -1;
+    for (r = 0; r < LG_JPEG_ROWS; r += 2u) {  /* rows in pairs: r here, r + 1 on the second core */
+        uint32_t pair = r + 1u < LG_JPEG_ROWS;
+        int c1 = pair && plat_cpu2_on() && plat_cpu2_run(job_enc, r + 1u);
+        n = cap - (uint32_t)pos > 4u ? lg_jpeg_row(0, r, out + pos, cap - (uint32_t)pos - 4u) : -1;
+        if (n < 0) {
+            if (c1)
+                c1_wait();
+            return -1;
+        }
+        pos = rst(out, pos + n, r);
+        scr_feed();
+        if (!pair)
+            break;
+        n = -1;
+        if (c1) {
+            if (c1_wait() == 0)
+                n = enc_tmp_n;
+            else
+                cpu2_dropped++;
+        }
+        if (n >= 0 && (uint32_t)pos + (uint32_t)n + 4u <= cap) {
+            for (i = 0; i < (uint32_t)n; i++)
+                out[(uint32_t)pos + i] = enc_tmp[i];
+        } else {                             /* (no second core, or its row would not fit: this core's) */
+            n = cap - (uint32_t)pos > 4u ? lg_jpeg_row(0, r + 1u, out + pos, cap - (uint32_t)pos - 4u) : -1;
+            if (n < 0)
+                return -1;
+        }
+        pos = rst(out, pos + n, r + 1u);
+        scr_feed();
+    }
+    out[pos++] = 0xFF;                       /* EOI */
+    out[pos++] = 0xD9;
+    return pos;
+}
+
+static void video_step(void)
+{
+    uint32_t i, k, t0;
+    int32_t n;
+    if (vid.held >= 0) {                     /* the last one first */
+        if (!plat_video_send(vbuf[vid.held], vid.held_n))
+            return;
+        vid.held = -1;
+    }
+    for (i = 0; i < 2u && plat_video_busy(vbuf[i]); i++)
+        ;
+    if (i == 2u)
+        return;                              /* both still going */
+    t0 = plat_ticks24();
+    k = ld_to(LD_JPEG);
+    n = encode(vbuf[i], PLAT_VIDEO_MAX);
+    ld_to(k);
+    t0 = plat_ticks24() - t0;
+    scr.c0_acc += t0;
+    scr.enc += ((int32_t)(t0 / PLAT_TICKS_PER_US) - scr.enc) / 8;
+    if (n <= 0) {                            /* too big: this frame lost, the next ones much lower */
+        vid.over++;
+        vid.lost++;
+        vid.q = vid.q > VQ_MIN + 12u ? vid.q - 12u : VQ_MIN;
+        return;
+    }
+    if (n > 26000 && vid.q > VQ_MIN)         /* towards 20..26 KB */
+        vid.q -= n > 29000 && vid.q >= VQ_MIN + 6u ? 6u : 1u;
+    else if (n < 20000 && vid.q < VQ_MAX)
+        vid.q++;
+    scr.bytes += (n - scr.bytes) / 8;
+    vid.encoded++;
+    vid.lost = 0;
+    if (!plat_video_send(vbuf[i], (uint32_t)n)) {
+        vid.held = (int32_t)i;
+        vid.held_n = (uint32_t)n;
+    }
+}
+
+/* --------------------------------------------------------------- the start --- */
+/* LUMAGRAFT, moving (engine/logo.h): a second and a half from when the platform is up, onto the first screen. Until then
+ * the screen has its first frame, a line of light (app_splash). The letters show a chain of their own, as the first o0's:
+ * a patch in a slot may be a dark one. The buffers' own pictures from LOGO_GO on.
+ *
+ * All 240 rows go, in bands: one is drawn, on both cores, while the last one is on the wire, in band_px and cv_px by
+ * turns; the letters' next picture between them. It is timed by the clock: a slow frame is a frame fewer. The camera
+ * waits for the end (its buffers hold the panel's picture and the letters'). Whatever is touched ends it, and does what
+ * it always does */
+#define IN_ROWS 40u
+#define IN_BANDS (240u / IN_ROWS)
+#define IN_BAND(b) ((b) & 1u ? cv_px : band_px)
+#define IN_WORK (cv_px + 240u * IN_ROWS)
+#define IN_BAND_T T_US(3520u)                /* on the wire */
+#define IN_PANEL ((uint16_t *)(void *)vbuf)
+#define IN_PANEL_N (240u * (240u - PIC_H))
+#define IN_Y ((uint8_t *)vbuf + 2u * IN_PANEL_N)
+#define IN_C enc_tmp
+_Static_assert(IN_ROWS <= BAND && 480u * IN_ROWS + LOGO_WORK <= sizeof cv_px, "the start's bands");
+_Static_assert(2u * IN_PANEL_N + LOGO_PIC * LOGO_PIC <= sizeof vbuf && LOGO_PIC * LOGO_PIC <= sizeof enc_tmp, "its pictures");
+_Static_assert(PIC_H == LOGO_LIVE_H, "logo.h");
+
+static logo_src_t intro_src(void)
+{
+    logo_src_t s;
+    s.y = IN_Y;
+    s.c = IN_C;
+    s.live = pict[intro.shot];
+    s.panel = IN_PANEL;
+    s.work = IN_WORK;
+    return s;
+}
+
+static void intro_start(void)
+{
+    static const struct { uint8_t type; int16_t p[2][2]; } CHAIN[3] = {   /* (chains_first's: knob, its value) */
+        {ND_OSC, {{0, 200}, {2, 80}}}, {ND_NOISE, {{0, 29}, {0, 29}}}, {ND_MODULATE, {{0, 20}, {0, 20}}}};
+    uint32_t i, k;
+    for (i = 0; i < 3u; i++) {
+        lg_node_t *n = &intro.node[i];
+        const lg_def_t *d = lg_def(CHAIN[i].type);
+        n->type = CHAIN[i].type;
+        n->off = 0;
+        for (k = 0; k < LG_NP; k++)
+            n->v[k] = d->p[k].kind == PK_NONE ? 0.0f : lg_value(&d->p[k], (float)d->p[k].def);
+        for (k = 0; k < 2u; k++)
+            n->v[CHAIN[i].p[k][0]] = lg_value(&d->p[CHAIN[i].p[k][0]], (float)CHAIN[i].p[k][1]);
+        n->ph[0] = n->ph[1] = 0.0f;
+        for (k = 0; k < 11u; k++)            /* (it has bent by then) */
+            lg_advance(n, 0.2f);
+    }
+    ui_copy = IN_PANEL;                      /* the panel, as the end shows it */
+    ui_draw(UI_HEAD);
+    ui_draw(UI_CHAIN);
+    ui_draw(UI_KNOBS);
+    ui_copy = 0;
+    intro.next = intro.ready = intro.live = 0;
+    intro.left = 0;
+    intro.n = intro.work = intro.work_max = intro.gap_max = intro.met = 0;
+    pan.rows = 240u;
+    pan.w = T_US(21500u);
+    pan.waits = 0;
+    intro.on = 1;
+}
+
+static void intro_end(void)
+{
+    if (!intro.on)
+        return;
+    intro.on = 0;
+    intro.left = 0;
+    pan.rows = PIC_H;
+    pan.w = T_US(13000u);
+    pan.waits = 0;
+    scr.left = 0;
+    scr.fresh = intro.live;                  /* (none yet: soon) */
+    scr.ui_dirty = UI_ALL | (scr.ui_dirty & UI_OVER);
+}
+
+static void intro_picture(float dt)          /* the letters' next picture, into pict[spare]: the frame before goes out
+                                              * meanwhile (draw_rows) */
+{
+    const uint8_t *bufs[LG_BUFS];
+    uint32_t i;
+    for (i = 0; i < 3u; i++)
+        lg_advance(&intro.node[i], dt);
+    for (i = 0; i < LG_BUFS; i++)
+        bufs[i] = pict[cur[i]];
+    spare_free();
+    lg_prepare(intro.node, 3, pict[spare], bufs, gray);
+    draw_rows();
+    intro.next = 1;
+}
+
+static void intro_take(void)                 /* its middle, to where the letters read it */
+{
+    uint32_t r, x;
+    for (r = 0; r < LOGO_PIC; r++) {
+        const uint8_t *p = pict[spare] + r * FB_W + LOGO_PIC_X, *q = p + FB_N;
+        uint8_t *y = IN_Y + r * LOGO_PIC, *c = IN_C + r * LOGO_PIC;
+        for (x = 0; x < LOGO_PIC; x++) {
+            y[x] = p[x];
+            c[x] = q[x];
+        }
+    }
+    intro.next = 0;
+}
+
+#define IN_JOB 10u                           /* rows a round, half of them on the second core: 2 ms at most (JOB_US) */
+_Static_assert(IN_ROWS % IN_JOB == 0, "whole rounds");
+static void intro_rows(uint32_t y, uint32_t from, uint32_t part)
+{
+    logo_rows(y, IN_JOB, from, 2, IN_BAND(y / IN_ROWS) + y % IN_ROWS * 240u, part);
+}
+static void job_intro(uint32_t y)
+{
+    uint32_t t0 = plat_ticks24();
+    intro_rows(y, 1, 1);
+    c1_ticks[0] += plat_ticks24() - t0;
+}
+
+static void intro_band(void)                 /* the next band, every other row on the second core */
+{
+    uint32_t y, t0 = plat_ticks24(), was = ld_to(LD_SCREEN);
+    for (y = intro.band * IN_ROWS; y < (intro.band + 1u) * IN_ROWS; y += IN_JOB) {
+        int two = plat_cpu2_on() && plat_cpu2_run(job_intro, y);
+        intro_rows(y, 0, 0);
+        if (two && c1_wait() != 0) {
+            cpu2_dropped++;
+            two = 0;
+        }
+        if (!two)
+            intro_rows(y, 1, 0);
+    }
+    ld_to(was);
+    intro.work += (plat_ticks24() - t0) / PLAT_TICKS_PER_US;
+    intro.ready = 1;
+}
+
+static void intro_send(void)                 /* (the screen has taken the last one) */
+{
+    if (!intro.band)
+        pan.t0 = pan_ticks();
+    lcd_blit(0, intro.band * IN_ROWS, 240, IN_ROWS, IN_BAND(intro.band));
+    sim_sent();
+    intro.ready = 0;
+    intro.band++;
+    if (!--intro.left) {
+        uint32_t w = pan_ticks() - pan.t0 + IN_BAND_T;
+        pan.w = w > pan.w ? w : pan.w - (pan.w - w) / 16u;
+        intro.met += pan.since >= 0 && !pan_clean(pan.since, w);
+        intro.work_max = intro.work > intro.work_max ? intro.work : intro.work_max;
+        intro.work = 0;
+    }
+}
+
+static void intro_feed(void)                 /* as far as it goes without waiting */
+{
+    if (!intro.left)
+        return;
+    if (!intro.ready)
+        intro_band();
+    if (lcd_free() && (intro.band || !pan_wait()))
+        intro_send();
+}
+
+static void intro_drain(void)                /* the rest of the frame, waiting for the screen */
+{
+    uint32_t was;
+    while (intro.left) {
+        if (!intro.ready)
+            intro_band();
+        was = ld_to(LD_WAIT);
+        while (!lcd_idle())
+            ;
+        ld_to(was);
+        intro_send();
+    }
+}
+
+static void intro_pass(void)                 /* a pass of the main loop: a frame begun, the next picture drawn */
+{
+    uint32_t now;
+    logo_src_t src;
+    float t, dt;
+    if (intro.left) {
+        intro_feed();
+        return;
+    }
+    if (!intro.n && !intro.next)
+        intro_picture(0.0f);
+    now = pan_ticks();
+    if (!intro.n)
+        intro.t0 = intro.at = now;
+    else if (now - intro.at < T_US(28000u)) /* (30 a second: every other refresh) */
+        return;
+    t = (float)((now - intro.t0) / T_US(1u)) * 30e-6f;
+    dt = (float)((now - intro.at) / T_US(1u)) * 2e-6f;
+    if (t >= LOGO_END) {
+        intro_end();
+        return;
+    }
+    if (intro.next)
+        intro_take();
+    if ((now - intro.at) / T_US(1u) > intro.gap_max)
+        intro.gap_max = (now - intro.at) / T_US(1u);
+    intro.at = now;
+    intro.n++;
+    intro.shot = cur[ed];
+    src = intro_src();
+    logo_frame(t, &src);
+    intro.band = 0;
+    intro.left = IN_BANDS;
+    intro_feed();
+    if (t < LOGO_GO) {
+        if (intro.n & 1u)                    /* (every other frame: it moves slowly, and leaves time for the outlines) */
+            intro_picture(dt);
+    } else {
+        make_frame();
+        pics++;
+        intro.live = 1;
+    }
+}
+
+/* ------------------------------------------------------------------ second --- */
+static uint32_t percent(uint32_t ticks, uint32_t us)   /* of so long, to the nearest */
+{
+    uint32_t v = (ticks / PLAT_TICKS_PER_US + us / 200u) / (us / 100u);
+    return v > 100u ? 100u : v;
+}
+
+static void scr_second(void)                 /* once a second: the rates, the load; a line to the console */
+{
+    uint32_t now = plat_ticks24(), us, f, i;
+    char t[448], *p = t;
+    if (now - scr.t_sec < 1000000u * PLAT_TICKS_PER_US)
+        return;
+    us = (now - scr.t_sec) / PLAT_TICKS_PER_US;
+    f = plat_video_frames();
+    ld_to(ld.in);                            /* (up to now) */
+#ifdef PLAT_HOST
+    if (!sim.figures)
+#endif
+    {
+        scr.usb10 = (f - scr.f_sec) * 100000u / (us / 100u);
+        scr.pic10 = (pics - scr.p_sec) * 100000u / (us / 100u);
+        scr.c0 = percent(scr.c0_acc, us);
+        for (i = 0; i < LD_N; i++)
+            scr.pc[i] = percent(ld.sum[i], us);
+        for (i = 0; i < 2u; i++)
+            scr.pc1[i] = percent(c1_ticks[i] - scr.c1_sec[i], us);
+        scr.two = (uint32_t)plat_cpu2_on();
+    }
+    scr.t_sec = now;
+    scr.f_sec = f;
+    scr.p_sec = pics;
+    for (i = 0; i < 2u; i++)
+        scr.c1_sec[i] = c1_ticks[i];
+    for (i = 0; i < LD_N; i++)
+        ld.sum[i] = 0;
+    scr.c0_acc = 0;
+    if (show.on & (SHOW_FPS | SHOW_LOAD))
+        scr.ui_dirty |= UI_OVER;
+#ifndef PLAT_HOST
+    if (!plat_console_open())
+        return;
+    if (!intro.told && !intro.on && intro.n) {   /* the start's frames: how many, the longest gap; drawing one */
+        put_str(&p, "START ");
+        put_uint(&p, intro.n);
+        put_str(&p, " frames, apart at most ");
+        put_uint(&p, intro.gap_max);
+        put_str(&p, " us, drawn in at most ");
+        put_uint(&p, intro.work_max);
+        put_str(&p, " us, a refresh met ");
+        put_uint(&p, intro.met);
+        *p = 0;
+        out_line(t);
+        p = t;
+        intro.told = 1;
+    }
+    put_str(&p, "PIC ");
+    put_tenths(&p, scr.pic10);
+    put_str(&p, " USB ");
+    put_tenths(&p, scr.usb10);
+    put_str(&p, " fps  draw ");
+    put_uint(&p, (uint32_t)scr.rnd);
+    put_str(&p, " us  jpeg ");
+    put_uint(&p, (uint32_t)scr.enc);
+    put_str(&p, " us ");
+    put_uint(&p, (uint32_t)scr.bytes);
+    put_str(&p, " B q");
+    put_uint(&p, vid.q);
+    put_str(&p, "  load ");
+    put_uint(&p, scr.c0);
+    *p++ = '/';
+    put_uint(&p, scr.pc1[0] + scr.pc1[1]);
+    put_str(&p, "%  1: draw ");              /* what is in them (the figures over the picture) */
+    put_uint(&p, scr.pc[LD_DRAW]);
+    put_str(&p, " jpeg ");
+    put_uint(&p, scr.pc[LD_JPEG]);
+    put_str(&p, " screen ");
+    put_uint(&p, scr.pc[LD_SCREEN]);
+    put_str(&p, " wait ");
+    put_uint(&p, scr.pc[LD_WAIT]);
+    put_str(&p, "  2: draw ");
+    put_uint(&p, scr.pc1[0]);
+    put_str(&p, " jpeg ");
+    put_uint(&p, scr.pc1[1]);
+    put_str(&p, "  over ");
+    put_uint(&p, vid.over);
+    put_str(&p, " dropped ");
+    put_uint(&p, cpu2_dropped);
+    put_str(&p, " bad ");
+    put_uint(&p, lg_fails);
+    put_str(&p, " screen ");                 /* its pictures: no refresh met / all, first to last row (us) */
+    put_uint(&p, pan.clean);
+    *p++ = '/';
+    put_uint(&p, pan.n);
+    *p++ = ' ';
+    put_uint(&p, pan.n ? pan.w_sum / pan.n : 0u);
+    *p++ = '.';
+    *p++ = '.';
+    put_uint(&p, pan.w_max / PLAT_TICKS_PER_US);
+    put_str(&p, " late ");
+    put_uint(&p, pan.late);
+    put_str(&p, " refresh ");
+    put_uint(&p, pan.full_t / PLAT_TICKS_PER_US);
+    pan.n = pan.clean = pan.late = pan.w_max = pan.w_sum = 0;
+    put_str(&p, " bufs ");
+    for (i = 0; i < LG_BUFS; i++)
+        if (bufs_used() >> i & 1u)
+            *p++ = (char)('0' + i);
+    *p++ = ' ';
+    for (i = 0; i < ch[sent].n && p < t + sizeof t - 12; i++) {
+        *p++ = nodes[ch[sent].ix[i]].off ? '-' : ' ';
+        put_str(&p, lg_def(nodes[ch[sent].ix[i]].type)->tag);
+    }
+    *p = 0;
+    out_line(t);
+#else
+    (void)i, (void)p, (void)t;
+#endif
+}
+
+/* ------------------------------------------------------------------- bench --- */
+/* What each node costs: the whole picture on one core (us), with its knobs where it starts. A geometry or modulate node
+ * after a repeat (so that its coordinates are a register's) less the same without it; a color node on a gradient, a
+ * blend of two oscs. From the console ('b') or the host's `bench`; the picture stutters for some seconds */
+static uint32_t bench_one(const uint8_t *kinds, uint32_t n)
+{
+    const uint8_t *bufs[LG_BUFS];
+    uint32_t i, k, t0;
+    for (i = 0; i < LG_BUFS; i++)
+        bufs[i] = pict[cur[i]];
+    for (i = 0; i < n; i++) {
+        const lg_def_t *d = lg_def(kinds[i]);
+        plan[i].type = kinds[i];
+        plan[i].off = 0;
+        for (k = 0; k < LG_NP; k++)
+            plan[i].v[k] = d->p[k].kind == PK_NONE ? 0.0f : lg_value(&d->p[k], (float)d->p[k].def);
+        plan[i].ph[0] = plan[i].ph[1] = 0.1f;
+    }
+    spare_free();
+    t0 = plat_ticks24();
+    for (i = 0; i < 2u; i++) {
+        lg_prepare(plan, n, pict[spare], bufs, 0);
+        lg_rows(0, FB_H, 0, 1);
+    }
+    return (plat_ticks24() - t0) / PLAT_TICKS_PER_US / 2u;
+}
+
+static uint32_t bench_at = GR_N << 4;         /* the next kind to time; past the last: not at it */
+static void bench_step(void)                 /* one kind a pass of the main loop (the watchdog is fed there) */
+{
+    char t[64], *p = t;
+    uint8_t c[3] = {ND_OSC, ND_REPEAT, (uint8_t)bench_at};
+    uint32_t us, bare = 0, type = bench_at, g = LG_GROUP(type);
+    if (g >= GR_N)
+        return;
+    if (g == GR_SOURCE) {                    /* (a buffer read as it is would only be a copy) */
+        c[0] = (uint8_t)type;
+        us = bench_one(c, 2);
+    } else if (g == GR_GEOMETRY) {           /* (before the repeat in the chain: after it for the coordinates) */
+        c[1] = (uint8_t)type;
+        c[2] = ND_REPEAT;
+        us = bench_one(c, 3);
+        c[1] = ND_REPEAT;
+        bare = bench_one(c, 2);
+    } else if (g == GR_COLOR) {
+        c[0] = ND_GRADIENT;
+        us = bench_one(c, 3);
+        bare = bench_one(c, 2);
+    } else {                                 /* (its branch, an osc, in it) */
+        c[1] = ND_OSC;
+        us = bench_one(c, 3);
+        bare = bench_one(c, 1);
+    }
+    put_str(&p, "BENCH ");
+    put_str(&p, lg_def(type)->name);
+    *p++ = ' ';
+    put_uint(&p, us > bare ? us - bare : 0u);
+    put_str(&p, " us, one core");
+    *p = 0;
+    out_line(t);
+    bench_at = (type & 15u) + 1u < lg_group_n(g) ? type + 1u : (g + 1u) << 4;
+}
+
+/* ------------------------------------------------------------------- input --- */
+/* A knob's pace, 0..4, by the time between its clicks (Walzwerk's): slow, 0, a unit a click, so a value is met exactly;
+ * faster, more of them (turned). A turn begun (after a quarter second's rest) or turned back starts slow; a pace that
+ * slows is taken at once, one that quickens halfway */
+static struct {
+    uint32_t at;                             /* the last click */
+    float ms;                                /* the time between clicks */
+    int32_t dir;
+} pace_st[4];
+
+static int32_t knob_pace(uint32_t k, int32_t d)
+{
+    uint32_t now = plat_ms(), gap = now - pace_st[k].at;
+    int32_t dir = d < 0 ? -1 : 1;
+    float each = (float)gap / (float)(d < 0 ? -d : d), ms = pace_st[k].ms;
+    if (dir != pace_st[k].dir || gap > 250u)
+        ms = 100.0f;
+    else
+        ms = each >= ms ? each : 0.5f * (ms + each);
+    pace_st[k].at = now;
+    pace_st[k].ms = ms;
+    pace_st[k].dir = dir;
+#ifdef PLAT_HOST
+    if (plat_host_exact)                     /* (a script's `spin`: as many units as it says) */
+        return 0;
+#endif
+    return ms > 50.0f ? 0 : ms > 33.0f ? 1 : ms > 20.0f ? 2 : ms > 12.5f ? 3 : 4;
+}
+
+static const uint8_t PACE[2][5] = {{1, 2, 4, 8, 16}, {1, 3, 8, 24, 60}};   /* units a click; the second: knobs of more
+                                              * than 700, so that they too are crossed in a turn or two */
+static int16_t turned(const lg_param_t *q, int32_t u, int32_t d, int32_t pace)   /* a value d clicks on */
+{
+    int32_t v, mid = q->kind == PK_OCT ? q->per : 0;
+    v = u + d * (q->kind >= PK_INT ? 1 : PACE[q->hi - q->lo > 700][pace]);
+    if (q->kind >= PK_BIP && q->kind <= PK_OCT && ((u < mid && v > mid) || (u > mid && v < mid)))
+        v = mid;                             /* (spun past the middle: at it first) */
+    return (int16_t)clamp(v, q->lo, q->hi);
+}
+
+static void list_long(node_t *n, uint32_t k, uint32_t len)   /* at least len steps: the new ones where the knob is */
+{
+    while (n->len[k] < len && n->len[k] < NSTEP)
+        n->step[k][n->len[k]++] = 0;
+}
+
+static int16_t lfo_reach(const lg_param_t *q, int32_t u)   /* how far to both sides an LFO goes at first: half the value (a
+                                              * fifth of the knob, where the steps are even), rounded down */
+{
+    static const int16_t ROUND[] = {5000, 2000, 1000, 500, 200, 100, 50, 20, 10, 5, 2, 1};
+    int32_t w = q->kind == PK_LIN || q->kind == PK_BIP ? q->hi / 5 : q->kind >= PK_INT ? (q->hi - q->lo) / 5 : (u < 0 ? -u : u) / 2;
+    uint32_t i = 0;
+    if (!w)                                  /* (a speed at 0) */
+        w = q->hi / 20;
+    while (i < sizeof ROUND / sizeof ROUND[0] - 1u && ROUND[i] > w)
+        i++;
+    return ROUND[i];
+}
+
+static void lfo_turn(node_t *n, uint32_t k, int32_t d, int32_t pace, int both)   /* the LFO page's knobs, about ui.target */
+{
+    uint32_t g = ui.target;
+    const lg_param_t *q = &lg_def(n->type)->p[g];
+    if (k == 0u) {
+        if (!n->lf[g] && d > 0 && !n->le[0][g] && !n->le[1][g]) {
+            n->le[1][g] = lfo_reach(q, n->p[g]);
+            n->le[0][g] = (int16_t)-n->le[1][g];
+        }
+        n->lf[g] = (uint8_t)clamp((int32_t)n->lf[g] + d, 0, (int32_t)LF_N - 1);
+        scr.ui_dirty |= UI_CHAIN;
+    } else if (k == 1u) {
+        n->lr[g] = (uint8_t)clamp((int32_t)n->lr[g] + d, 0, (int32_t)NRATE - 1);
+    } else {                                 /* FROM, TO: from the value shown */
+        k -= 2u;
+        n->le[k][g] = (int16_t)(turned(q, knob_near(n, g, n->le[k][g]), d, pace) - n->p[g]);
+        if (both)
+            n->le[k ^ 1u][g] = (int16_t)-n->le[k][g];
+    }
+    scr.ui_dirty |= UI_KNOBS;
+}
+
+static void knob_turn(uint32_t k, int32_t d, uint32_t keys, int sel)   /* sel: SEL held */
+{
+    node_t *n = node_at(ch[ed].focus);
+    const lg_param_t *q = &lg_def(n->type)->p[k];
+    uint32_t g = ui.target, i, steps = 0;
+    int32_t pace = knob_pace(k, d);
+    if (pick.mode || ui.gap || ui.face >= FACE_SLOTS)   /* (no knobs on the panel) */
+        return;
+    if (ui.face == FACE_KINDS)
+        ui.face = FACE_KNOBS;
+    if (ui.face == FACE_LFO) {
+        touched();
+        lfo_turn(n, k, d, pace, sel);
+        return;
+    }
+    if (ui.face == FACE_SEQ) {
+        for (i = 0; i < NSTEP; i++)
+            steps |= (keys >> WK[i] & 1u) << i;
+        if (!steps) {
+            touched();
+            if (k == 0u) {
+                n->fast[g] = (uint8_t)clamp((int32_t)n->fast[g] + d, 0, (int32_t)NFAST - 1);
+            } else if (k == 1u) {
+                n->smooth[g] = (uint8_t)clamp((int32_t)n->smooth[g] + d * PACE[0][pace], 0, (int32_t)HUNDREDTH);
+            } else if (k == 2u) {
+                n->ease[g] = (uint8_t)clamp((int32_t)n->ease[g] + d, 0, (int32_t)EA_N - 1);
+                if (!n->smooth[g])           /* (an ease is nothing without it; hydra's does the same) */
+                    n->smooth[g] = HUNDREDTH;
+            } else {
+                n->offset[g] = (uint8_t)clamp((int32_t)n->offset[g] + d * PACE[0][pace], 0, (int32_t)HUNDREDTH - 1);
+            }
+            scr.ui_dirty |= UI_KNOBS;
+            return;
+        }
+        if (q->kind == PK_NONE)
+            return;
+        touched();
+        step_tap = 0;
+        ui.target = (uint8_t)k;
+        for (i = 0; i < NSTEP; i++)
+            if (steps >> i & 1u) {
+                list_long(n, k, i + 1u);
+                n->step[k][i] = (int16_t)(turned(q, step_at(n, k, i), d, pace) - n->p[k]);
+            }
+        scr.ui_dirty |= UI_KNOBS | UI_CHAIN;
+        return;
+    }
+    if (q->kind == PK_NONE)
+        return;
+    touched();
+    n->p[k] = turned(q, n->p[k], d, pace);
+    ui.target = (uint8_t)k;
+    scr.ui_dirty |= UI_KNOBS;
+}
+
+static void black_key(uint32_t group)
+{
+    if (pick.mode == PICK_CHANGE && fits(group) != fits(pick.group)) {
+        say("ANOTHER KIND OF NODE");
+        return;
+    }
+    if (pick.mode) {
+        if (pick.group != group)
+            pick.k = ui.last[group];
+        pick.group = group;
+    } else if (!ui.gap) {                    /* (the same key again: away with the list) */
+        ui.face = ui.face == FACE_KINDS && ui.group == group ? FACE_KNOBS : FACE_KINDS;
+    }
+    ui.group = group;
+    scr.ui_dirty |= UI_ALL;
+}
+
+static void white_key(uint32_t k)
+{
+    uint32_t g = pick.mode ? pick.group : ui.group;
+    if (ui.face == FACE_SEQ && !pick.mode) { /* a step: held, a knob turns it; only tapped, the list goes to it */
+        step_tap |= 1u << k;
+        return;
+    }
+    if (k >= lg_group_n(g))
+        return;
+    if (pick.mode) {
+        pick.k = k;
+        pick_take();
+        return;
+    }
+    ui.face = FACE_KNOBS;
+    oct.on = 0;
+    add(g << 4 | k);
+    focus_new();
+}
+
+static void lights(void)
+{
+    const node_t *n = node_at(ch[ed].focus);
+    uint32_t b = 0, k, keys = 0, dim = 0, g = pick.mode ? pick.group : ui.group, at;
+    float f = beat - (float)(int32_t)beat;
+    if (ui.face == FACE_LFO)
+        b |= 1u << B_LFO;
+    if (ui.face == FACE_SEQ)
+        b |= 1u << B_SEQ;
+    if (ui.face == FACE_SLOTS)
+        b |= 1u << B_GLO | 1u << B_SAVE | (uint32_t)(sl.ask != 0u) << B_OCTDN;
+    if (ui.face == FACE_SHOW)
+        b |= 1u << B_GLO;
+    if (n->off && !ui.gap)
+        b |= 1u << B_FX;
+    if (pick.mode || ui.gap == GAP_OPEN)
+        b |= 1u << B_OCTUP;
+    if (plat_buttons() >> B_SEL & 1u)
+        b |= 1u << B_SEL;
+    if (ed == sent)
+        b |= 1u << B_REC;
+    if (f < 0.12f)
+        b |= 1u << B_PLAY;
+    for (k = 0; k < GR_N && ui.face < FACE_SLOTS; k++)
+        dim |= 1u << BK[k];
+    if (ui.face == FACE_SLOTS) {             /* the slots in use, the one chosen */
+        for (k = 0; k < NSLOT; k++)
+            dim |= (uint32_t)(sl.s[k].copy < 2u) << WK[k];
+        dim |= 1u << WK[SEL_NEW];
+        keys |= 1u << WK[sl.sel];
+    } else if (ui.face == FACE_SHOW) {
+        for (k = 0; k < SHOW_N; k++)
+            dim |= 1u << WK[k];
+        keys |= 1u << WK[show.sel];
+    } else if (ui.face == FACE_SEQ && !pick.mode) { /* the list, the step it is at */
+        for (k = 0; k < n->len[ui.target]; k++)
+            dim |= 1u << WK[k];
+        if (n->len[ui.target]) {
+            list_at(n, ui.target, &at);
+            keys |= 1u << WK[at];
+        }
+    } else {
+        keys |= 1u << BK[g];
+        for (k = 0; k < lg_group_n(g); k++)
+            dim |= 1u << WK[k];
+        if (pick.mode)
+            keys |= 1u << WK[pick.k];
+        else if (LG_GROUP(n->type) == g && !ui.gap)
+            keys |= 1u << WK[n->type & 15u];
+    }
+    plat_lights(b, keys, 1u << B_OCTUP | 1u << B_OCTDN | 1u << B_FX | 1u << B_EDIT | 1u << B_LFO | 1u << B_HOME | 1u << B_PLAY
+                         | 1u << B_SEL | 1u << B_SEQ | 1u << B_REC | 1u << B_GLO | 1u << B_SAVE,
+                dim, 1);                     /* (the others do nothing yet: dark) */
+}
+
+static void sel_move(int32_t d)
+{
+    int32_t s = d > 0 ? 1 : -1;
+    pick_end();
+    if (ui.gap) {
+        say("NO NODE HERE");
+        return;
+    }
+    for (; d; d -= s)
+        if (!chain_move(s)) {
+            if (!ch[ed].focus)
+                say("THE SOURCE STAYS");
+            break;
+        }
+    focus_new();
+}
+
+static struct { uint8_t used; } tempo;       /* this hold of PLAY turned the tempo: no tap */
 
 static void input(void)
 {
-    uint32_t keys, btn = plat_buttons(), k;
-    int32_t e;
-    touch_poll();                            /* the sensed keys' presses, velocities and pressure */
-    keys = touch_keys();
-    for (k = 0; k < NKEYS; k++) {            /* key 0 is F3 (MIDI 53) */
-        uint32_t bit = 1u << k, v;
-        int32_t note = 53 + (int32_t)k + 12 * set.octave;
-        if ((keys & bit) && !(ui.keys & bit)) {
-            v = touch_vel(k);
-            ui.vel[k] = (uint8_t)v;
-            ui.prs[k] = 0;
-            ui.last_key = (int32_t)k;
-            note_on(note, v);
-            plat_midi_send(0x09u | 0x90u << 8 | (uint32_t)note << 16 | v << 24, TO_USB | TO_BLE);   /* BLE: if built with it */
-        } else if (!(keys & bit) && (ui.keys & bit)) {
-            ui.prs[k] = 0;
-            note_off(note);
-            plat_midi_send(0x08u | 0x80u << 8 | (uint32_t)note << 16, TO_USB | TO_BLE);
-        } else if ((keys & bit) && touch_pressure(k) != ui.prs[k]) {   /* pressure: poly aftertouch */
-            ui.prs[k] = touch_pressure(k);
-            ui.redraw = 1;
-            plat_midi_send(0x0Au | 0xA0u << 8 | (uint32_t)note << 16 | (uint32_t)ui.prs[k] << 24, TO_USB | TO_BLE);
-        }
+    uint32_t down, kdown, up, tap_ms, k, held, keys, lk = plat_lock();
+    int32_t e, sel, algo;
+    down = edge.btn_down;
+    kdown = edge.key_down;
+    up = edge.play_up;
+    tap_ms = edge.tap_ms;
+    held = edge.btn_held | plat_buttons();
+    keys = edge.key_held | plat_keys();
+    edge.btn_down = edge.key_down = edge.btn_held = edge.key_held = 0;
+    edge.play_up = 0;
+    plat_unlock(lk);
+    sel = plat_enc(EN_SELECT);
+    algo = plat_enc(EN_ALGO);
+    if (down || kdown || sel || algo)
+        intro_end();                         /* (and what it does) */
+    if (down >> B_SEL & 1u)
+        grab.moved = 0;
+    if ((held >> B_PLAY & 1u || up) && (sel || algo)) {   /* PLAY held: the tempo */
+        bpm10 = (uint32_t)clamp((int32_t)bpm10 + sel + 10 * algo, 400, 2400);
+        tempo.used = 1;
+        ui.tempo = 1;
+        scr.ui_dirty |= UI_HEAD | UI_KNOBS;
+        sel = algo = 0;
     }
-    for (k = 0; k < NB; k++) {               /* a button pressed: its name, and what it does here */
-        uint32_t bit = 1u << k;
-        if (!(btn & bit) || (ui.btn & bit))
-            continue;
-        if (k == B_OCTDN)
-            octave_step(-1);
-        else if (k == B_OCTUP)
-            octave_step(1);
-        else if (k == B_REC && FM1B_BLE)
-            ui.rec_t = plat_ms();                /* a press: on release (a hold switches Bluetooth) */
-        else if (k == B_SAVE) {
-            if (plat_store_save(OBJ_SETTINGS, &set, sizeof set) == 0) {
-                set_dirty = 0;
-                app_say("SAVED", "");
+    if (up) {
+        if (!tempo.used && up == 1u)
+            tap_beat(tap_ms);
+        if (tempo.used)
+            tap.any = 0;                     /* (the next tap starts anew) */
+        tempo.used = 0;
+        if (ui.tempo)
+            scr.ui_dirty |= UI_KNOBS;
+        ui.tempo = 0;
+        scr.ui_dirty |= UI_HEAD;
+    }
+    if (ui.face == FACE_SLOTS) {             /* the slots' page: the chain is out of reach */
+        int asked = sl.ask;
+        if (asked && (down || sel || kdown)) {   /* (whatever comes answers) */
+            sl.ask = 0;
+            scr.ui_dirty |= UI_HEAD | UI_KNOBS;
+        }
+        sl.sel = (uint32_t)clamp((int32_t)sl.sel + sel, 0, (int32_t)SEL_NEW);
+        for (k = 0; k <= SEL_NEW; k++)
+            if (kdown >> WK[k] & 1u)
+                sl.sel = k;
+        if (sel || kdown)
+            scr.ui_dirty |= UI_KNOBS | UI_HEAD;
+        if (down & (1u << B_SAVE | 1u << B_OCTUP) && asked) {
+            ;                                /* (no: that, and nothing else) */
+        } else if (sl.sel == SEL_NEW && down & (1u << B_SAVE | 1u << B_OCTDN)) {
+            say("CHOOSE A SLOT FIRST");
+        } else if (sl.sel == SEL_NEW && down >> B_OCTUP & 1u) {
+            slots_new();
+        } else if (down >> B_SAVE & 1u) {
+            sl.job = JOB_SAVE;               /* (when the screen has taken its last part: run) */
+        } else if (down >> B_OCTUP & 1u) {
+            slots_load();
+        } else if (down >> B_OCTDN & 1u) {
+            if (sl.s[sl.sel].copy > 1u) {
+                slot_word("SLOT ", sl.sel, " IS EMPTY");
+            } else if (asked && !sel && !kdown) {
+                sl.job = JOB_DELETE;
             } else {
-                app_say("SAVE", "FAILED");
+                sl.ask = 1;
+                ui.msg = 0;
+                scr.ui_dirty |= UI_HEAD | UI_KNOBS;
             }
-        } else {
-            app_say("BUTTON", BTN_NAME[k]);
+        } else if (down & (1u << B_HOME | 1u << B_EDIT)) {
+            ui.face = FACE_KNOBS;
+            scr.ui_dirty |= UI_ALL;
+        } else if (down >> B_GLO & 1u) {
+            ui.face = FACE_SHOW;
+            scr.ui_dirty |= UI_ALL;
         }
+        sel = algo = 0;
+        kdown = 0;
+        down &= 1u << B_LFO | 1u << B_SEQ | 1u << B_REC;
+    } else if (ui.face == FACE_SHOW && !(down & (1u << B_GLO | 1u << B_SAVE))) {   /* what the screen shows */
+        show.sel = (uint8_t)clamp((int32_t)show.sel + sel, 0, (int32_t)SHOW_N - 1);
+        for (k = 0; k < SHOW_N; k++)
+            if (kdown >> WK[k] & 1u)
+                show.sel = (uint8_t)k;
+        if (sel || kdown)
+            scr.ui_dirty |= UI_KNOBS;
+        if (down >> B_OCTUP & 1u) {
+            show.on ^= (uint8_t)(SHOW_FPS << show.sel);
+            show.keep = 1;
+            scr.ui_dirty |= UI_KNOBS | UI_OVER;
+        } else if (down & (1u << B_HOME | 1u << B_EDIT)) {
+            ui.face = FACE_KNOBS;
+            scr.ui_dirty |= UI_ALL;
+        }
+        sel = algo = 0;
+        kdown = 0;
+        down &= 1u << B_LFO | 1u << B_SEQ | 1u << B_REC;
+    } else if (down & (1u << B_GLO | 1u << B_SAVE)) {   /* the slots (from the other page too) */
+        pick_end();
+        gap_close();
+        ui.face = FACE_SLOTS;
+        sl.sel = sl.slot >= 0 ? (uint32_t)sl.slot : slot_free();
+        sl.ask = 0;
+        scr.ui_dirty |= UI_ALL;
+        down &= 1u << B_REC;
+        sel = algo = 0;
+        kdown = 0;
     }
-    if (FM1B_BLE && ui.rec_t) {             /* REC: held a second, Bluetooth on / off; a press, a device */
-        if (btn >> B_REC & 1u) {
-            if (plat_ms() - ui.rec_t >= 1000u) {
-                ui.rec_t = 0;
-                ble_toggle();
+    if (sel && held >> B_SEL & 1u) {
+        sel_move(sel);
+        sel = 0;
+    }
+    if (!(held >> B_SEL & 1u) && grab.moved) {
+        const chain_t *u = &undo[ed][(undo_w[ed] + UNDO_N - 1u) % UNDO_N];
+        for (k = 0; undo_n[ed] && u->n == ch[ed].n && k < u->n && u->ix[k] == ch[ed].ix[k]; k++)
+            ;
+        if (undo_n[ed] && k == ch[ed].n)     /* back where it was: nothing to undo */
+            undo_pop();
+        grab.moved = 0;
+        scr.ui_dirty |= UI_CHAIN;
+    }
+    for (k = 0; k < GR_N; k++)
+        if (kdown >> BK[k] & 1u)
+            black_key(k);
+    for (k = 0; k < 16u; k++)
+        if (kdown >> WK[k] & 1u)
+            white_key(k);
+    if (oct.on && !(held >> B_OCTUP & 1u)) { /* let go: ALGORITHM turned meanwhile, that kind; only tapped on an empty
+                                              * place, the kind added last to choose from */
+        uint32_t take = oct.turned && pick.mode == PICK_ADD, first = oct.tap && !oct.turned && !pick.mode && ui.gap;
+        oct.on = 0;
+        if (take)
+            pick_take();
+        else if (first)
+            pick_start(PICK_ADD);
+    }
+    if (down >> B_OCTUP & 1u) {
+        if (pick.mode) {
+            pick_take();
+        } else if (ui.face == FACE_SEQ) {    /* a step more, as the last one */
+            node_t *n = node_at(ch[ed].focus);
+            k = n->len[ui.target];
+            if (k < NSTEP) {
+                n->step[ui.target][k] = k ? n->step[ui.target][k - 1u] : 0;
+                n->len[ui.target]++;
             }
+            touched();
+            scr.ui_dirty |= UI_KNOBS | UI_CHAIN;
+        } else if (ch[ed].n >= LG_MAX) {
+            say("FULL: 24 NODES");
         } else {
-            ui.rec_t = 0;
-            if (FM1B_BLE_CENTRAL && !set.ble_off)
-                ble_device_button();
-            else
-                app_say("BUTTON", "REC");
+            oct.on = 1;
+            oct.tap = ui.gap != GAP_NONE;
+            oct.turned = 0;
+            if (!ui.gap)
+                ui.gap = GAP_OPEN;
+            ui.face = FACE_KNOBS;
+            scr.ui_dirty |= UI_ALL;
         }
     }
-    for (k = 0; k < NE; k++) {               /* an encoder turned: its count; PRESET also changes the wave */
-        char t[12];
-        if ((e = plat_enc((int)k)) == 0)
-            continue;
-        ui.turns[k] += e;
-        ui.turned_at[k] = plat_ms();
-        ui.redraw = 1;
-        if (k == EN_ALGO && FM1B_BLE_CENTRAL && ui.looking) {
-            btdev_choose(btdev_pick() + e);
-            ble_device_say();
-        } else if (k == EN_PRESET) {
-            set.wave ^= 1u;
-            set_dirty = 1;
-            app_say("WAVE", WAVE_NAME[set.wave]);
+    if (down >> B_OCTDN & 1u) {
+        if (pick.mode || ui.gap == GAP_OPEN) {
+            pick_end();
+            gap_close();
+        } else if (ui.face == FACE_SEQ) {    /* a step less; none left: no list */
+            node_t *n = node_at(ch[ed].focus);
+            if (n->len[ui.target])
+                n->len[ui.target]--;
+            touched();
+            scr.ui_dirty |= UI_KNOBS | UI_CHAIN;
+        } else if (ui.gap) {
+            say("NO NODE HERE");
+        } else if (chain_delete()) {
+            focus_new();
         } else {
-            int_text(ui.turns[k], t);
-            app_say(ENC_NAME[k], t);
+            say("THE SOURCE STAYS");
         }
     }
-    if (keys != ui.keys || btn != ui.btn)
-        ui.redraw = 1;
-    ui.keys = keys;
-    ui.btn = btn;
-    plat_glow(1);                            /* the unlit buttons glow, readable in the dark */
-    plat_leds(btn | (set_dirty ? 1u << B_SAVE : 0u), keys);
-}
-
-void app_input_only(void) { input(); }
-
-static void cell(int32_t x, int32_t y, int32_t w, const char *s, int on)   /* a labelled box, lit when on */
-{
-    cv_rect(x, y, w, 18, on ? C_HI : C_LINE);
-    cv_text(x + (w - text_w(&FONT_XS, s)) / 2, y + 2, &FONT_XS, s, on ? C_BLACK : C_GRAY);
-}
-
-static void key_cell(int32_t x, int32_t y, int32_t w, int32_t h, uint32_t k, uint16_t off)
-{
-    int32_t v, p;
-    cv_rect(x, y, w, h, off);
-    if (!(ui.keys >> k & 1u))
-        return;
-    v = (ui.vel[k] * h + 126) / 127;
-    p = (ui.prs[k] * h + 126) / 127;
-    cv_rect(x, y + h - v, w, v, C_HI);
-    if (p)
-        cv_rect(x + 2, y + h - p, w - 4, p, C_WHITE);
-}
-
-static void draw(void)
-{
-    char t[24];
-    int32_t note = voice_note;
-    uint32_t i, now = plat_ms(), pct = plat_master() * 100u / 4096u;
-    static const uint8_t WK[16] = PLAT_WHITE_KEYS, BK[11] = PLAT_BLACK_KEYS;
-    /* the header: the name and the note, or a message for a moment */
-    cv_begin(240, 32, C_BLACK);
-    if (now < ui.msg_until) {
-        int32_t x = cv_text(10, 6, &FONT_B, ui.msg[0], C_WHITE);
-        cv_text(x + 8, 6, &FONT_B, ui.msg[1], C_HI);
-    } else {
-        int32_t x = cv_text(10, 6, &FONT_B, APP_NAME, C_WHITE);
-        if (FM1B_BLE)                        /* Bluetooth: grey while it waits, lit while a computer is connected */
-            x = cv_text(x + 8, 10, &FONT_XS, "BLE", plat_ble_connected() ? C_HI : C_DIM);
-        if (FM1B_BLE_CENTRAL)                /* a Bluetooth MIDI device: lit while connected */
-            cv_text(x + 6, 10, &FONT_XS, "DEV", plat_ble_device() == BLE_DEV_READY ? C_HI : C_DIM);
-        if (note >= 0) {                     /* the note, and the last key's velocity and pressure */
-            int32_t x;
-            note_name(note, t);
-            x = 230 - text_w(&FONT_B, t);
-            cv_text(x, 6, &FONT_B, t, C_HI);
-            if (ui.keys >> ui.last_key & 1u) {
-                char n[24] = "V ";
-                int_text(ui.vel[ui.last_key], t);
-                text_cat(n, t);
-                text_cat(n, "  P ");
-                int_text(ui.prs[ui.last_key], t);
-                text_cat(n, t);
-                cv_text(x - 12 - text_w(&FONT_XS, n), 10, &FONT_XS, n, C_GRAY);
+    if (down >> B_FX & 1u) {
+        node_t *n = node_at(ch[ed].focus);
+        pick_end();
+        if (ui.gap) {
+            say("NO NODE HERE");
+        } else if (LG_GROUP(n->type) != GR_SOURCE) {
+            touched();
+            n->off ^= 1u;                    /* (played like a knob: not one of undo's steps) */
+            scr.ui_dirty |= UI_ALL;
+        } else {
+            say("THE SOURCE STAYS");
+        }
+    }
+    if (down >> B_EDIT & 1u) {
+        if (pick.mode) {
+            pick_end();
+            gap_close();
+        } else if (back.ok) {
+            slots_back();
+        } else {
+            say(undo_pop() ? "UNDO" : "NOTHING TO UNDO");
+            oct.on = 0;
+            ui.gap = GAP_NONE;
+            focus_new();
+        }
+    }
+    if (down >> B_LFO & 1u || down >> B_SEQ & 1u) {
+        uint32_t f = down >> B_LFO & 1u ? FACE_LFO : FACE_SEQ;
+        pick_end();
+        if (ui.gap)
+            say("NO NODE HERE");
+        else if (nknobs(node_at(ch[ed].focus)->type))
+            ui.face = ui.face == f ? FACE_KNOBS : (uint8_t)f;
+        else
+            say("NO KNOBS HERE");
+        scr.ui_dirty |= UI_KNOBS | UI_HEAD;
+    }
+    if (down >> B_HOME & 1u) {
+        pick_end();
+        gap_close();
+        ui.face = FACE_KNOBS;
+        scr.ui_dirty |= UI_KNOBS;
+    }
+    if (down >> B_REC & 1u) {
+        if (sent != ed)
+            touched();
+        sent = ed;
+        scr.ui_dirty |= UI_HEAD;
+    }
+    if (sel) {
+        uint32_t to = (uint32_t)clamp((int32_t)ch[ed].focus + (ui.gap && sel < 0) + sel, 0, (int32_t)ch[ed].n);
+        pick_end();
+        ui.gap = to == ch[ed].n ? GAP_END : GAP_NONE;
+        if (ui.face == FACE_KINDS || ui.gap)
+            ui.face = FACE_KNOBS;
+        ch[ed].focus = (uint8_t)(to - (ui.gap ? 1u : 0u));
+        focus_new();
+    }
+    if (algo) {
+        if (!pick.mode && (ui.face == FACE_SEQ || ui.face == FACE_LFO)) {   /* those pages: another knob */
+            ui.target = (uint8_t)clamp((int32_t)ui.target + algo, 0, (int32_t)nknobs(node_at(ch[ed].focus)->type) - 1);
+            step_tap = 0;
+            scr.ui_dirty |= UI_KNOBS;
+        } else {
+            if (!pick.mode && ui.gap) {      /* (its first click shows the kind added last) */
+                if (ch[ed].n >= LG_MAX) {
+                    say("FULL: 24 NODES");
+                    algo = 0;
+                } else {
+                    pick_start(PICK_ADD);
+                    algo -= algo > 0 ? 1 : -1;
+                }
+            } else if (!pick.mode) {
+                pick_start(PICK_CHANGE);
             }
+            if (algo)
+                pick_turn(algo);
+            oct.turned |= oct.on;
         }
     }
-    cv_blit(0, 0);
-    /* the buttons, 4 to a row, lit while held; the encoders and their counts, lit for a moment after a turn */
-    cv_begin(240, 144, C_BLACK);
-    for (i = 0; i < NB; i++)
-        cell(4 + (int32_t)(i % 4u) * 58, (int32_t)(i / 4u) * 21, 56, BTN_NAME[i], (ui.btn >> i) & 1u);
-    for (i = 0; i < NE; i++) {
-        int32_t x = 4 + (int32_t)(i % 4u) * 58, y = 88 + (int32_t)(i / 4u) * 28;
-        int lit = ui.turned_at[i] && now - ui.turned_at[i] < 300u;
-        cv_text(x, y, &FONT_XS, ENC_NAME[i], lit ? C_HI : C_GRAY);
-        int_text(ui.turns[i], t);
-        cv_text(x, y + 13, &FONT_XS, t, lit ? C_WHITE : C_DIM);
-    }
-    cv_blit(0, 36);
-    /* the keys, black above white: a held key fills to its velocity (amber), its pressure over that (white) */
-    cv_begin(240, 60, C_BLACK);
-    for (i = 0; i < 16u; i++)
-        key_cell(4 + (int32_t)i * 14, 14, 13, 14, WK[i], C_DIM);
-    for (i = 0; i < 11u; i++) {
-        static const uint8_t AT[11] = {0, 1, 2, 4, 5, 7, 8, 9, 11, 12, 14};   /* the white key each one follows */
-        key_cell(4 + (int32_t)AT[i] * 14 + 8, 0, 11, 12, BK[i], C_LINE);
-    }
-    octave_text(t);
-    cv_text(4, 36, &FONT_XS, "OCT", C_GRAY);
-    cv_text(30, 36, &FONT_XS, t, C_HI);
-    cv_text(64, 36, &FONT_XS, "PRESET", C_GRAY);
-    cv_text(112, 36, &FONT_XS, WAVE_NAME[set.wave], C_HI);
-    if (midi_count) {                        /* the last MIDI message in, and where from */
-        static const char *const PORT[NPORTS] = {"USB", "BLE", "TRS"};
-        static const char HEX[] = "0123456789ABCDEF";
-        uint32_t m = midi_last, b;
-        char h[12];
-        for (b = 0; b < 3u; b++) {
-            uint32_t v = (m >> (8u + 8u * b)) & 0xFFu;
-            h[3 * b] = HEX[v >> 4];
-            h[3 * b + 1] = HEX[v & 15u];
-            h[3 * b + 2] = b < 2u ? ' ' : 0;
+    if ((e = plat_enc(EN_PRESET)) != 0) {
+        uint32_t to = (uint32_t)clamp((int32_t)ed + e, 0, (int32_t)LG_BUFS - 1);
+        intro_end();
+        pick_end();
+        if (to != ed) {
+            ed = to;
+            grab.moved = 0;
+            ui.gap = GAP_NONE;
+            ui.face = FACE_KNOBS;
+            focus_new();
         }
-        cv_text(4, 48, &FONT_XS, "MIDI IN", C_GRAY);
-        cv_text(52, 48, &FONT_XS, midi_last_port < NPORTS ? PORT[midi_last_port] : "", C_HI);
-        cv_text(82, 48, &FONT_XS, h, C_WHITE);
     }
-    cv_text(178, 36, &FONT_XS, "VOL", C_GRAY);
-    int_text((int32_t)pct, t);
-    text_cat(t, "%");
-    cv_text(204, 36, &FONT_XS, t, C_HI);
-    cv_blit(0, 180);
+    for (k = 0; k < 4u; k++)
+        if ((e = plat_enc((int)(EN_K1 + k))) != 0) {
+            intro_end();
+            knob_turn(k, e, keys, held >> B_SEL & 1u);
+        }
+    if (ui.face != FACE_SEQ || pick.mode)
+        step_tap = 0;
+    for (k = 0; step_tap && k < NSTEP; k++)  /* tapped, and let go */
+        if (step_tap >> k & 1u && !(keys >> WK[k] & 1u)) {
+            list_long(node_at(ch[ed].focus), ui.target, k + 1u);
+            touched();
+            step_tap &= ~(1u << k);
+            scr.ui_dirty |= UI_KNOBS | UI_CHAIN;
+        }
+    {                                        /* the SEQ page shows the step held; the header, whether there is a list */
+        static uint32_t was, was_hint;
+        uint32_t h = ui.face != FACE_SEQ ? 0u : node_at(ch[ed].focus)->len[ui.target] ? 2u : 1u;
+        if (ui.face == FACE_SEQ && keys != was)
+            scr.ui_dirty |= UI_KNOBS;
+        if (h != was_hint)
+            scr.ui_dirty |= UI_HEAD;
+        was = keys;
+        was_hint = h;
+    }
+    if (ui.msg && (int32_t)(plat_ms() - ui.msg_until) >= 0) {
+        ui.msg = 0;
+        scr.ui_dirty |= UI_HEAD;
+    }
+    lights();
 }
+
+/* ---------------------------------------------------------------- contract --- */
+void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
+{
+    uint32_t i;
+    (void)master_q12;
+    for (i = 0; i < 2u * n; i++)             /* silent, for now */
+        lr[i] = 0;
+}
+
+void app_panic(void) {}
+
+void app_init(void)
+{
+    uint32_t i, k;
+    plat_cpu2_set(1);                        /* the one time it may start (fallback: one core if it cannot) */
+    vid.held = -1;
+    vid.q = VQ_MAX;
+    lg_init();
+    for (i = 0; i < LG_BUFS; i++)
+        cur[i] = i;
+    spare = LG_BUFS;
+    for (i = 0; i <= LG_BUFS; i++)           /* black: no brightness, no colour */
+        for (k = FB_N; k < FB_BYTES; k++)
+            pict[i][k] = 128u;
+    gray = (1u << LG_BUFS) - 1u;
+    bpm10 = 1200u;                           /* (the simulator starts again without clearing anything) */
+    beat = 0.0f;
+    tap.any = 0;
+    for (i = 0; i < LG_BUFS; i++)
+        undo_n[i] = undo_w[i] = 0;
+    sent = 0;
+    chains_first();
+    ui.group = GR_GEOMETRY;
+    ui.face = FACE_KNOBS;
+    ui.gap = GAP_NONE;
+    ui.target = 0;
+    ui.msg = 0;
+    pick.mode = PICK_NONE;
+    oct.on = 0;
+    sl.job = JOB_NONE;
+    sl.ask = 0;
+    slots_boot();
+    over_h = 0;                              /* (from the first second's figures on) */
+    intro.on = 0;
+    intro.left = 0;
+    intro.armed = 1;
+#ifdef PLAT_HOST
+    intro.armed = sim.intro;                 /* (`splash 1`) */
+#endif
+}
+
+void app_splash(void)                        /* first thing at a start, before app_init: the line of light */
+{
+    logo_src_t s = {0, 0, 0, 0, IN_WORK};
+    uint32_t b;
+    lcd_fill(0, 0, 240, 240, C_BLACK);
+    logo_frame(-1.0f, &s);
+    for (b = 2; b < 4u; b++) {               /* (rows 80 .. 159: all of it) */
+        logo_rows(b * IN_ROWS, IN_ROWS, 0, 1, IN_BAND(b), 0);
+        lcd_blit(0, b * IN_ROWS, 240, IN_ROWS, IN_BAND(b));
+    }
+}
+
+void app_say(const char *a, const char *b) { (void)a, (void)b; }
 
 void app_ui_init(void)
 {
-    touch_on(1);                             /* velocity and pressure: the keys' readings on */
-    lcd_fill(0, 0, 240, 240, C_BLACK);
-    ui.redraw = 1;
+    if (!intro.armed)                        /* (else the line of light stays) */
+        lcd_fill(0, 0, 240, 240, C_BLACK);
+    pan_find();
+    scr.t_sec = plat_ticks24();
+    frame_dt();
+    scr.ui_dirty = UI_ALL;
+    if (intro.armed) {
+        intro.armed = 0;                     /* (once a start: this comes again after an update refused) */
+        intro_start();
+    }
+}
+
+static void run(void)                        /* every pass of the main loop: the input, the screen; a picture every
+                                              * 1/30 s */
+{
+    uint32_t t0, now3;
+    input();
+#ifndef PLAT_HOST
+    if (plat_console_read() == 'b')
+        bench_at = 0;
+#endif
+    bench_step();
+    if (intro.on) {
+        intro_pass();
+        scr_second();
+        out_flush();
+        return;
+    }
+    if (show.keep && !scr.left && lcd_free()) {
+        show.keep = 0;
+        journal_add(SHOW_MARK | show.on, 1);
+    }
+    if (sl.job && !scr.left && lcd_free()) { /* (a picture half sent would stand there all the while) */
+        uint32_t job = sl.job;
+        sl.job = JOB_NONE;
+        if (job == JOB_SAVE)
+            slots_save((uint8_t *)band_px);
+        else
+            slots_delete();
+    }
+    now3 = plat_ms() * 3u;                   /* (thirds of a millisecond: 100 a picture) */
+    if (now3 - pic_t3 >= 100u) {
+        pic_t3 = now3 - pic_t3 >= 200u ? now3 : pic_t3 + 100u;   /* (late: from now) */
+        t0 = plat_ticks24();
+        make_frame();
+        t0 = plat_ticks24() - t0;
+        scr.c0_acc += t0;
+        scr.rnd += ((int32_t)(t0 / PLAT_TICKS_PER_US) - scr.rnd) / 8;
+        scr.fresh = 1;
+        pics++;
+        if (pics & 1u && bars_move())        /* (15 a second) */
+            scr.ui_dirty |= UI_BARS;
+        if (cam_on())
+            video_step();
+        else
+            vid.held = -1;
+    }
+    scr_feed();
+    scr_second();
+    out_flush();
 }
 
 void app_frame(void)
 {
-    static uint32_t last_pct, lit_until, last_ble, last_midi;
-    uint32_t i, now = plat_ms(), pct = plat_master() * 100u / 4096u;
-    input();
-    speak();
-    for (i = 0; i < NE; i++)                 /* an encoder's light goes out */
-        if (ui.turned_at[i] && now - ui.turned_at[i] < 400u && now > lit_until)
-            lit_until = ui.turned_at[i] + 300u;
-    if (lit_until && now >= lit_until) {
-        lit_until = 0;
-        ui.redraw = 1;
-    }
-    if (FM1B_BLE_CENTRAL) {                  /* looking: a device found is named at once (REC connects to it) */
-        static int found;
-        int n = ui.looking ? btdev_count() : 0, ev;
-        btdev_page(ui.looking && !set.ble_off);
-        if (n > found && btdev_pick() < n)
-            ble_device_say();
-        found = n;
-        while ((ev = btdev_event()) != BTDEV_NONE)   /* a device connected, given up or lost */
-            if (ev == BTDEV_CONNECTED || ev == BTDEV_NO_ANSWER || ev == BTDEV_LOST)
-                app_say("DEVICE", btdev_word(ev));
-    }
-    if (midi_count != last_midi) {
-        last_midi = midi_count;
-        ui.redraw = 1;
-    }
-    if (pct != last_pct || (uint32_t)(plat_ble_connected() | plat_ble_device() << 1) != last_ble ||
-        (ui.msg_until && now >= ui.msg_until)) {
-        last_pct = pct;
-        last_ble = (uint32_t)(plat_ble_connected() | plat_ble_device() << 1);
-        if (now >= ui.msg_until)
-            ui.msg_until = 0;
-        ui.redraw = 1;
-    }
-    if (ui.redraw) {
-        ui.redraw = 0;
-        draw();
-    }
+    run();
+#ifdef PLAT_HOST
+    sim.unfree |= ld.in != LD_FREE;
+#endif
 }
+void app_input_only(void) { app_frame(); }
 
 #ifdef PLAT_HOST
+static int save(const char *path, int jpeg)  /* the picture sent out: `jpeg PATH` as the camera gets it, `ppm PATH` as
+                                              * the buffer has it (320 x 180 both) */
+{
+    static uint8_t out[PLAT_VIDEO_MAX];
+    const uint8_t *px = pict[cur[sent]];
+    FILE *f = fopen(path, "wb");
+    int32_t n = jpeg ? encode(out, sizeof out) : 0;
+    uint32_t x, y;
+    if (!f)
+        return 0;
+    if (jpeg && n > 0)
+        fwrite(out, 1, (size_t)n, f);
+    if (!jpeg) {
+        fprintf(f, "P6\n%u %u\n255\n", FB_W * 2u, FB_H * 2u);
+        for (y = 0; y < FB_H * 2u; y++)
+            for (x = 0; x < FB_W * 2u; x++) {
+                const uint8_t *p = px + y / 2u * FB_W + x / 2u, *c = px + FB_N + y / 2u * FB_W + (x / 2u & ~1u);
+                float cb = (float)c[0] - 128.0f, cr = (float)c[1] - 128.0f, v[3];
+                uint32_t k;
+                v[0] = (float)p[0] + 1.402f * cr;
+                v[1] = (float)p[0] - 0.344136f * cb - 0.714136f * cr;
+                v[2] = (float)p[0] + 1.772f * cb;
+                for (k = 0; k < 3u; k++)
+                    fputc((int)fm_clampf(v[k] + 0.5f, 0.0f, 255.0f), f);
+            }
+    }
+    fclose(f);
+    return !jpeg || n > 0;
+}
+
+int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, const char *d)
+{
+    (void)b, (void)c, (void)d;
+    if (!strcmp(cmd, "slowlcd"))
+        sim.lcd_ms = (uint32_t)atoi(a);
+    else if (!strcmp(cmd, "cam"))
+        sim.nocam = !atoi(a);
+    else if (!strcmp(cmd, "figures")) {
+        uint32_t i, v = (uint32_t)atoi(a);   /* the first core's four in one number, two digits each; the second's */
+        sim.figures = 1;
+        for (i = LD_WAIT; i >= LD_DRAW; i--, v /= 100u)
+            scr.pc[i] = v % 100u;
+        v = (uint32_t)atoi(b);
+        scr.pc1[0] = v / 100u;
+        scr.pc1[1] = v % 100u;
+        scr.two = v != 0;
+        scr.pic10 = scr.usb10 = (uint32_t)atoi(c);
+        scr.ui_dirty |= UI_OVER;
+    } else if (!strcmp(cmd, "splash")) {
+        sim.intro = atoi(a) != 0;
+        if (sim.intro) {
+            app_splash();
+            intro_start();
+        }
+    } else if (!strcmp(cmd, "refresh"))
+        pan.ok = atoi(a) != 0;
+    else if (!strcmp(cmd, "bench"))
+        for (bench_at = 0; LG_GROUP(bench_at) < GR_N;)
+            bench_step();
+    else if (!strcmp(cmd, "jpeg") || !strcmp(cmd, "ppm"))
+        printf("  %s %s\n", save(a, cmd[0] == 'j') ? "wrote" : "could not write", a);
+    else
+        return 0;
+    return 1;
+}
+
+static int contrast(void)                    /* the buffer worked on: its brightest less its darkest */
+{
+    const uint8_t *px = pict[cur[ed]];
+    uint32_t i, lo = 255, hi = 0;
+    for (i = 0; i < FB_N; i++) {
+        lo = px[i] < lo ? px[i] : lo;
+        hi = px[i] > hi ? px[i] : hi;
+    }
+    return (int)(hi - lo);
+}
+static int sum(void)                         /* a number for its picture: the same, the same picture (surely enough) */
+{
+    const uint8_t *px = pict[cur[ed]];
+    uint32_t i, h = 2166136261u;
+    for (i = 0; i < FB_BYTES; i++)
+        h = (h ^ px[i]) * 16777619u;
+    return (int)(h & 0x7FFFFFFFu);
+}
+static int brightest(void)
+{
+    const uint8_t *px = pict[cur[ed]];
+    uint32_t i, hi = 0;
+    for (i = 0; i < FB_N; i++)
+        hi = px[i] > hi ? px[i] : hi;
+    return (int)hi;
+}
+static int chains_fine(void)                 /* every chain a chain, every node in one place */
+{
+    uint32_t b, i, k;
+    uint8_t used[NNODES] = {0};
+    for (b = 0; b < LG_BUFS; b++) {
+        if (!chain_ok(&ch[b]))
+            return 0;
+        for (i = 0; i < ch[b].n; i++) {
+            const node_t *n = &nodes[ch[b].ix[i]];
+            if (used[ch[b].ix[i]]++)
+                return 0;
+            for (k = 0; k < LG_NP; k++)
+                if (n->p[k] < lg_def(n->type)->p[k].lo || n->p[k] > lg_def(n->type)->p[k].hi || n->len[k] > NSTEP)
+                    return 0;
+        }
+    }
+    return 1;
+}
+
+static uint32_t patch_sum(void)              /* (without the buffer worked on: a load goes to the output's) */
+{
+    static uint8_t im[PATCH_MAX];
+    uint32_t len = patch_pack(im);
+    return len ? crc32(im + 1, len - 1u) : 0u;
+}
+
 int app_expect(const char *what, int *got)
 {
-    if (!strcmp(what, "octave"))
-        *got = set.octave;
-    else if (!strcmp(what, "wave"))
-        *got = set.wave;
-    else if (!strcmp(what, "note"))
-        *got = voice_note;
-    else if (!strcmp(what, "dirty"))
-        *got = set_dirty;
-    else if (!strcmp(what, "vel"))           /* the last key's velocity and pressure */
-        *got = ui.vel[ui.last_key];
-    else if (!strcmp(what, "prs"))
-        *got = ui.prs[ui.last_key];
-    else if (!strncmp(what, "turns", 5))    /* turnsN: encoder N's count (plat.h EN_*) */
-        *got = ui.turns[atoi(what + 5) % NE];
+    static int kept;
+    static uint32_t patch_kept;
+    const chain_t *c = &ch[ed];
+    if (what[0] && what[1] >= '0' && what[1] <= '9' && strchr("tovfrablqxsh", what[0])) {
+        uint32_t v = (uint32_t)atoi(what + 1), i, k;
+        const node_t *n;
+        const char *a = strchr("to", what[0]);
+        i = a ? v : what[0] == 'q' ? v / 1000u : v / 10u;
+        k = a ? 0u : what[0] == 'q' ? v / 100u % 10u % LG_NP : v % 10u % LG_NP;
+        *got = -1;
+        if (i >= c->n)
+            return 1;
+        n = &nodes[c->ix[i]];
+        switch (what[0]) {
+        case 't': *got = n->type; break;
+        case 'o': *got = n->off; break;
+        case 'v': *got = n->p[k]; break;
+        case 'f': *got = n->lf[k]; break;
+        case 'r': *got = n->lr[k]; break;
+        case 'a': *got = knob_near(n, k, n->le[0][k]); break;
+        case 'b': *got = knob_near(n, k, n->le[1][k]); break;
+        case 'l': *got = n->len[k]; break;
+        case 's': *got = n->smooth[k]; break;
+        case 'h': *got = n->offset[k]; break;
+        case 'x': *got = (int)fm_floorf(knob_at(n, k, &lg_def(n->type)->p[k]) + 0.5f); break;
+        default: *got = v % 100u && v % 100u <= n->len[k] ? (int)step_at(n, k, v % 100u - 1u) : -1; break;
+        }
+        return 1;
+    }
+    if (!strcmp(what, "n"))
+        *got = c->n;
+    else if (!strcmp(what, "focus"))
+        *got = c->focus;
+    else if (!strcmp(what, "end"))
+        *got = ui.gap && c->focus == c->n - 1u;
+    else if (!strcmp(what, "gap"))
+        *got = ui.gap;
+    else if (!strcmp(what, "slot"))          /* 1..4; 0 none */
+        *got = (int)sl.slot + 1;
+    else if (!strcmp(what, "slotsel"))
+        *got = (int)sl.sel + 1;
+    else if (!strcmp(what, "slotask"))       /* 1: OCT- again deletes it */
+        *got = sl.ask;
+    else if (!strcmp(what, "slots"))
+        *got = (sl.s[0].copy < 2u) | (sl.s[1].copy < 2u) << 1 | (sl.s[2].copy < 2u) << 2 | (sl.s[3].copy < 2u) << 3;
+    else if (!strcmp(what, "show"))          /* tempo 1 + fps 2 + load 4 */
+        *got = show.on;
+    else if (!strcmp(what, "showsel"))
+        *got = show.sel + 1;
+    else if (!strcmp(what, "over"))          /* the rows of figures over the picture */
+        *got = (int)over_h;
+    else if (!strcmp(what, "unfree"))
+        *got = sim.unfree;
+    else if (!strcmp(what, "back"))
+        *got = back.ok;
+    else if (!strcmp(what, "patchkeep"))     /* always 0: the patch now is the one to compare with */
+        patch_kept = patch_sum(), *got = 0;
+    else if (!strcmp(what, "patchchanged"))  /* 1: a chain, a knob, the output or the tempo is another */
+        *got = patch_sum() != patch_kept;
+    else if (!strcmp(what, "buf"))
+        *got = (int)ed;
+    else if (!strcmp(what, "out"))
+        *got = (int)sent;
+    else if (!strcmp(what, "used"))
+        *got = (int)bufs_used();
+    else if (!strcmp(what, "fine"))
+        *got = chains_fine();
+    else if (!strcmp(what, "fails"))
+        *got = (int)lg_fails;
+    else if (!strcmp(what, "group"))
+        *got = (int)ui.group;
+    else if (!strcmp(what, "pick"))
+        *got = pick.mode;
+    else if (!strcmp(what, "cand"))
+        *got = (int)(pick.group << 4 | pick.k);
+    else if (!strcmp(what, "face"))
+        *got = ui.face;
+    else if (!strcmp(what, "target"))
+        *got = ui.target;
+    else if (!strcmp(what, "undos"))
+        *got = (int)undo_n[ed];
+    else if (!strcmp(what, "bpm"))
+        *got = (int)bpm10;
+    else if (!strcmp(what, "contrast"))
+        *got = contrast();
+    else if (!strcmp(what, "flat"))          /* 1: next to nothing to see */
+        *got = contrast() < 60;
+    else if (!strcmp(what, "brightest"))
+        *got = brightest();
+    else if (!strcmp(what, "keep"))          /* always 0: the picture now is the one to compare with */
+        kept = sum(), *got = 0;
+    else if (!strcmp(what, "changed"))       /* 1: it is another picture than the kept one */
+        *got = sum() != kept;
+    else if (!strcmp(what, "gray"))
+        *got = (int)(gray >> ed & 1u);
+    else if (!strcmp(what, "pics"))
+        *got = (int)pics;
+    else if (!strcmp(what, "splash"))        /* 1: the start's wordmark goes on */
+        *got = intro.on;
+    else if (!strcmp(what, "vframes"))
+        *got = vid.encoded > 0;
+    else if (!strcmp(what, "vover"))
+        *got = (int)vid.over;
+    else if (!strcmp(what, "vlost"))
+        *got = (int)vid.lost;
+    else if (!strcmp(what, "vq"))
+        *got = (int)vid.q;
+    else if (!strcmp(what, "uidirty"))
+        *got = (int)scr.ui_dirty;
+    else if (!strcmp(what, "mixed"))         /* bands that were not of the picture whose first band went */
+        *got = (int)sim.mixed;
+    else if (!strcmp(what, "met"))           /* pictures the panel's refresh overtook (`refresh 1`) */
+        *got = (int)pan.met;
+    else if (!strcmp(what, "lcdbehind"))
+        *got = scr.bands + 6u < 3u * pics;
     else
         return 0;
     return 1;

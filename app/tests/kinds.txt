@@ -1,0 +1,285 @@
+# Every one of the 41 kinds goes in and draws (engine/lg.h: group * 16 + place)
+turn PRESET 2
+wait 300
+tapkey 1
+# sources
+tapkey 0
+wait 100
+expect n 1
+expect t0 0
+expect fails 0
+tapkey 2
+wait 100
+expect n 1
+expect t0 1
+expect fails 0
+tapkey 4
+wait 100
+expect n 1
+expect t0 2
+expect fails 0
+tapkey 6
+wait 100
+expect n 1
+expect t0 3
+expect fails 0
+tapkey 7
+wait 100
+expect n 1
+expect t0 4
+expect fails 0
+tapkey 9
+wait 100
+expect n 1
+expect t0 5
+expect fails 0
+tapkey 11
+wait 100
+expect n 1
+expect t0 6
+expect fails 0
+tapkey 12
+wait 100
+expect n 1
+expect t0 7
+expect fails 0
+tapkey 14
+wait 100
+expect n 1
+expect t0 8
+expect fails 0
+tapkey 16
+wait 100
+expect n 1
+expect t0 9
+expect fails 0
+tapkey 18
+wait 100
+expect n 1
+expect t0 10
+expect fails 0
+tapkey 0
+wait 100
+expect t0 0
+expect fails 0
+# geometry
+tapkey 3
+tapkey 0
+wait 100
+expect n 2
+expect t1 16
+expect fails 0
+tap OCT-
+expect n 1
+tapkey 2
+wait 100
+expect n 2
+expect t1 17
+expect fails 0
+tap OCT-
+expect n 1
+tapkey 4
+wait 100
+expect n 2
+expect t1 18
+expect fails 0
+tap OCT-
+expect n 1
+tapkey 6
+wait 100
+expect n 2
+expect t1 19
+expect fails 0
+tap OCT-
+expect n 1
+tapkey 7
+wait 100
+expect n 2
+expect t1 20
+expect fails 0
+tap OCT-
+expect n 1
+tapkey 9
+wait 100
+expect n 2
+expect t1 21
+expect fails 0
+tap OCT-
+expect n 1
+tapkey 11
+wait 100
+expect n 2
+expect t1 22
+expect fails 0
+tap OCT-
+expect n 1
+tapkey 12
+wait 100
+expect n 2
+expect t1 23
+expect fails 0
+tap OCT-
+expect n 1
+# color
+tapkey 5
+tapkey 0
+wait 100
+expect n 2
+expect t1 32
+expect fails 0
+tap OCT-
+expect n 1
+tapkey 2
+wait 100
+expect n 2
+expect t1 33
+expect fails 0
+tap OCT-
+expect n 1
+tapkey 4
+wait 100
+expect n 2
+expect t1 34
+expect fails 0
+tap OCT-
+expect n 1
+tapkey 6
+wait 100
+expect n 2
+expect t1 35
+expect fails 0
+tap OCT-
+expect n 1
+tapkey 7
+wait 100
+expect n 2
+expect t1 36
+expect fails 0
+tap OCT-
+expect n 1
+tapkey 9
+wait 100
+expect n 2
+expect t1 37
+expect fails 0
+tap OCT-
+expect n 1
+tapkey 11
+wait 100
+expect n 2
+expect t1 38
+expect fails 0
+tap OCT-
+expect n 1
+tapkey 12
+wait 100
+expect n 2
+expect t1 39
+expect fails 0
+tap OCT-
+expect n 1
+tapkey 14
+wait 100
+expect n 2
+expect t1 40
+expect fails 0
+tap OCT-
+expect n 1
+tapkey 16
+wait 100
+expect n 2
+expect t1 41
+expect fails 0
+tap OCT-
+expect n 1
+tapkey 18
+wait 100
+expect n 2
+expect t1 42
+expect fails 0
+tap OCT-
+expect n 1
+# blend
+tapkey 8
+tapkey 0
+wait 100
+expect n 3
+expect t2 48
+expect fails 0
+tap OCT-
+expect n 1
+tapkey 2
+wait 100
+expect n 4
+expect t3 49
+expect fails 0
+tap OCT-
+expect n 1
+tapkey 4
+wait 100
+expect n 3
+expect t2 50
+expect fails 0
+tap OCT-
+expect n 1
+tapkey 6
+wait 100
+expect n 3
+expect t2 51
+expect fails 0
+tap OCT-
+expect n 1
+tapkey 7
+wait 100
+expect n 3
+expect t2 52
+expect fails 0
+tap OCT-
+expect n 1
+tapkey 9
+wait 100
+expect n 3
+expect t2 53
+expect fails 0
+tap OCT-
+expect n 1
+tapkey 11
+wait 100
+expect n 3
+expect t2 54
+expect fails 0
+tap OCT-
+expect n 1
+tapkey 12
+wait 100
+expect n 3
+expect t2 55
+expect fails 0
+tap OCT-
+expect n 1
+# modulate
+tapkey 10
+tapkey 0
+wait 100
+expect n 3
+expect t2 64
+expect fails 0
+tap OCT-
+expect n 1
+tapkey 2
+wait 100
+expect n 3
+expect t2 65
+expect fails 0
+tap OCT-
+expect n 1
+tapkey 4
+wait 100
+expect n 3
+expect t2 66
+expect fails 0
+tap OCT-
+expect n 1
+wait 100
+expect fine 1
+expect fails 0

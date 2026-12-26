@@ -1,33 +1,62 @@
 /* SPDX-License-Identifier: MPL-2.0
- * Copyright (C) 2026 Charles Vestal */
-/* The template: the smallest complete fm1-base firmware. Copy this directory to start a firmware.
- * This header is the app's half of the contract with the platform (device/unity.c, host/plat_host.c). */
+ * Copyright (C) 2026 Charles Vestal
+ * Changes Copyright (C) 2026 hacha */
+/* Lumagraft's half of the contract with the platform (device/unity.c, host/plat_host.c), from fm1-base's template.
+ * The picture is the engine's (engine/); app.c the chain and its editing, the panel, the USB camera. */
 #pragma once
 #include <stdint.h>
 #include "plat.h"
 
 #define APP_NAME "LUMAGRAFT"
-#define APP_SPLASH_RGB RGB(196, 232, 120)
+#define APP_SPLASH                       /* the start's own first screen, then its wordmark, moving (app.c, the start) */
+void app_splash(void);
 #define APP_BLOCK 256u                   /* frames per audio block: 5.8 ms at 44.1 kHz */
-#define APP_TOUCH                        /* velocity and pressure from the keys (lib/touch.h) */
-#define APP_BTDEV                        /* Bluetooth MIDI devices (lib/btdev.h) */
-#define APP_BLE_AT_BOOT (!template_ble_off())   /* Bluetooth at power-on: as the player left it (REC held) */
-int template_ble_off(void);
+#define APP_CANVAS_PX (240u * 70u)       /* the canvas (gfx.c): the panel's parts under the picture */
 
-/* the store: the app's objects, the panel calibration (the platform's) and Bluetooth's address and pairing among
- * them, and their flash offsets */
-enum { OBJ_SETTINGS, OBJ_PANEL, OBJ_BLE, OBJ_NOBJ };
-#define APP_STORE_MAP {0xFC000u, 0xDC000u, 0xDE000u}
+/* the store: the panel calibration only (the platform's). The app's patches, and what its screen shows, are in plat_data
+ * (app.c, slots) */
+enum { OBJ_SETTINGS, OBJ_PANEL, OBJ_NOBJ };
+#define APP_STORE_MAP {0xFC000u, 0xDC000u}
 
 /* the contract: the platform calls these */
-void app_init(void);                     /* boot: the engine, then the saved settings (or defaults) */
+void app_init(void);                     /* boot: the engine, the first chain */
 void app_render(int32_t *lr, uint32_t n, uint32_t master_q12);   /* audio interrupt: n stereo frames, 24-bit */
 void app_panic(void);                    /* silence now (before an update rewrites the flash) */
 void app_ui_init(void);                  /* the first screen, after the splash */
 void app_frame(void);                    /* the UI: input and a redraw, about 60 times a second */
 void app_input_only(void);               /* between frames: input only */
-void app_say(const char *a, const char *b);   /* a short message on the screen and to a screen reader */
+void app_say(const char *a, const char *b);   /* a short message on the screen */
 
-/* the host simulator's checks (host/plat_host.c "expect"): octave, wave, note (-1 none), dirty, turnsN */
+/* the host simulator's checks (host/plat_host.c "expect"), about the buffer worked on: n (nodes), focus, gap (an empty
+ * place open after the focus: 1 the end's, 2 OCT+'s), end (1: that place is the chain's end), buf, out (the buffer sent
+ * out), used (bit b: buffer b is drawn), group (the white keys'), pick (0 not picking, 1 adding, 2 changing), cand (the
+ * kind picked now), face (0 the knobs, 1 LFO, 2 SEQ, 3 a group's kinds, 4 the slots, 5 what the screen shows), target (the knob those pages are
+ * about), undos, bpm (tenths);
+ * slot (in use, 1..4; 0 none), slotsel (chosen on the page; 5: NEW), slotask (1: OCT- again deletes it), slots (bit s: slot s + 1 has a patch), back (1: EDIT goes
+ * back to the patch before the load), patchkeep (0; remembers the whole patch), patchchanged (1: it is another now);
+ * tI node I's kind (engine/lg.h: group * 16 + place), oI (1: it is off), vIK its knob K (e.g. v21, v120; in its
+ * units, engine/chain.c: freq 60.0 is 600), lIK that knob's list's length, sIK and hIK its smooth and
+ * offset (hundredths), qIKSS its step SS from 01 (q0003: node 0,
+ * knob 0, step 3), xIK where the knob is this moment (list and LFO in), fIK its LFO's form, rIK rate, aIK and bIK its
+ * FROM and TO;
+ * contrast (its picture's brightest less its darkest, 0..255), flat (1: under 60), brightest, gray (1: no colour), keep
+ * (0; remembers the picture), changed (1: it is not the kept one any more);
+ * fine (1: every chain is one), fails (chains the engine could not take); pics (pictures made), splash (1: the start's wordmark goes on), show (what goes over the picture: 2 fps + 4
+ * load), showsel (the row chosen on that page), over (the rows of the
+ * screen its figures take, over the picture), unfree (1: the load's count went wrong once),  vframes (1 once a frame
+ * went to the camera), vover (frames too big for it), vlost (in a row, up to now), vq (the JPEG's quality), uidirty
+ * (panel rows waiting), lcdbehind (1: the screen more than a picture behind), mixed (bands sent that were not of the
+ * picture whose first band went), met (pictures the panel's refresh overtook, once `refresh 1`) */
+#define APP_TICK
+void app_tick(void);                     /* 1 kHz, in the timer interrupt: the buttons' and keys' presses, PLAY's time */
 #define APP_HOST_EXPECT
 int app_expect(const char *what, int *got);
+/* its own commands: `slowlcd MS` (the screen busy this long after each part it is sent, as the FM-1's: a band about
+ * 4 ms; 0 = never busy), `refresh 0|1` (the panel says where its refresh is, 60 Hz, as the FM-1's: a picture
+ * goes behind it), `splash 0|1` (1: the start's wordmark, now and at every start from here on; not at all without),
+ * `figures 13400602 1033 300` (the load and the rates shown, from here on: the first core's draw, JPEG, screen, wait; the
+ * second's two, 0 off; both rates in tenths),
+ * `cam 0|1` (an app has the camera open or not), `bench` (each node's time, to the console), `jpeg PATH` and `ppm PATH`
+ * (the picture sent out, as the camera gets it and as it is) */
+#define APP_HOST_CMD
+int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, const char *d);

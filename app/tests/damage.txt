@@ -1,0 +1,104 @@
+# Damaged flash. Slot S copy C is at 0xB7000 + (S*2+C) * 0x3000, the patch 256 bytes in; the journal at 0xCF000
+wait 200
+# two saves in slot 1: copy 0, then copy 1
+tap SAVE
+tap SAVE
+wait 50
+expect slot 1
+expect patchkeep 0
+turn K1 5
+tap SAVE
+tap SAVE
+wait 50
+expect patchchanged 1
+# the newest copy damaged: the save before it
+data_write 0xBA110 00000000
+expect data_rc 0
+tap GLO
+tap OCT+
+wait 50
+shot dam1.png
+expect patchchanged 0
+expect slot 1
+turn K1 9
+reboot
+wait 50
+expect slot 1
+expect patchchanged 0
+# both damaged: the patch stays as it is
+data_write 0xB7110 00000000
+turn K1 3
+expect patchkeep 0
+tap GLO
+tap OCT+
+wait 50
+shot dam2.png
+expect patchchanged 0
+expect slot 1
+expect fine 1
+# the slot used last cannot be read: a start as new
+reboot
+wait 100
+expect slot 0
+expect n 3
+expect slots 1
+tap SAVE
+tap SAVE
+wait 50
+expect slot 2
+turn K1 2
+tap SAVE
+tap SAVE
+wait 50
+# a damaged header: that copy is not there, the other one is
+data_write 0xC0008 00
+reboot
+wait 50
+expect slot 2
+expect fine 1
+tap GLO
+tapkey 4
+tap SAVE
+wait 50
+tap GLO
+tapkey 2
+tap OCT+
+wait 50
+expect slot 2
+reboot
+expect slot 2
+# no journal: the newest save
+data_erase 0xCF000
+reboot
+expect slot 3
+press PLAY
+turn ALGO 7
+release PLAY
+tap GLO
+tapkey 6
+tap SAVE
+wait 50
+press PLAY
+turn ALGO 7
+release PLAY
+tap SAVE
+tap SAVE
+wait 50
+expect bpm 1340
+# the newest save of slot 4 damaged: a start takes the one before, with its tempo
+data_write 0xCC110 0000000000000000
+reboot
+wait 50
+expect slot 4
+expect bpm 1270
+turn K1 1
+expect patchkeep 0
+tap SAVE
+tap SAVE
+wait 50
+reboot
+expect patchchanged 0
+expect bpm 1270
+wait 100
+expect fine 1
+expect fails 0

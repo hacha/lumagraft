@@ -1,0 +1,142 @@
+# OCT+ opens an empty place (+) after the focused node, anywhere in the chain
+wait 300
+tap OCT+
+expect gap 2
+expect pick 0
+expect n 3
+# nothing to work on there; a black key only chooses the group
+turn K1 3
+expect v00 200
+tap FX
+expect o0 0
+tap LFO
+tap SEQ
+expect face 0
+tapkey 5
+expect face 0
+expect group 2
+tapkey 3
+expect gap 2
+expect n 3
+# OCT- closes it, and deletes nothing
+tap OCT-
+expect gap 0
+expect n 3
+expect focus 0
+# ALGORITHM: first the kind added last, then along the group; OCT- closes the place from there too
+tap OCT+
+turn ALGO 1
+expect pick 1
+expect cand 16
+turn ALGO 2
+expect cand 18
+expect n 3
+tap OCT-
+expect pick 0
+expect gap 0
+expect n 3
+# OCT+ takes it: between two nodes
+tap OCT+
+turn ALGO 2
+tap OCT+
+expect n 4
+expect t1 17
+expect t2 1
+expect focus 1
+expect gap 0
+# a white key puts its kind in at once
+tap OCT+
+tapkey 4
+expect n 5
+expect t2 18
+expect focus 2
+expect gap 0
+# SELECT: on to the node after the place, or back to the one before it
+turn SELECT -2
+tap OCT+
+turn SELECT 1
+expect gap 0
+expect focus 1
+tap OCT+
+turn SELECT -1
+expect gap 0
+expect focus 1
+# past the last node that is the end's place
+turn SELECT 9
+turn SELECT -1
+expect focus 4
+tap OCT+
+turn SELECT 1
+expect gap 1
+expect focus 4
+# the end's place stays: OCT- only drops the kind picked
+turn ALGO 1
+tap OCT-
+expect pick 0
+expect gap 1
+tap OCT-
+expect gap 1
+expect n 5
+turn SELECT -9
+# HOME closes; EDIT with a kind picked closes, and undoes nothing
+tap OCT+
+tap HOME
+expect gap 0
+expect undos 2
+tap OCT+
+turn ALGO 1
+tap EDIT
+expect gap 0
+expect pick 0
+expect n 5
+expect undos 2
+# OCT+ on the open place: the kind added last, to choose from
+tap OCT+
+tap OCT+
+expect pick 1
+expect cand 18
+expect n 5
+tap OCT-
+# OCT+ held while ALGORITHM turns: in when it is let go
+press OCT+
+turn ALGO 3
+expect pick 1
+expect n 5
+release OCT+
+wait 50
+expect pick 0
+expect gap 0
+expect n 6
+expect focus 1
+expect t1 20
+# not if OCT- came in between
+press OCT+
+turn ALGO 1
+tap OCT-
+release OCT+
+wait 50
+expect n 6
+expect pick 0
+expect gap 0
+# nor SELECT
+press OCT+
+turn ALGO 1
+turn SELECT 1
+release OCT+
+wait 50
+expect n 6
+expect pick 0
+expect gap 0
+# a white key puts its own kind in, once
+turn SELECT -9
+press OCT+
+turn ALGO 1
+tapkey 0
+release OCT+
+wait 50
+expect n 7
+expect t1 16
+expect gap 0
+wait 100
+expect fine 1
+expect fails 0
