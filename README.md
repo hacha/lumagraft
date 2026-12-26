@@ -20,13 +20,15 @@ can use any buffer's picture as a source. A whole patch is kept in one of four s
 | SEQ | the knob touched last as a list of up to 16 values: hold a white key (a step) and turn a knob. With no key held, K1..K4: fast, smooth, ease, offset. OCT+ / OCT-: a step more / less. ALGORITHM: another knob |
 | LFO | the same knob's LFO, on top of its list: FORM, RATE, and the two values it goes between, FROM and TO (the knob moves both). With SEL held, FROM or TO sets both evenly around the knob. ALGORITHM: another knob |
 | HOME | back to the node's knobs |
-| FX | the focused node off and on (not a source) |
+| ENV | the focused node off and on (not a source) |
+| FX | a page of effects on what goes out to the camera, whatever chain it is (the screen shows that picture meanwhile); FX again or HOME goes back. Black keys, from the left: BLACK, STROBE, (free), FREEZE, REVERSE, RUSH, SMEAR, SHAKE, MIRROR, MOSAIC, GLITCH. On while held, several at once; two quick presses keep one on until it is pressed again (not BLACK or STROBE). K1: the amount of the one pressed last; SELECT: K1 for another, without playing it. STROBE flashes fast: warn viewers who may be photosensitive |
 | EDIT | undo, each buffer its own: the chain goes back, the knobs stay as they are. After a load: back to the patch before it, until something is changed |
 | PLAY | tapped in time: the tempo. One tap: the beat starts here. Held: SELECT turns the tempo by 0.1, ALGORITHM by 1 |
 | GLO | the four slots for a whole patch (the four chains, the buffer sent out, the tempo): SELECT or white keys 1..4 choose, OCT+ loads, OCT- twice deletes (any other button in between: no), HOME closes. Under them NEW (or white key 5): OCT+ starts over from the first chains, in no slot. A load and NEW leave the tempo as it is, and EDIT right after goes back; the FM-1 starts with the slot used last, and its tempo. GLO again shows a second page, what goes over the picture on the FM-1's screen (never the camera's): FPS and LOAD, both off at first, chosen with SELECT or white keys 1 and 2, switched with OCT+ and kept over power-off (not part of a patch); GLO once more goes back to the slots |
 | SAVE | opens the same page; SAVE again saves to the chosen slot (at first the one in use) |
 | PRESETS | the buffer worked on |
 | REC | sends that buffer out to the camera |
+| ARP | nothing yet (it says so) |
 | MASTER | nothing yet |
 
 At power-on the FM-1's screen (not the camera) shows a 1.5 s animation of the name; touching anything but MASTER ends it
