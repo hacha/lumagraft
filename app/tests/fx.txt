@@ -233,8 +233,15 @@ key b5 up
 wait 60
 expect fxbeat 0
 key b4 down
-wait 400
+wait 1000
+# (backwards: 2 beats a second the other way)
+expect fxbeat -40
+key b5 down
+wait 500
+# (both: 4 times as fast, backwards)
+expect fxbeat -90
 key b4 up
+key b5 up
 wait 60
 expect fxbeat 0
 tap HOME

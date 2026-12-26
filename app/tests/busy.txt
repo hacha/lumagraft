@@ -25,3 +25,40 @@ expect vframes 1
 shot busy.png
 expect fine 1
 expect fails 0
+# the effects on it: no frame too big, neither with them nor when they are let go
+tap HOME
+tap FX
+key b10 down
+spin K1 200
+wait 1500
+key b10 up
+wait 600
+key b9 down
+spin K1 -200
+wait 1500
+key b9 up
+wait 600
+key b7 down
+spin K1 200
+wait 1500
+key b7 up
+wait 600
+key b8 down
+wait 1500
+key b8 up
+wait 600
+key b6 down
+wait 1500
+key b6 up
+wait 600
+key b1 down
+wait 1500
+key b1 up
+wait 600
+key b0 down
+wait 1500
+key b0 up
+wait 600
+expect fx 0
+expect vover 0
+expect fails 0

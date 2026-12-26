@@ -1279,7 +1279,8 @@ static void slots_delete(void)               /* the page's second OCT-: the page
 /* ----------------------------------------------------------------- effects --- */
 /* The FX page: the black keys, in their groups on the keyboard (3 2 3 2 1): light; time; movement; shape; GLITCH. On what
  * goes out, whatever chain that is: most of them (engine/out.c) as the picture is read, for the screen and for the camera,
- * so that a chain that reads its own last frame has nothing of them in it. FREEZE: the buffer sent out is not drawn.
+ * so that a chain that reads its own last frame has nothing of them in it. FREEZE: the buffer sent out is not drawn
+ * (another one sent out meanwhile: they change pictures, and a chain that reads its own goes on from the other's).
  * SMEAR: worked into that buffer's picture when it is drawn (a chain that reads it has the trails in it too).
  * RUSH, REVERSE: its time and that of the buffers it reads, their LFOs and lists too (let go: back on the beat).
  *
@@ -2759,7 +2760,8 @@ static void video_step(void)
     }
     if (n > 26000 && vid.q > VQ_MIN)         /* towards 20..26 KB */
         vid.q -= n > 29000 && vid.q >= VQ_MIN + 6u ? 6u : 1u;
-    else if (n < 20000 && vid.q < VQ_MAX && !(fx.on & (1u << FX_BLACK | 1u << FX_STROBE | 1u << FX_MOSAIC)))
+    else if (n < 20000 && vid.q < VQ_MAX && !(fx.on & (1u << FX_BLACK | 1u << FX_STROBE | 1u << FX_SMEAR
+                                                             | 1u << FX_MOSAIC)))
         vid.q++;                             /* (those make it small: without them it is what it was) */
     scr.bytes += (n - scr.bytes) / 8;
     vid.encoded++;
