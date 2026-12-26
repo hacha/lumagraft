@@ -17,6 +17,12 @@ static uint32_t mix32(uint32_t x)
     return x ^ x >> 15;
 }
 
+static inline uint8_t fade(uint32_t c, uint32_t k)   /* a Cb or Cr k / 256 as strong (towards 128 both ways, no division) */
+{
+    int32_t v = ((int32_t)c - 128) * (int32_t)k;
+    return (uint8_t)(128 + ((v + (v >> 31 & 255)) >> 8));
+}
+
 static void axis(uint8_t *map, int32_t n, int32_t by, int32_t block, int mirror)   /* where each column (row) is read */
 {
     int32_t i, s, mid = n / 2;
@@ -92,7 +98,7 @@ void lg_out_rows(const lg_out_t *o, const uint8_t *px, uint32_t y, uint32_t n, u
         if (o->dim < 256u)
             for (x = 0; x < FB_W; x++) {
                 a[x] = (uint8_t)(a[x] * o->dim >> 8);
-                b[x] = (uint8_t)(128 + (((int32_t)b[x] - 128) * (int32_t)o->dim) / 256);
+                b[x] = fade(b[x], o->dim);
             }
     }
 }
@@ -120,8 +126,8 @@ void lg_smear(uint8_t *px, const uint8_t *old, uint32_t keep, uint32_t grow, uin
             uint32_t a = q[x], b = q[x + 1u], s = col[x], d = o[s] * keep >> 8, e = o[col[x + 1u]] * keep >> 8;
             if (d + e > a + b) {
                 s &= ~1u;
-                c[x] = (uint8_t)(128 + ((int32_t)p[s] - 128) * (int32_t)keep / 256);
-                c[x + 1u] = (uint8_t)(128 + ((int32_t)p[s | 1u] - 128) * (int32_t)keep / 256);
+                c[x] = fade(p[s], keep);
+                c[x + 1u] = fade(p[s | 1u], keep);
             }
             q[x] = (uint8_t)(d > a ? d : a);
             q[x + 1u] = (uint8_t)(e > b ? e : b);
