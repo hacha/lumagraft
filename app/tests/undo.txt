@@ -45,10 +45,10 @@ expect t1 1
 expect v10 34
 # off and on is played, not a step
 turn SELECT 1
-tap FX
+tap ENV
 expect o2 1
 expect undos 0
-tap FX
+tap ENV
 expect o2 0
 # twelve steps and no more
 tapkey 0

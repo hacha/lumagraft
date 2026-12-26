@@ -1,0 +1,323 @@
+# FX: the effects' page. The black keys (b0..b10) on what goes out: while held, or staying after two quick presses. The
+# picture itself has nothing of them in it (SMEAR apart), a patch neither. ENV is a node off and on, ARP nothing yet
+wait 300
+expect patchkeep 0
+# a still picture sent out: o2, a shape
+turn PRESET 2
+tap REC
+wait 100
+expect out 2
+expect keep 0
+expect outkeep 0
+tap FX
+expect face 6
+expect fx 0
+# each of those on the way out: another picture goes out while its key is held, the buffer's own stays, and let go it is back
+key b0 down
+wait 60
+expect fx 1
+expect outchanged 1
+expect outbright 0
+expect changed 0
+key b0 up
+wait 60
+expect fx 0
+expect outchanged 0
+key b7 down
+wait 200
+expect fx 128
+expect outchanged 1
+expect changed 0
+key b7 up
+key b8 down
+wait 60
+expect fx 256
+# (a shape in the middle is its own mirror from left to right: not from top to bottom)
+expect outchanged 1
+turn K1 -2
+wait 60
+expect fxval 0
+expect outchanged 0
+turn K1 1
+wait 60
+expect outchanged 1
+expect changed 0
+key b8 up
+key b9 down
+wait 60
+expect fx 512
+expect outchanged 1
+key b9 up
+key b10 down
+wait 60
+expect fx 1024
+expect outchanged 1
+expect changed 0
+key b10 up
+wait 60
+expect outchanged 0
+# STROBE in time: a flash each beat, half of it long, from where PLAY says it begins
+key b1 down
+expect fxsel 1
+turn K1 -3
+expect fxval 0
+tap PLAY
+wait 60
+expect outbright 255
+expect outchanged 1
+wait 250
+expect outchanged 0
+wait 250
+expect outchanged 1
+key b1 up
+wait 60
+expect outchanged 0
+# the third key is free
+tapkey b2
+expect fx 0
+expect fxsel 1
+# twice quickly: it stays, over the other pages and a load; one more press takes it off, at once
+tapkey b8
+tapkey b8
+expect fx 256
+expect fxkept 256
+tap HOME
+expect face 0
+wait 400
+expect fx 256
+expect outchanged 1
+tapkey b1
+expect face 3
+expect fx 256
+tap FX
+key b8 down
+wait 60
+expect fx 0
+expect fxkept 0
+expect outchanged 0
+key b8 up
+expect fx 0
+# (that press is not the first of two)
+tapkey b8
+expect fxkept 0
+wait 400
+# twice slowly: no
+tapkey b8
+wait 300
+tapkey b8
+expect fxkept 0
+# BLACK and STROBE are played like that: they never stay
+tapkey b0
+tapkey b0
+tapkey b0
+tapkey b1
+tapkey b1
+expect fxkept 0
+expect fx 0
+# more than one at a time; a key held over the page's end is on until it is let go
+key b9 down
+key b10 down
+wait 40
+expect fx 1536
+key b10 up
+wait 40
+expect fx 512
+tap FX
+expect face 0
+expect fx 512
+key b9 up
+wait 40
+expect fx 0
+expect outchanged 0
+# SELECT: K1 for another one, unheard, the free key passed over
+tap FX
+turn SELECT -20
+expect fxsel 0
+turn SELECT 1
+expect fxsel 1
+turn SELECT 1
+expect fxsel 3
+turn SELECT -1
+expect fxsel 1
+turn SELECT 20
+expect fxsel 10
+spin K1 -200
+expect fxval 1
+spin K1 200
+expect fxval 100
+expect fx 0
+# FREEZE has none
+turn SELECT -7
+expect fxsel 3
+turn K1 5
+expect fxval 0
+# nothing here reaches the chain
+expect n 1
+turn ALGO 2
+tapkey w3
+tapkey w9
+tap OCT+
+tap OCT-
+tap EDIT
+tap ENV
+turn K2 5
+expect n 1
+expect pick 0
+expect gap 0
+expect o0 0
+expect face 6
+tap REC
+tap HOME
+expect face 0
+turn PRESET -2
+tap REC
+wait 60
+expect patchchanged 0
+# FREEZE: what goes out stands still, the way out's effects go on over it; let go, the picture is another
+tap FX
+wait 100
+expect outkeep 0
+key b3 down
+wait 40
+expect outkeep 0
+wait 300
+expect outchanged 0
+key b9 down
+wait 60
+expect outchanged 1
+key b9 up
+wait 60
+expect outchanged 0
+key b3 up
+wait 60
+expect outchanged 1
+# it stays: another buffer sent out, another patch in the chains, and still the same picture; then theirs
+tapkey b3
+tapkey b3
+wait 60
+expect outkeep 0
+tap HOME
+turn PRESET 1
+wait 100
+tap REC
+wait 100
+expect out 1
+expect outchanged 0
+expect keep 0
+turn PRESET 1
+wait 100
+expect changed 1
+tap GLO
+tapkey w4
+tap OCT+
+wait 100
+expect out 0
+expect outchanged 0
+expect fine 1
+tap FX
+tapkey b3
+expect fx 0
+wait 60
+expect outchanged 1
+tap HOME
+wait 60
+expect patchchanged 0
+# RUSH and REVERSE: the time of what goes out, back on the beat when let go
+tap FX
+expect fxbeat 0
+key b5 down
+wait 1000
+# (120 to the minute: 2 beats a second, 3 times as many more)
+expect fxbeat 60
+key b5 up
+wait 60
+expect fxbeat 0
+key b4 down
+wait 400
+key b4 up
+wait 60
+expect fxbeat 0
+tap HOME
+expect fails 0
+# SMEAR: trails, and a clean picture as soon as it is let go
+turn PRESET 2
+tap REC
+wait 100
+expect keep 0
+tap FX
+key b6 down
+wait 300
+expect changed 1
+key b6 up
+wait 100
+expect changed 0
+# another buffer worked on: the page shows the one sent out, and goes back
+turn PRESET -1
+expect face 0
+expect buf 1
+tap FX
+expect face 6
+expect out 2
+expect buf 1
+shot fx-page.png
+tap SEQ
+expect face 2
+tap FX
+expect face 6
+tap GLO
+expect face 4
+tap FX
+expect face 6
+tap SAVE
+expect face 4
+tap GLO
+tap FX
+expect face 6
+tap HOME
+# not kept over a restart, nor in a slot
+tap FX
+tapkey b8
+tapkey b8
+expect fxkept 256
+reboot
+expect fx 0
+expect fxkept 0
+# ENV: a node off and on, not a source; ARP says it is nothing yet
+turn SELECT 9
+turn SELECT -1
+expect patchkeep 0
+expect o2 0
+tap ENV
+expect o2 1
+expect patchchanged 1
+tap ENV
+expect patchchanged 0
+turn SELECT -9
+expect patchkeep 0
+tap ENV
+expect o0 0
+tap ARP
+shot arp.png
+expect face 0
+expect patchchanged 0
+# a slow screen: the three bands of a picture have the same effects, whatever is pressed meanwhile
+slowlcd 9
+tap FX
+tapkey b8
+wait 7
+tapkey b8
+wait 13
+tapkey b9
+key b10 down
+wait 500
+key b7 down
+wait 500
+key b7 up
+key b10 up
+tapkey b8
+wait 300
+expect mixed 0
+expect lcdbehind 0
+slowlcd 0
+expect fails 0
+expect unfree 0

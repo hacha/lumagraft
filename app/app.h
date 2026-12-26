@@ -30,7 +30,8 @@ void app_say(const char *a, const char *b);   /* a short message on the screen *
 /* the host simulator's checks (host/plat_host.c "expect"), about the buffer worked on: n (nodes), focus, gap (an empty
  * place open after the focus: 1 the end's, 2 OCT+'s), end (1: that place is the chain's end), buf, out (the buffer sent
  * out), used (bit b: buffer b is drawn), group (the white keys'), pick (0 not picking, 1 adding, 2 changing), cand (the
- * kind picked now), face (0 the knobs, 1 LFO, 2 SEQ, 3 a group's kinds, 4 the slots, 5 what the screen shows), target (the knob those pages are
+ * kind picked now), face (0 the knobs, 1 LFO, 2 SEQ, 3 a group's kinds, 4 the slots, 5 what the screen shows, 6 the
+ * effects), target (the knob those pages are
  * about), undos, bpm (tenths);
  * slot (in use, 1..4; 0 none), slotsel (chosen on the page; 5: NEW), slotask (1: OCT- again deletes it), slots (bit s: slot s + 1 has a patch), back (1: EDIT goes
  * back to the patch before the load), patchkeep (0; remembers the whole patch), patchchanged (1: it is another now);
@@ -43,10 +44,13 @@ void app_say(const char *a, const char *b);   /* a short message on the screen *
  * (0; remembers the picture), changed (1: it is not the kept one any more);
  * fine (1: every chain is one), fails (chains the engine could not take); pics (pictures made), splash (1: the start's wordmark goes on), show (what goes over the picture: 2 fps + 4
  * load), showsel (the row chosen on that page), over (the rows of the
- * screen its figures take, over the picture), unfree (1: the load's count went wrong once),  vframes (1 once a frame
+ * screen its figures take, over the picture), fx (the effects on now, a bit each: its black key's place, 0..10), fxkept
+ * (those that stay), fxsel (K1's), fxval (K1), fxbeat (tenths of a beat RUSH and REVERSE have what goes out away from the
+ * true beat), outkeep (0; remembers what goes out, the effects on it), outchanged (1: it is not that any more), outbright
+ * (its brightest), unfree (1: the load's count went wrong once),  vframes (1 once a frame
  * went to the camera), vover (frames too big for it), vlost (in a row, up to now), vq (the JPEG's quality), uidirty
  * (panel rows waiting), lcdbehind (1: the screen more than a picture behind), mixed (bands sent that were not of the
- * picture whose first band went), met (pictures the panel's refresh overtook, once `refresh 1`) */
+ * picture whose first band went, or had other effects), met (pictures the panel's refresh overtook, once `refresh 1`) */
 #define APP_TICK
 void app_tick(void);                     /* 1 kHz, in the timer interrupt: the buttons' and keys' presses, PLAY's time */
 #define APP_HOST_EXPECT
@@ -56,7 +60,8 @@ int app_expect(const char *what, int *got);
  * goes behind it), `splash 0|1` (1: the start's wordmark, now and at every start from here on; not at all without),
  * `figures 13400602 1033 300` (the load and the rates shown, from here on: the first core's draw, JPEG, screen, wait; the
  * second's two, 0 off; both rates in tenths),
- * `cam 0|1` (an app has the camera open or not), `bench` (each node's time, to the console), `jpeg PATH` and `ppm PATH`
+ * `cam 0|1` (an app has the camera open or not), `through 1` (a picture goes the effects' way out without any too: it must
+ * come out the same), `bench` (each node's time, to the console), `jpeg PATH` and `ppm PATH`
  * (the picture sent out, as the camera gets it and as it is) */
 #define APP_HOST_CMD
 int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, const char *d);

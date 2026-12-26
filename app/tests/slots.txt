@@ -22,7 +22,7 @@ tapkey 8
 turn K1 3
 turn ALGO 1
 tapkey 3
-tap FX
+tap ENV
 expect slotsel 2
 expect n 3
 expect focus 0
@@ -134,7 +134,7 @@ tap GLO
 tap OCT+
 turn SELECT 2
 expect back 1
-tap FX
+tap ENV
 expect o2 1
 expect back 0
 # SAVE, SAVE saves to the slot in use

@@ -81,7 +81,7 @@ tap SAVE
 tap SAVE
 wait 300
 turn SELECT 2
-tap FX
+tap ENV
 tap GLO
 turn SELECT 1
 tap SAVE
@@ -150,3 +150,16 @@ expect flat 0
 shot screen-feedback.png
 expect fine 1
 expect fails 0
+# FX: an effect held, another that stays
+tap FX
+tapkey b10
+tapkey b10
+key b8 down
+wait 120
+expect face 6
+expect fx 1280
+shot screen-fx.png
+key b8 up
+tapkey b10
+expect fx 0
+tap HOME

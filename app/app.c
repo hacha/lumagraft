@@ -26,7 +26,11 @@
  *                (kept as distances from the knob: turning that moves both). With SEL held FROM and TO go apart evenly
  *                around the knob. ALGORITHM another knob
  *   HOME         back to the node's knobs
- *   FX           the focused node off and on (not a source)
+ *   ENV          the focused node off and on (not a source)
+ *   FX           the effects' page: the black keys are effects on what goes out to the camera, whatever chain it is
+ *                (the screen shows it meanwhile, also when another buffer is worked on). On while the key is held;
+ *                pressed twice quickly it stays, a press takes it off. One that stays goes on over the other pages, FX lit.
+ *                K1: the one pressed last, how much; SELECT: K1 for another. FX again or HOME: back
  *   EDIT         undo, each buffer its own: the chain as it was before its last change (the knobs stay as they are)
  *   PLAY         tapped in time: the tempo (it counts when let go); one tap: the beat starts here. Held: SELECT turns the
  *                tempo by 0.1, ALGORITHM by 1
@@ -40,6 +44,7 @@
  *                on or off: the frame rates, and what the two cores' time goes into. GLO goes back to the slots
  *   PRESETS      the buffer worked on
  *   REC          sends that buffer out to the camera
+ *   ARP          nothing yet (it says so)
  *   MASTER       nothing yet
  *
  * A frame: the buffers in use (the one shown, the one sent out, those they read), each: the lists and LFOs move the
@@ -370,6 +375,8 @@ static void chains_first(void)               /* o0: bent waves. The others: some
 /* ---------------------------------------------------- the beat, the movement --- */
 static uint32_t bpm10 = 1200u;
 static float beat;
+static float beat_off;                       /* while a buffer is drawn whose time is changed (RUSH, REVERSE): how far its
+                                              * beat is from it (their sum: 0 .. 32768, as the beat itself). Else 0 */
 static struct {
     uint32_t last, n, iv[4];
     uint8_t any;
@@ -469,7 +476,7 @@ static float list_at(const node_t *n, uint32_t k, uint32_t *at)
 {
     float len = (float)n->len[k], sm = (float)n->smooth[k] * (1.0f / (float)HUNDREDTH), x, t, a, b;
     uint32_t i;
-    x = beat * FAST[n->fast[k]] + (float)n->offset[k] * (1.0f / (float)HUNDREDTH) - 0.5f * sm;
+    x = (beat + beat_off) * FAST[n->fast[k]] + (float)n->offset[k] * (1.0f / (float)HUNDREDTH) - 0.5f * sm;
     if (x < 0.0f)
         x += len;
     x -= len * (float)(int32_t)(x / len);
@@ -1022,7 +1029,8 @@ static struct {
     uint8_t mode;
     uint32_t group, k;                       /* the kind picked now: k in its group */
 } pick;
-enum { FACE_KNOBS, FACE_LFO, FACE_SEQ, FACE_KINDS, FACE_SLOTS, FACE_SHOW };   /* (from FACE_SLOTS on: GLO's pages) */
+enum { FACE_KNOBS, FACE_LFO, FACE_SEQ, FACE_KINDS, FACE_SLOTS, FACE_SHOW, FACE_FX };   /* (from FACE_SLOTS on: pages that
+                                              * are not about the chain: it is out of reach) */
 enum { GAP_NONE, GAP_END, GAP_OPEN };
 static struct {
     uint8_t gap;                             /* the focus is on an empty place, after the focused node: GAP_END by
@@ -1268,7 +1276,174 @@ static void slots_delete(void)               /* the page's second OCT-: the page
     scr.ui_dirty |= UI_KNOBS;
 }
 
+/* ----------------------------------------------------------------- effects --- */
+/* The FX page: the black keys, in their groups on the keyboard (3 2 3 2 1): light; time; movement; shape; GLITCH. On what
+ * goes out, whatever chain that is: most of them (engine/out.c) as the picture is read, for the screen and for the camera,
+ * so that a chain that reads its own last frame has nothing of them in it. FREEZE: the buffer sent out is not drawn.
+ * SMEAR: worked into that buffer's picture when it is drawn (a chain that reads it has the trails in it too).
+ * RUSH, REVERSE: its time and that of the buffers it reads, their LFOs and lists too (let go: back on the beat).
+ *
+ * On while its key is held; pressed twice quickly it stays (a press takes it off, one that stays goes on over the other
+ * pages). BLACK and STROBE are struck in time: twice quickly is played there, so they never stay */
+enum { FX_BLACK, FX_STROBE, FX_NONE, FX_FREEZE, FX_REVERSE, FX_RUSH, FX_SMEAR, FX_SHAKE, FX_MIRROR, FX_MOSAIC,
+       FX_GLITCH, FX_N };                    /* (their black keys' places: the third is free) */
+#define FX_STAY (((1u << FX_N) - 1u) & ~(1u << FX_BLACK | 1u << FX_STROBE))
+#define FX_TWICE_MS 300u                     /* twice quickly: the second press this long after the first at most */
+static const char *const STROBE_NAME[] = {"1/4", "1/8", "1/16", "1/32"};   /* a flash each .. */
+static const char *const BACK_NAME[] = {"1/2", "1", "2", "4"};
+static const char *const MIRROR_NAME[] = {"X", "Y", "X AND Y"};
+static const struct {
+    const char *name, *knob;                 /* K1: what it is there ("": nothing) */
+    uint8_t lo, hi, def;
+    const char *const *names;
+    const char *before, *after;              /* round the number */
+} FX[FX_N] = {
+    {"BLACK", "AMOUNT", 10, 100, 100, 0, "", "%"},
+    {"STROBE", "RATE", 0, 3, 2, STROBE_NAME, "", ""},
+    {"", "", 0, 0, 0, 0, "", ""},
+    {"FREEZE", "", 0, 0, 0, 0, "", ""},
+    {"REVERSE", "SPEED", 0, 3, 1, BACK_NAME, "x", ""},
+    {"RUSH", "SPEED", 2, 8, 4, 0, "x", ""},
+    {"SMEAR", "LENGTH", 1, 100, 60, 0, "", "%"},
+    {"SHAKE", "AMOUNT", 1, 40, 16, 0, "", ""},
+    {"MIRROR", "SIDES", 0, 2, 2, MIRROR_NAME, "", ""},
+    {"MOSAIC", "SIZE", 2, 40, 8, 0, "", ""},
+    {"GLITCH", "AMOUNT", 1, 100, 60, 0, "", "%"},
+};
+#define PICT_NONE 0xFFu
+static struct {
+    uint32_t on;                             /* bit FX_*: on now */
+    uint32_t down, kept, mute, armed;        /* keys down since the page; those that stay; down, but off (the press that
+                                              * took one off); pressed once, a moment ago */
+    uint32_t due;                            /* pressed since the last picture: in the next one, let go or not */
+    uint32_t at[FX_N];                       /* the last press */
+    uint32_t sel;                            /* K1's: the one pressed last */
+    uint8_t v[FX_N];                         /* their K1 */
+    uint8_t still;                           /* FREEZE: that picture (of pict), or PICT_NONE */
+    float off;                               /* RUSH, REVERSE: beats from the true one, now */
+    uint32_t n;                              /* SMEAR: frames */
+} fx;
+static lg_fx_t fx_now;                       /* the ones of the picture's way out, for the last picture made */
+static lg_out_t fx_cam PLAT_POOL, fx_lcd PLAT_POOL;   /* the same, as maps: the camera's; the screen's, whose picture may be
+                                              * an older one */
+
+#ifdef PLAT_HOST
+static uint8_t fx_through;                   /* `through 1`: a picture goes the effects' way without any too */
+#endif
+
+static uint32_t shown(void) { return ui.face == FACE_FX ? sent : ed; }   /* the buffer on the screen */
+
+static void fx_reset(void)
+{
+    uint32_t i;
+    fx.on = fx.down = fx.kept = fx.mute = fx.armed = fx.due = 0;
+    fx.sel = FX_BLACK;
+    fx.still = PICT_NONE;
+    fx.off = 0.0f;
+    fx.n = 0;
+    for (i = 0; i < FX_N; i++)
+        fx.v[i] = FX[i].def;
+    fx_now.on = 0;
+    fx_cam.on = fx_lcd.on = 0;
+}
+
+static void fx_press(uint32_t i)
+{
+    uint32_t m = 1u << i, now = plat_ms();
+    if (i == FX_NONE)
+        return;
+    fx.down |= m;
+    fx.mute &= ~m;
+    if (fx.kept & m) {
+        fx.kept &= ~m;
+        fx.mute |= m;
+        fx.armed &= ~m;
+    } else {
+        if (FX_STAY & fx.armed & m && now - fx.at[i] < FX_TWICE_MS) {
+            fx.kept |= m;
+            fx.armed &= ~m;
+        } else {
+            fx.armed |= m;
+        }
+        fx.due |= m;
+    }
+    fx.at[i] = now;
+    fx.sel = i;
+    scr.ui_dirty |= UI_KNOBS;
+}
+
+static void fx_keys(uint32_t keys)           /* the keys down now, on whatever page */
+{
+    uint32_t i, on;
+    for (i = 0; i < FX_N; i++)
+        if (!(keys >> BK[i] & 1u))
+            fx.down &= ~(1u << i);
+    fx.mute &= fx.down;
+    on = (fx.down & ~fx.mute) | fx.kept | fx.due;
+    if (on != fx.on && ui.face == FACE_FX)
+        scr.ui_dirty |= UI_KNOBS;
+    fx.on = on;
+}
+
+static float fx_rate(void)                   /* the time of what goes out: so many times as fast, below 0 backwards */
+{
+    float r = fx.on >> FX_RUSH & 1u ? (float)fx.v[FX_RUSH] : 1.0f;
+    return fx.on >> FX_REVERSE & 1u ? -0.5f * (float)(1u << fx.v[FX_REVERSE]) * r : r;
+}
+
+static uint32_t fx_hash(uint32_t x)
+{
+    x *= 0x9E3779B1u;
+    x ^= x >> 13;
+    x *= 0x85EBCA77u;
+    return x ^ x >> 16;
+}
+
+static void fx_picture(void)                 /* a picture was made: the effects on its way out, in time with the beat */
+{
+    lg_fx_t *f = &fx_now;
+    uint32_t on = fx.on;
+    f->dim = 256u;
+    f->white = f->mirror = f->tear = 0;
+    f->block = 1u;
+    f->dx = f->dy = 0;
+    f->seed = (uint32_t)(beat * 8.0f);
+    if (on >> FX_BLACK & 1u)
+        f->dim = (uint16_t)(256u - fx.v[FX_BLACK] * 256u / 100u);
+    else if (on >> FX_STROBE & 1u) {         /* white, the first half of each */
+        float b = beat * (float)(1u << fx.v[FX_STROBE]);
+        f->white = b - (float)(int32_t)b < 0.5f;
+    }
+    if (on >> FX_SHAKE & 1u) {               /* somewhere else each 1/16 */
+        uint32_t h = fx_hash((uint32_t)(beat * 4.0f) + 1u), a = fx.v[FX_SHAKE];
+        f->dx = (int16_t)((int32_t)((h & 0xFFFFu) % (2u * a + 1u)) - (int32_t)a);
+        a = (a + 1u) / 2u;
+        f->dy = (int16_t)((int32_t)((h >> 16) % (2u * a + 1u)) - (int32_t)a);
+    }
+    if (on >> FX_MIRROR & 1u)
+        f->mirror = (uint8_t)(fx.v[FX_MIRROR] + 1u);
+    if (on >> FX_MOSAIC & 1u)
+        f->block = fx.v[FX_MOSAIC];
+    if (on >> FX_GLITCH & 1u)                /* other strips each 1/32 */
+        f->tear = fx.v[FX_GLITCH];
+    f->on = (on & (1u << FX_BLACK | 1u << FX_STROBE | 1u << FX_SHAKE | 1u << FX_MIRROR | 1u << FX_MOSAIC
+                   | 1u << FX_GLITCH)) != 0;
+#ifdef PLAT_HOST
+    f->on |= fx_through;
+#endif
+    lg_out_set(&fx_cam, f);
+    fx.due = 0;
+}
+
 /* ------------------------------------------------------------------ frames --- */
+#define PIC_H 135u                           /* the screen: the picture, in bands; the panel's parts under it */
+#define BAND 45u
+#define HEAD_H 18u
+#define CHAIN_H 24u
+#define KNOB_H 63u
+#define OUT_TMP ((uint8_t *)(cv_px + 240u * KNOB_H))   /* the first core's room for the effects: the canvas's end, under its
+                                              * highest part (only the start's wordmark is there too) */
+_Static_assert((APP_CANVAS_PX - 240u * KNOB_H) * 2u >= LG_OUT_ROOM, "it is there");
 static uint8_t pict[LG_BUFS + 1u][FB_BYTES] PLAT_POOL;   /* the buffers' pictures and one being drawn: done, it takes its
                                               * buffer's place, and the old picture is the next one to draw into */
 static uint32_t cur[LG_BUFS], spare, gray;   /* each buffer's picture; bit b of gray: it has no colour */
@@ -1368,14 +1543,14 @@ static float knob_at(const node_t *n, uint32_t k, const lg_param_t *q)   /* knob
     if (n->lf[k]) {                          /* between its ends, as far as the knob goes */
         a = fm_clampf(v + (float)n->le[0][k], lo, hi);
         b = fm_clampf(v + (float)n->le[1][k], lo, hi);
-        v = a + (b - a) * (0.5f + 0.5f * lfo_wave(n->lf[k], beat / RATE_BEATS[n->lr[k]], n->id * 4u + k));
+        v = a + (b - a) * (0.5f + 0.5f * lfo_wave(n->lf[k], (beat + beat_off) / RATE_BEATS[n->lr[k]], n->id * 4u + k));
     }
     return v;
 }
 
 static lg_node_t plan[LG_MAX];
 
-static void draw_buffer(uint32_t b, float dt)
+static void draw_buffer(uint32_t b, float dt, float rate)   /* rate: its time, so many times as fast (below 0: back) */
 {
     const uint8_t *bufs[LG_BUFS];
     float g = fm_minf(1.0f, dt * 16.0f);
@@ -1399,7 +1574,7 @@ static void draw_buffer(uint32_t b, float dt)
                 n->cur[k] += ((float)n->p[k] - n->cur[k]) * g;
             e->v[k] = lg_value(&d->p[k], knob_at(n, k, &d->p[k]));
         }
-        lg_advance(e, dt);                   /* (one that is off goes on moving, unseen) */
+        lg_advance(e, dt * rate);            /* (one that is off goes on moving, unseen) */
         n->ph[0] = e->ph[0];
         n->ph[1] = e->ph[1];
     }
@@ -1414,9 +1589,9 @@ static void draw_buffer(uint32_t b, float dt)
     gray = (gray & ~(1u << b)) | k << b;
 }
 
-static uint32_t bufs_used(void)              /* bit b: buffer b is shown, sent out, or read by one that is */
+static uint32_t bufs_read(uint32_t m)        /* bit b: buffer b is one of m, or read by one of these */
 {
-    uint32_t m = 1u << ed | 1u << sent, was = 0, b, i;
+    uint32_t was = 0, b, i;
     while (m != was) {
         was = m;
         for (b = 0; b < LG_BUFS; b++)
@@ -1429,26 +1604,65 @@ static uint32_t bufs_used(void)              /* bit b: buffer b is shown, sent o
     return m;
 }
 
+static uint32_t bufs_used(void) { return bufs_read(1u << ed | 1u << sent); }   /* shown, sent out, or read by those */
+
+static void fx_still(void)                   /* FREEZE: the picture that went out last goes on doing so, also when another
+                                              * buffer is sent out meanwhile (REC, a slot loaded): that one takes it */
+{
+    uint32_t b, g;
+    if (!(fx.on >> FX_FREEZE & 1u)) {
+        fx.still = PICT_NONE;
+    } else if (fx.still == PICT_NONE) {
+        fx.still = (uint8_t)cur[sent];
+    } else if (cur[sent] != fx.still) {
+        for (b = 0; b < LG_BUFS - 1u && cur[b] != fx.still; b++)
+            ;
+        cur[b] = cur[sent];
+        cur[sent] = fx.still;
+        g = (gray >> b ^ gray >> sent) & 1u;
+        gray ^= g << b | g << sent;
+    }
+}
+
+static void fx_smear(float dt)               /* the picture just drawn, the one before it (spare) in it: a trail is half as
+                                              * bright after 0.04 s (LENGTH 0) .. 2.5 s (100), and goes outwards, so that
+                                              * a still picture has one too */
+{
+    float half = 0.04f * fm_exp2f((float)fx.v[FX_SMEAR] * 0.06f);
+    lg_smear(pict[cur[sent]], pict[spare], (uint32_t)(256.0f * fm_exp2f(-dt / half)), (uint32_t)(dt * 0.6f * 65536.0f),
+             fx_hash(++fx.n) & 0xFFFFu, OUT_TMP);
+}
+
 static void make_frame(void)                 /* every buffer in use, once */
 {
-    float dt = frame_dt();
-    uint32_t b, m = bufs_used(), was = ld_to(LD_DRAW);
-    beat += dt * (float)bpm10 * (1.0f / 600.0f);   /* (all of it: a save stops the pictures, not the beat) */
+    float dt = frame_dt(), beats = dt * (float)bpm10 * (1.0f / 600.0f), rate = fx_rate();
+    uint32_t b, g, m = bufs_used(), out = bufs_read(1u << sent), was = ld_to(LD_DRAW);
+    beat += beats;                           /* (all of it: a save stops the pictures, not the beat) */
     if (beat >= 32768.0f)
         beat -= 32768.0f;                    /* (whole cycles of the slowest LFO) */
+    fx.off = rate == 1.0f ? 0.0f : fx.off + beats * (rate - 1.0f);
+    while (beat + fx.off < 0.0f)
+        fx.off += 32768.0f;
+    while (beat + fx.off >= 32768.0f)
+        fx.off -= 32768.0f;
     dt = fm_minf(dt, 0.2f);
+    fx_still();
     for (b = 0; b < LG_BUFS; b++)
-        if (m >> b & 1u)
-            draw_buffer(b, dt);
+        if (m >> b & 1u && !(b == sent && fx.still != PICT_NONE)) {
+            beat_off = out >> b & 1u ? fx.off : 0.0f;
+            g = gray;
+            draw_buffer(b, dt, out >> b & 1u ? rate : 1.0f);
+            if (b == sent && fx.on >> FX_SMEAR & 1u) {
+                fx_smear(dt);
+                gray &= g | ~(1u << b);      /* (no colour: neither of the two had any) */
+            }
+        }
+    beat_off = 0.0f;
+    fx_picture();
     ld_to(was);
 }
 
 /* ------------------------------------------------------------------ screen --- */
-#define PIC_H 135u
-#define BAND 45u
-#define HEAD_H 18u
-#define CHAIN_H 24u
-#define KNOB_H 63u
 static uint16_t band_px[240u * BAND] PLAT_POOL;   /* (between parts: a save's bytes) */
 _Static_assert(sizeof band_px >= PATCH_MAX, "a save works in it");
 
@@ -1484,11 +1698,18 @@ static void over_band(void)
 
 static void pic_band(uint32_t b)             /* band b of the picture going out, 1.5 x (2 x 2 pixels as 3 x 3), to the screen */
 {
-    const uint8_t *src = pict[scr.shot] + b * 30u * FB_W;
+    const uint8_t *y0 = pict[scr.shot] + b * 30u * FB_W, *c0 = y0 + FB_N;
     uint32_t r, x;
-    for (r = 0; r < 30u; r += 2u) {
+    for (r = 0; r < 30u; r += 2u, y0 += 2u * FB_W, c0 += 2u * FB_W) {
         uint16_t *o0 = band_px + (r / 2u * 3u) * 240u, *o1 = o0 + 240u, *o2 = o1 + 240u;
-        const uint8_t *y0 = src + r * FB_W, *y1 = y0 + FB_W, *c0 = y0 + FB_N, *c1 = y1 + FB_N;
+        const uint8_t *y1, *c1;
+        if (fx_lcd.on && r % 6u == 0u) {     /* (six rows at a time) */
+            y0 = OUT_TMP;
+            c0 = y0 + 6u * FB_W;
+            lg_out_rows(&fx_lcd, pict[scr.shot], b * 30u + r, 6u, OUT_TMP);
+        }
+        y1 = y0 + FB_W;
+        c1 = c0 + FB_W;
         for (x = 0; x < FB_W; x += 2u, o0 += 3, o1 += 3, o2 += 3) {
             int32_t cb = c0[x] - 128, cr = c0[x + 1u] - 128, dr = 359 * cr >> 8, dg = (88 * cb + 183 * cr) >> 8,
                     db = 454 * cb >> 8;
@@ -1529,7 +1750,9 @@ static struct {
     uint8_t figures;                         /* `figures`: the load's and the rates' stay as given */
     uint8_t unfree;                          /* a pass of the main loop ended in something (ld_to not put back) */
     uint8_t nocam;                           /* `cam 0`: no app has the camera open */
-    uint32_t shot, mixed;                    /* the picture whose first band went; bands of another one after it */
+    uint32_t shot, mixed;                    /* the picture whose first band went; bands of another one after it (or
+                                              * with other effects) */
+    uint32_t shot_fx;
 } sim;
 static void sim_sent(void)
 {
@@ -1637,9 +1860,11 @@ static void scr_band(void)                   /* the picture's next band (the scr
 #ifdef PLAT_HOST
     if (sim.lcd_ms && (int32_t)(sim.lcd_until - plat_ms()) > 0)
         now = T_US(sim.lcd_until * 1000u);   /* (scr_drain: no time goes by) */
-    if (!scr.band)
+    if (!scr.band) {
         sim.shot = drawn[scr.shot];
-    sim.mixed += drawn[scr.shot] != sim.shot;
+        sim.shot_fx = crc32((const uint8_t *)&fx_lcd, sizeof fx_lcd);
+    }
+    sim.mixed += drawn[scr.shot] != sim.shot || sim.shot_fx != crc32((const uint8_t *)&fx_lcd, sizeof fx_lcd);
 #endif
     if (!scr.band)
         pan.t0 = now;
@@ -1695,7 +1920,11 @@ static void scr_feed(void)                   /* one part to the screen, if it ha
             scr.fresh = 0;
             scr.left = 3u;
             scr.band = 0;
-            scr.shot = cur[ed];
+            scr.shot = cur[shown()];
+            if (shown() == sent)             /* (as the picture itself: the same for its three bands) */
+                lg_out_set(&fx_lcd, &fx_now);
+            else
+                fx_lcd.on = 0;
             scr.ui_run = 0;
             scr_band();
             return;
@@ -1899,13 +2128,14 @@ static void draw_head(void)                  /* y 135..152: the buffer, what is 
 {
     char t[24], *p = t;
     const node_t *n = node_at(ch[ed].focus);
+    uint32_t b = shown();
     int32_t x;
     cv_begin(240, HEAD_H, C_BLACK);
-    x = text_w(&FONT_XS, BUF_NAME[ed]) + 8;
-    cv_rect(3, 1, x, 16, ed == sent ? C_HI : C_DIM);   /* filled: this is what goes out */
-    if (ed != sent)
+    x = text_w(&FONT_XS, BUF_NAME[b]) + 8;
+    cv_rect(3, 1, x, 16, b == sent ? C_HI : C_DIM);   /* filled: this is what goes out */
+    if (b != sent)
         cv_rect(4, 2, x - 2, 14, C_BLACK);
-    cv_text(7, 2, &FONT_XS, BUF_NAME[ed], ed == sent ? C_BLACK : C_GRAY);
+    cv_text(7, 2, &FONT_XS, BUF_NAME[b], b == sent ? C_BLACK : C_GRAY);
     x += 9;
     if (ui.msg) {
         cv_hint(x, 2, &FONT_XS, ui.msg, C_HI);
@@ -1931,13 +2161,15 @@ static void draw_head(void)                  /* y 135..152: the buffer, what is 
             ui_blit(0);
             return;
         }
-        if (pick.mode)
+        if (ui.face == FACE_FX)
+            hint = "HOLD A [KEY], TWICE: STAYS";
+        else if (pick.mode)
             hint = "[OCT+] TAKE IT";
         else if (ui.gap)
             hint = "[ALGORITHM] CHOOSE";
         else if (ui.face == FACE_SEQ && !ui.tempo)
             hint = n->len[ui.target] ? "[OCT+] [OCT-] LENGTH" : "HOLD A [KEY]: A STEP";
-        x = cv_text(x, 2, &FONT_XS, pick.mode ? lg_def(pick.group << 4 | pick.k)->name
+        x = cv_text(x, 2, &FONT_XS, ui.face == FACE_FX ? "FX" : pick.mode ? lg_def(pick.group << 4 | pick.k)->name
                                     : ui.gap  ? "ADD HERE" : lg_def(n->type)->name, C_WHITE);
         if (hint && x + 6 + hint_w(&FONT_T, hint) < 174)   /* (the tempo is next) */
             cv_hint(x + 6, 3, &FONT_T, hint, C_GRAY);
@@ -1954,30 +2186,32 @@ static void draw_head(void)                  /* y 135..152: the buffer, what is 
 
 static void draw_chain(void)                 /* y 153..176: the chain, the focus kept in sight; a line under each branch */
 {
-    const chain_t *c = &ch[ed];
-    uint32_t n, at = c->focus, ins, plus = LG_MAX + 2u, i, k, s;
+    const chain_t *c = &ch[shown()];
+    uint32_t n, at = c->focus, ins, plus = LG_MAX + 2u, i, k, s, fxs = ui.face == FACE_FX;   /* fxs: the chain the effects
+                                              * are over, only to look at: no focus, no place */
     int32_t x[LG_MAX + 2u], off, w;
-    ins = pick.mode == PICK_ADD ? pick.group != GR_SOURCE : !pick.mode && ui.gap;   /* a place between the nodes: the
+#define NODE_AT(i) (&nodes[c->ix[i]])
+    ins = fxs ? 0 : pick.mode == PICK_ADD ? pick.group != GR_SOURCE : !pick.mode && ui.gap;   /* a place between the nodes: the
                                               * kind picked, or empty (+) */
     if (ins)
         at++;
     else if (pick.mode == PICK_ADD)
         stack_at(c, c->focus, &at);          /* (a source: it takes that one's place) */
     n = c->n + ins;
-    if (!pick.mode)
+    if (!pick.mode && !fxs)
         plus = ui.gap ? at : n++;            /* (no empty place open: the end's, dim) */
     cv_begin(240, CHAIN_H, C_BLACK);
     x[0] = 0;
     for (i = 0; i < n; i++) {                /* how long it is, where the focus is */
         const char *tag = i == plus ? "+" : lg_def(pick.mode && i == at ? pick.group << 4 | pick.k
-                                                                        : node_at(i - (ins && i > at))->type)->tag;
+                                                                        : NODE_AT(i - (ins && i > at))->type)->tag;
         x[i + 1u] = x[i] + text_w(&FONT_XS, tag) + 8 + 4;
     }
     w = x[n] - 4;
     off = w <= 234 ? 3 : clamp(120 - (x[at] + x[at + 1u]) / 2, 237 - w, 3);
     for (i = 0; i < n; i++) {
-        int cand = pick.mode && i == at, on = i == at && !pick.mode;
-        const node_t *d = cand || i == plus ? 0 : node_at(i - (ins && i > at));
+        int cand = pick.mode && i == at, on = i == at && !pick.mode && !fxs;
+        const node_t *d = cand || i == plus ? 0 : NODE_AT(i - (ins && i > at));
         const char *tag = i == plus ? "+" : lg_def(cand ? pick.group << 4 | pick.k : d->type)->tag;
         int32_t a = off + x[i], h = 17;
         uint32_t moves = 0;
@@ -2008,16 +2242,17 @@ static void draw_chain(void)                 /* y 153..176: the chain, the focus
             cv_rect(a + w - 4, 1, 3, 3, on ? C_BLACK : C_HI);
     }
     for (i = 1; i < c->n; i++) {             /* the branches */
-        uint32_t deep = LG_BINARY(node_at(i)->type) ? stack_at(c, i, 0) : 0u, p, q;
+        uint32_t deep = LG_BINARY(NODE_AT(i)->type) ? stack_at(c, i, 0) : 0u, p, q;
         if (!deep)
             continue;
         stack_at(c, i - 1u, &s);
         p = s + (ins && s >= at);
         q = i + (ins && i >= at);
-        k = c->focus >= s && (ins ? c->focus < i : c->focus <= i);   /* (a new node here would be in it) */
+        k = !fxs && c->focus >= s && (ins ? c->focus < i : c->focus <= i);   /* (a new node here would be in it) */
         cv_rect(off + x[p], 16 + (int32_t)deep * 2, x[q + 1u] - x[p] - 4, 1, k ? C_HI : C_GRAY);
     }
     ui_blit(HEAD_H);
+#undef NODE_AT
 }
 
 static void knob_cell(uint32_t k, const char *name, const char *val)
@@ -2166,6 +2401,38 @@ static void draw_show(void)                  /* GLO's second page: what the scre
         cv_text(50, y + 1, &FONT_T, WHAT[i], on ? C_BLACK : C_GRAY);
         cv_text(234 - text_w(&FONT_XS, is ? "ON" : "OFF"), y, &FONT_XS, is ? "ON" : "OFF", on ? C_BLACK : is ? C_WHITE : C_DIM);
     }
+}
+
+#define FX_ROW 13
+static void draw_fx(void)                    /* the effects as their black keys lie, an octave a row; K1 of the one pressed
+                                              * last */
+{
+    uint32_t i, v = fx.v[fx.sel];
+    char t[16], *p = t;
+    for (i = 0; i < FX_N; i++) {
+        int32_t x = 2 + (int32_t)(i % 5u + (i == FX_GLITCH) * 5u) * 40, y = i < 5u ? 0 : FX_ROW, w = text_w(&FONT_T, FX[i].name);
+        int on = (fx.on >> i & 1u) != 0;
+        if (on)
+            cv_rect(x - 2, y, w + 4, 12, C_HI);
+        cv_text(x, y, &FONT_T, i == FX_NONE ? "-" : FX[i].name, on ? C_BLACK : i == FX_NONE ? C_DIM : i == fx.sel ? C_WHITE
+                                                                                                             : C_GRAY);
+    }
+    cv_text(4, 29, &FONT_XS, FX[fx.sel].name, C_HI);
+    if (!FX[fx.sel].knob[0]) {
+        cv_text(80, 30, &FONT_T, "NO KNOB", C_GRAY);
+        return;
+    }
+    cv_text(80, 29, &FONT_XS, FX[fx.sel].knob, C_GRAY);
+    put_str(&p, FX[fx.sel].before);
+    if (FX[fx.sel].names)
+        put_str(&p, FX[fx.sel].names[v]);
+    else
+        put_uint(&p, v);
+    put_str(&p, FX[fx.sel].after);
+    *p = 0;
+    cv_text(150, 29, &FONT_XS, t, C_WHITE);
+    cv_rect(4, BARS_Y, 232, 3, C_LINE);
+    cv_rect(4, BARS_Y, 232 * ((int32_t)v - FX[fx.sel].lo) / (FX[fx.sel].hi - FX[fx.sel].lo), 3, C_HI);
 }
 
 /* the figures: a word, and a number that ends at x */
@@ -2317,6 +2584,8 @@ static void draw_knobs(void)                 /* y 177..239: the node's knobs, or
         draw_slots();
     } else if (ui.face == FACE_SHOW) {
         draw_show();
+    } else if (ui.face == FACE_FX) {
+        draw_fx();
     } else if (pick.mode || ui.face == FACE_KINDS || ui.gap) {
         draw_kinds();
     } else if (ui.face == FACE_SEQ) {
@@ -2394,6 +2663,8 @@ static void ui_draw(uint32_t part)
 #define VQ_MIN 20u
 static uint8_t vbuf[2][PLAT_VIDEO_MAX] PLAT_POOL __attribute__((aligned(4)));
 static uint8_t enc_tmp[8192] PLAT_POOL;      /* the second core's row */
+#define ENC_ROWS (enc_tmp + sizeof enc_tmp - LG_OUT_ROOM)   /* its rows with the effects on them, while there are any (a
+                                              * JPEG row that then does not fit: the first core's, encode) */
 static volatile int32_t enc_tmp_n;
 static struct {
     int32_t held;
@@ -2405,7 +2676,7 @@ static struct {
 static void job_enc(uint32_t row)
 {
     uint32_t t0 = plat_ticks24();
-    enc_tmp_n = lg_jpeg_row(1, row, enc_tmp, sizeof enc_tmp);
+    enc_tmp_n = lg_jpeg_row(1, row, ENC_ROWS, enc_tmp, fx_cam.on ? sizeof enc_tmp - LG_OUT_ROOM : sizeof enc_tmp);
     c1_ticks[1] += plat_ticks24() - t0;
 }
 
@@ -2420,14 +2691,14 @@ static int32_t rst(uint8_t *out, int32_t pos, uint32_t row)   /* RSTn after each
 
 static int32_t encode(uint8_t *out, uint32_t cap)   /* the buffer sent out -> bytes, -1 too big */
 {
-    int32_t pos = lg_jpeg_head(pict[cur[sent]], vid.q, out, cap), n;
+    int32_t pos = lg_jpeg_head(pict[cur[sent]], &fx_cam, vid.q, out, cap), n;
     uint32_t r, i;
     if (pos < 0)
         return -1;
     for (r = 0; r < LG_JPEG_ROWS; r += 2u) {  /* rows in pairs: r here, r + 1 on the second core */
         uint32_t pair = r + 1u < LG_JPEG_ROWS;
         int c1 = pair && plat_cpu2_on() && plat_cpu2_run(job_enc, r + 1u);
-        n = cap - (uint32_t)pos > 4u ? lg_jpeg_row(0, r, out + pos, cap - (uint32_t)pos - 4u) : -1;
+        n = cap - (uint32_t)pos > 4u ? lg_jpeg_row(0, r, OUT_TMP, out + pos, cap - (uint32_t)pos - 4u) : -1;
         if (n < 0) {
             if (c1)
                 c1_wait();
@@ -2448,7 +2719,7 @@ static int32_t encode(uint8_t *out, uint32_t cap)   /* the buffer sent out -> by
             for (i = 0; i < (uint32_t)n; i++)
                 out[(uint32_t)pos + i] = enc_tmp[i];
         } else {                             /* (no second core, or its row would not fit: this core's) */
-            n = cap - (uint32_t)pos > 4u ? lg_jpeg_row(0, r + 1u, out + pos, cap - (uint32_t)pos - 4u) : -1;
+            n = cap - (uint32_t)pos > 4u ? lg_jpeg_row(0, r + 1u, OUT_TMP, out + pos, cap - (uint32_t)pos - 4u) : -1;
             if (n < 0)
                 return -1;
         }
@@ -2488,8 +2759,8 @@ static void video_step(void)
     }
     if (n > 26000 && vid.q > VQ_MIN)         /* towards 20..26 KB */
         vid.q -= n > 29000 && vid.q >= VQ_MIN + 6u ? 6u : 1u;
-    else if (n < 20000 && vid.q < VQ_MAX)
-        vid.q++;
+    else if (n < 20000 && vid.q < VQ_MAX && !(fx.on & (1u << FX_BLACK | 1u << FX_STROBE | 1u << FX_MOSAIC)))
+        vid.q++;                             /* (those make it small: without them it is what it was) */
     scr.bytes += (n - scr.bytes) / 8;
     vid.encoded++;
     vid.lost = 0;
@@ -2993,6 +3264,11 @@ static void knob_turn(uint32_t k, int32_t d, uint32_t keys, int sel)   /* sel: S
     const lg_param_t *q = &lg_def(n->type)->p[k];
     uint32_t g = ui.target, i, steps = 0;
     int32_t pace = knob_pace(k, d);
+    if (ui.face == FACE_FX && !k) {
+        fx.v[fx.sel] = (uint8_t)clamp(fx.v[fx.sel] + d * (FX[fx.sel].hi >= 100u ? PACE[0][pace] : 1), FX[fx.sel].lo,
+                                      FX[fx.sel].hi);
+        scr.ui_dirty |= UI_KNOBS;
+    }
     if (pick.mode || ui.gap || ui.face >= FACE_SLOTS)   /* (no knobs on the panel) */
         return;
     if (ui.face == FACE_KINDS)
@@ -3092,8 +3368,10 @@ static void lights(void)
         b |= 1u << B_GLO | 1u << B_SAVE | (uint32_t)(sl.ask != 0u) << B_OCTDN;
     if (ui.face == FACE_SHOW)
         b |= 1u << B_GLO;
-    if (n->off && !ui.gap)
+    if (ui.face == FACE_FX || fx.kept)
         b |= 1u << B_FX;
+    if (n->off && !ui.gap)
+        b |= 1u << B_ENV;
     if (pick.mode || ui.gap == GAP_OPEN)
         b |= 1u << B_OCTUP;
     if (plat_buttons() >> B_SEL & 1u)
@@ -3113,6 +3391,11 @@ static void lights(void)
         for (k = 0; k < SHOW_N; k++)
             dim |= 1u << WK[k];
         keys |= 1u << WK[show.sel];
+    } else if (ui.face == FACE_FX) {
+        for (k = 0; k < FX_N; k++) {
+            dim |= (uint32_t)(k != FX_NONE) << BK[k];
+            keys |= (fx.on >> k & 1u) << BK[k];
+        }
     } else if (ui.face == FACE_SEQ && !pick.mode) { /* the list, the step it is at */
         for (k = 0; k < n->len[ui.target]; k++)
             dim |= 1u << WK[k];
@@ -3129,9 +3412,9 @@ static void lights(void)
         else if (LG_GROUP(n->type) == g && !ui.gap)
             keys |= 1u << WK[n->type & 15u];
     }
-    plat_lights(b, keys, 1u << B_OCTUP | 1u << B_OCTDN | 1u << B_FX | 1u << B_EDIT | 1u << B_LFO | 1u << B_HOME | 1u << B_PLAY
+    plat_lights(b, keys, 1u << B_OCTUP | 1u << B_OCTDN | 1u << B_FX | 1u << B_ENV | 1u << B_EDIT | 1u << B_LFO | 1u << B_HOME | 1u << B_PLAY
                          | 1u << B_SEL | 1u << B_SEQ | 1u << B_REC | 1u << B_GLO | 1u << B_SAVE,
-                dim, 1);                     /* (the others do nothing yet: dark) */
+                dim, 1);                     /* (ARP does nothing yet: dark) */
 }
 
 static void sel_move(int32_t d)
@@ -3170,6 +3453,8 @@ static void input(void)
     algo = plat_enc(EN_ALGO);
     if (down || kdown || sel || algo)
         intro_end();                         /* (and what it does) */
+    if (down >> B_ARP & 1u)
+        say("ARP: NOT USED YET");
     if (down >> B_SEL & 1u)
         grab.moved = 0;
     if ((held >> B_PLAY & 1u || up) && (sel || algo)) {   /* PLAY held: the tempo */
@@ -3231,7 +3516,7 @@ static void input(void)
         }
         sel = algo = 0;
         kdown = 0;
-        down &= 1u << B_LFO | 1u << B_SEQ | 1u << B_REC;
+        down &= 1u << B_LFO | 1u << B_SEQ | 1u << B_REC | 1u << B_FX;
     } else if (ui.face == FACE_SHOW && !(down & (1u << B_GLO | 1u << B_SAVE))) {   /* what the screen shows */
         show.sel = (uint8_t)clamp((int32_t)show.sel + sel, 0, (int32_t)SHOW_N - 1);
         for (k = 0; k < SHOW_N; k++)
@@ -3249,8 +3534,26 @@ static void input(void)
         }
         sel = algo = 0;
         kdown = 0;
+        down &= 1u << B_LFO | 1u << B_SEQ | 1u << B_REC | 1u << B_FX;
+    } else if (ui.face == FACE_FX && !(down & (1u << B_GLO | 1u << B_SAVE))) {   /* the effects */
+        for (k = 0; k < FX_N; k++)
+            if (kdown >> BK[k] & 1u)
+                fx_press(k);
+        for (; sel; sel -= sel > 0 ? 1 : -1) {   /* K1 for another one, unheard */
+            k = (uint32_t)clamp((int32_t)fx.sel + (sel > 0 ? 1 : -1), 0, (int32_t)FX_N - 1);
+            fx.sel = k == FX_NONE ? k + (sel > 0 ? 1u : ~0u) : k;
+            scr.ui_dirty |= UI_KNOBS;
+        }
+        if (down & (1u << B_FX | 1u << B_HOME)) {
+            ui.face = FACE_KNOBS;
+            scr.ui_dirty |= UI_ALL;
+        }
+        if (down >> B_REC & 1u)
+            scr.ui_dirty |= UI_ALL;          /* (another chain on the page) */
+        sel = algo = 0;
+        kdown = 0;
         down &= 1u << B_LFO | 1u << B_SEQ | 1u << B_REC;
-    } else if (down & (1u << B_GLO | 1u << B_SAVE)) {   /* the slots (from the other page too) */
+    } else if (down & (1u << B_GLO | 1u << B_SAVE)) {   /* the slots (from the other pages too) */
         pick_end();
         gap_close();
         ui.face = FACE_SLOTS;
@@ -3260,6 +3563,16 @@ static void input(void)
         down &= 1u << B_REC;
         sel = algo = 0;
         kdown = 0;
+    }
+    fx_keys(keys);
+    if (down >> B_FX & 1u) {                 /* the effects' page */
+        pick_end();
+        gap_close();
+        ui.face = FACE_FX;
+        scr.ui_dirty |= UI_ALL;
+        sel = algo = 0;
+        kdown = 0;
+        down &= 1u << B_REC;
     }
     if (sel && held >> B_SEL & 1u) {
         sel_move(sel);
@@ -3331,7 +3644,7 @@ static void input(void)
             say("THE SOURCE STAYS");
         }
     }
-    if (down >> B_FX & 1u) {
+    if (down >> B_ENV & 1u) {
         node_t *n = node_at(ch[ed].focus);
         pick_end();
         if (ui.gap) {
@@ -3359,6 +3672,8 @@ static void input(void)
     }
     if (down >> B_LFO & 1u || down >> B_SEQ & 1u) {
         uint32_t f = down >> B_LFO & 1u ? FACE_LFO : FACE_SEQ;
+        if (ui.face == FACE_FX)
+            scr.ui_dirty |= UI_CHAIN;
         pick_end();
         if (ui.gap)
             say("NO NODE HERE");
@@ -3491,6 +3806,7 @@ void app_init(void)
     ui.gap = GAP_NONE;
     ui.target = 0;
     ui.msg = 0;
+    fx_reset();
     pick.mode = PICK_NONE;
     oct.on = 0;
     sl.job = JOB_NONE;
@@ -3630,6 +3946,8 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
         sim.lcd_ms = (uint32_t)atoi(a);
     else if (!strcmp(cmd, "cam"))
         sim.nocam = !atoi(a);
+    else if (!strcmp(cmd, "through"))
+        fx_through = atoi(a) != 0;
     else if (!strcmp(cmd, "figures")) {
         uint32_t i, v = (uint32_t)atoi(a);   /* the first core's four in one number, two digits each; the second's */
         sim.figures = 1;
@@ -3685,6 +4003,24 @@ static int brightest(void)
         hi = px[i] > hi ? px[i] : hi;
     return (int)hi;
 }
+static uint32_t out_sum(uint32_t *hi)         /* the same for the picture as it goes out, the effects on it; its brightest */
+{
+    static uint8_t t[16u * FB_W];
+    uint32_t y, i, h = 2166136261u;
+    *hi = 0;
+    for (y = 0; y < FB_H; y += 2u) {
+        const uint8_t *px = pict[cur[sent]];
+        if (fx_cam.on)
+            lg_out_rows(&fx_cam, px, y, 2, t);
+        for (i = 0; i < 4u * FB_W; i++) {
+            uint32_t v = fx_cam.on ? t[i] : px[(i < 2u * FB_W ? y * FB_W : FB_N + (y - 2u) * FB_W) + i];
+            h = (h ^ v) * 16777619u;
+            if (i < 2u * FB_W && v > *hi)
+                *hi = v;
+        }
+    }
+    return h & 0x7FFFFFFFu;
+}
 static int chains_fine(void)                 /* every chain a chain, every node in one place */
 {
     uint32_t b, i, k;
@@ -3714,7 +4050,8 @@ static uint32_t patch_sum(void)              /* (without the buffer worked on: a
 int app_expect(const char *what, int *got)
 {
     static int kept;
-    static uint32_t patch_kept;
+    static uint32_t patch_kept, out_kept;
+    uint32_t hi;
     const chain_t *c = &ch[ed];
     if (what[0] && what[1] >= '0' && what[1] <= '9' && strchr("tovfrablqxsh", what[0])) {
         uint32_t v = (uint32_t)atoi(what + 1), i, k;
@@ -3762,6 +4099,22 @@ int app_expect(const char *what, int *got)
         *got = show.on;
     else if (!strcmp(what, "showsel"))
         *got = show.sel + 1;
+    else if (!strcmp(what, "fx"))            /* bit: that effect is on (its black key's place) */
+        *got = (int)fx.on;
+    else if (!strcmp(what, "fxkept"))
+        *got = (int)fx.kept;
+    else if (!strcmp(what, "fxsel"))
+        *got = (int)fx.sel;
+    else if (!strcmp(what, "fxval"))         /* K1 of that one */
+        *got = fx.v[fx.sel];
+    else if (!strcmp(what, "fxbeat"))        /* tenths of a beat RUSH and REVERSE have it away from the true one */
+        *got = (int)fm_floorf(fx.off * 10.0f + 0.5f);
+    else if (!strcmp(what, "outkeep"))       /* always 0: what goes out now is what to compare with */
+        out_kept = out_sum(&hi), *got = 0;
+    else if (!strcmp(what, "outchanged"))
+        *got = out_sum(&hi) != out_kept;
+    else if (!strcmp(what, "outbright"))
+        *got = (out_sum(&hi), (int)hi);
     else if (!strcmp(what, "over"))          /* the rows of figures over the picture */
         *got = (int)over_h;
     else if (!strcmp(what, "unfree"))

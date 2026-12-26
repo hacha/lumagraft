@@ -87,8 +87,38 @@ int lg_prepare(const lg_node_t *n, uint32_t count, uint8_t *out, const uint8_t *
 void lg_rows(uint32_t a, uint32_t b, uint32_t part, uint32_t n);
 extern uint32_t lg_fails;        /* chains that did not fit the engine's lists (none should) */
 
+/* The effects of what goes out (engine/out.c). lg_out_set: once for a picture, what they are into maps; lg_out_rows: rows
+ * y .. y + n - 1 of picture px through them, brightness to to[0 .. n * FB_W), colour to to[n * FB_W ..). With `on` 0 there
+ * is nothing to do: read the picture itself */
+typedef struct {
+    uint8_t on;
+    uint8_t white;                   /* 1: all of it white */
+    uint16_t dim;                    /* its light, 256: as it is; 0 black */
+    int16_t dx, dy;                  /* moved, round */
+    uint8_t block;                   /* in blocks this wide (1: none) */
+    uint8_t mirror;                  /* 1: its left half on both sides; 2: its upper half; 3: both */
+    uint8_t tear;                    /* strips of rows moved sideways: how many, how far, 0..100 */
+    uint32_t seed;                   /* which strips: another number, others */
+} lg_fx_t;
+typedef struct {
+    uint8_t on, white;
+    uint16_t dim;
+    uint8_t col[FB_W], row[FB_H];    /* the column (row) of the picture each one shows */
+    uint8_t tear[FB_H], ctear[FB_H]; /* how far a row's brightness, its colour, are moved round (even) */
+} lg_out_t;
+void lg_out_set(lg_out_t *o, const lg_fx_t *f);
+void lg_out_rows(const lg_out_t *o, const uint8_t *px, uint32_t y, uint32_t n, uint8_t *to);
+#define LG_OUT_ROOM (16u * FB_W)             /* 8 rows */
+/* SMEAR, the one that is in the picture itself: the frame before, `old`, faded to keep / 256 and grown from the middle by
+ * grow / 65536, where it is still the brighter one. jit: 0..65535, another each time (growth under a pixel); tmp:
+ * LG_OUT_ROOM bytes to work in */
+void lg_smear(uint8_t *px, const uint8_t *old, uint32_t keep, uint32_t grow, uint32_t jit, uint8_t *tmp);
+
 /* the JPEG (engine/jpeg.c: Synthesthetic's encoder, in rows): the picture doubled to 320 x 180, a restart marker
- * between MCU rows so the two cores can each take rows */
+ * between MCU rows so the two cores can each take rows; o: the effects it goes through (they stay as they are until its
+ * last row is done) */
 #define LG_JPEG_ROWS ((FB_H * 2u + 15u) / 16u)
-int32_t lg_jpeg_head(const uint8_t *px, uint32_t quality, uint8_t *out, uint32_t cap);   /* -> bytes, -1 over */
-int32_t lg_jpeg_row(uint32_t enc, uint32_t row, uint8_t *out, uint32_t cap);   /* encoder 0 / 1 (a core each) */
+int32_t lg_jpeg_head(const uint8_t *px, const lg_out_t *o, uint32_t quality, uint8_t *out, uint32_t cap);   /* -> bytes,
+                                                                                                    * -1 over */
+int32_t lg_jpeg_row(uint32_t enc, uint32_t row, uint8_t *tmp, uint8_t *out, uint32_t cap);   /* encoder 0 / 1 (a core
+                                              * each); tmp: LG_OUT_ROOM bytes of its own to work in, if o is on */

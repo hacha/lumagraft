@@ -1,0 +1,75 @@
+# A chain that reads its own last frame: the effects on the way out leave nothing in it. o2's shape, screened with its own
+# last picture, a little darker and larger each time: left alone it comes to rest, and anything put into it would go round
+# there for a while
+wait 300
+turn PRESET 2
+tap REC
+tapkey b3
+tapkey w6
+tapkey b0
+tapkey w9
+tapkey b2
+tapkey w0
+spin K1 -45
+spin K1 -12
+expect v20 -12
+tapkey b1
+tapkey w1
+spin K1 -45
+expect n 5
+expect out 2
+wait 4000
+expect flat 0
+expect keep 0
+expect outkeep 0
+wait 200
+expect changed 0
+shot feed.png
+tap FX
+key b0 down
+wait 230
+expect outchanged 1
+key b0 up
+expect changed 0
+key b1 down
+wait 230
+key b1 up
+expect changed 0
+key b7 down
+wait 230
+key b7 up
+expect changed 0
+key b8 down
+wait 230
+expect outchanged 1
+key b8 up
+expect changed 0
+key b9 down
+wait 230
+expect outchanged 1
+key b9 up
+expect changed 0
+key b10 down
+wait 230
+expect outchanged 1
+key b10 up
+expect changed 0
+# FREEZE too: it comes back where it was
+key b3 down
+wait 230
+key b3 up
+expect changed 0
+wait 60
+expect changed 0
+expect outchanged 0
+# SMEAR is worked into the picture: it goes round, and fades there
+key b6 down
+wait 230
+key b6 up
+wait 60
+expect changed 1
+shot feed-smear.png
+wait 6000
+expect changed 0
+expect fails 0
+expect mixed 0

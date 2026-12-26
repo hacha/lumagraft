@@ -47,7 +47,7 @@ tapkey 2
 turn PRESET 1
 tapkey 5
 tapkey 0
-tap FX
+tap ENV
 tap REC
 turn PRESET 1
 turn K1 4
