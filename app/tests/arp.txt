@@ -71,6 +71,23 @@ tap EDIT
 expect n 4
 expect o2 0
 expect c2 -1
+turn SELECT -9
+turn SELECT 2
+expect focus 2
+press ARP
+wait 60
+expect c2 2
+tap OCT-
+expect n 2
+release ARP
+wait 40
+expect o0 0
+expect o1 0
+expect c1 -1
+tap EDIT
+expect n 4
+expect o2 0
+expect c2 -1
 # let go on another page; pressed there it is nothing, on the pages about the knob it is the same
 turn SELECT -9
 turn SELECT 2

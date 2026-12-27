@@ -3875,7 +3875,11 @@ static void input(void)
         intro_end();                         /* (and what it does) */
     if (flip.on && !(held >> B_ARP & 1u)) {  /* let go, on whatever page */
         node_t *n = &nodes[flip.at];
-        if (flipped(n) && plat_ms() - flip.ms < FLIP_MS) {
+        uint32_t b, there = 0;
+        for (b = 0; b < LG_BUFS; b++)        /* (not taken out meanwhile: EDIT brings it back as it was) */
+            for (k = 0; k < ch[b].n; k++)
+                there |= ch[b].ix[k] == flip.at;
+        if (there && flipped(n) && plat_ms() - flip.ms < FLIP_MS) {
             n->off ^= 1u;                    /* (played like a knob: not one of undo's steps) */
             touched();
         }
