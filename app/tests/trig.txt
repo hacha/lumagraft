@@ -322,6 +322,73 @@ expect k20 2
 tap ENV
 turn PRESET 1
 expect face 0
+# a slot loaded: its key played on the ENV page is no change, another one there is
+tap GLO
+tapkey w0
+tap OCT+
+wait 100
+tap HOME
+turn SELECT -9
+tap ENV
+expect target 0
+expect k00 3
+expect back 1
+tapkey b2
+expect k00 3
+expect back 1
+tapkey b0
+expect k00 1
+expect back 0
+# the page of the node itself, then another knob chosen on the LFO's: ENV is about that one
+tap GLO
+tapkey w4
+tap OCT+
+wait 100
+turn SELECT 9
+tapkey b1
+tapkey w5
+expect n 4
+tap ENV
+turn ALGO 9
+expect target 4
+tap LFO
+expect target 2
+turn ALGO -1
+tap ENV
+expect face 7
+expect target 1
+tap HOME
+# a branch from another buffer, on only while its key is held: that buffer moves on meanwhile, held or not
+tapkey b3
+tapkey w0
+tapkey b0
+tapkey w8
+expect n 6
+expect t4 8
+turn SELECT 1
+expect focus 5
+tap ENV
+turn ALGO 9
+tapkey b1
+expect y5 2
+expect c4 5
+turn PRESET 1
+expect p0 0
+turn PRESET -1
+wait 13000
+turn PRESET 1
+expect p0 3
+turn PRESET -1
+tap FX
+wait 60
+shot trig-o1-off.png
+key b1 down
+wait 60
+expect c4 -1
+shot trig-o1-on.png
+wait 1000
+shot trig-o1-later.png
+key b1 up
 wait 200
 expect fine 1
 expect fails 0

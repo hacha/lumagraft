@@ -3565,6 +3565,8 @@ static void env_set(uint32_t key)            /* the ENV page's target has that k
 {
     node_t *n = node_at(ch[ed].focus);
     uint32_t g = ui.target;
+    if (key == (ui.whole ? n->oky : knob_key(n, g)))
+        return;                              /* (played, not changed) */
     if (ui.whole) {
         if (key && !n->oky)
             n->off = 1;                      /* (on only while it is held) */
@@ -4055,6 +4057,8 @@ static void input(void)
             ui.face = ui.face == f ? FACE_KNOBS : (uint8_t)f;
         else
             say("NO KNOBS HERE");
+        if (f != FACE_ENV)
+            ui.whole = 0;                    /* (these are about a knob, ENV after them too) */
         scr.ui_dirty |= UI_KNOBS | UI_HEAD;
     }
     if (down >> B_HOME & 1u) {
