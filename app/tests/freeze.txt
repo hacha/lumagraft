@@ -1,0 +1,99 @@
+# FREEZE's knob
+# STOP IN: slower and slower until it stands still (its lists and LFOs behind the beat meanwhile: half as many as there were)
+wait 300
+turn K1 5
+tap FX
+turn ALGO -20
+turn ALGO 5
+expect fxsel 5
+expect fxval 0
+expect freeze 0
+spin K1 999
+expect fxval 400
+expect outkeep 0
+key b5 down
+wait 40
+expect freeze 1
+wait 1960
+expect freeze 1
+expect fxbeats -1
+expect outkeep 0
+wait 1000
+expect fxbeats -2
+expect outchanged 1
+wait 1300
+expect freeze 2
+expect fxbeats 0
+expect outkeep 0
+wait 700
+expect outchanged 0
+# (let go it goes on at once)
+key b5 up
+wait 60
+expect freeze 0
+expect outchanged 1
+# let go on the way: back on the beat at once
+key b5 down
+wait 2000
+expect fxbeats -1
+key b5 up
+wait 60
+expect freeze 0
+expect fxbeats 0
+# once it stands still it does, whatever K1 says then; the next press has that
+spin K1 -999
+key b5 down
+wait 40
+expect freeze 2
+spin K1 999
+wait 40
+expect freeze 2
+key b5 up
+wait 40
+key b5 down
+wait 40
+expect freeze 1
+key b5 up
+spin K1 -999
+expect fxval 0
+# with RUSH: from that speed down, as long
+spin K1 200
+key b7 down
+wait 300
+key b5 down
+wait 1900
+expect freeze 1
+wait 200
+expect freeze 2
+expect outkeep 0
+wait 300
+expect outchanged 0
+key b5 up
+wait 60
+expect outchanged 1
+key b7 up
+# another buffer sent out on the way: that one slows down, and stops
+spin K1 -100
+expect fxval 100
+key b5 down
+wait 400
+expect freeze 1
+tap HOME
+turn PRESET 1
+tap REC
+expect out 1
+wait 900
+expect freeze 2
+expect outkeep 0
+wait 300
+expect outchanged 0
+key b5 up
+# STOP IN is no part of a patch: a start has it 0
+reboot
+wait 200
+tap FX
+turn ALGO 2
+expect fxsel 5
+expect fxval 0
+expect fine 1
+expect fails 0

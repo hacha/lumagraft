@@ -1382,8 +1382,9 @@ static void slots_delete(void)               /* the page's second OCT-: the page
  * BLACK, STROBE, GLITCH: as the picture is read, for the screen and for the camera (engine/out.c), so that a chain that
  * reads its own last frame has nothing of them in it. The others are the time of the buffer sent out, and of those it
  * reads, their LFOs and lists too:
- *   FREEZE    it is not drawn, and stands still (another one sent out meanwhile: they change pictures, and a chain that
- *             reads its own goes on from the other's)
+ *   FREEZE    it slows down, in as long as STOP IN says, and then is not drawn, and stands still until the key is let go
+ *             (another one sent out meanwhile: they change pictures, and a chain that reads its own goes on from the
+ *             other's)
  *   REVERSE, RUSH   its time backwards, faster
  *   ROLL      from where it was at the press, again on each line of the beat's grid
  *   STUTTER   drawn on those lines only; its time goes on
@@ -1402,17 +1403,18 @@ static const struct {
         uint16_t lo, hi, def;
         const char *const *names;
         const char *before, *after;          /* round the number */
+        uint8_t cents;                       /* 1: in hundredths */
     } k[FX_NK];
 } FX[FX_N] = {
     {"OP1", {{0}}}, {"OP2", {{0}}}, {"OP3", {{0}}},   /* (theirs are on the ENV page) */
-    {"BLACK", {{"AMOUNT", 10, 100, 100, 0, "", "%"}, {0}}},
-    {"STROBE", {{"RATE", 1, 4, 3, GRID_NAME, "", ""}, {"COLOR", 0, 1, 0, STROBE_NAME, "", ""}}},
-    {"FREEZE", {{0}}},
-    {"REVERSE", {{"SPEED", 0, 3, 1, BACK_NAME, "x", ""}, {0}}},
-    {"RUSH", {{"SPEED", 2, 8, 4, 0, "x", ""}, {0}}},
-    {"ROLL", {{"LENGTH", 0, 3, 2, GRID_NAME, "", ""}, {0}}},
-    {"STUTTER", {{"RATE", 1, 4, 2, GRID_NAME, "", ""}, {0}}},
-    {"GLITCH", {{"AMOUNT", 1, 100, 60, 0, "", "%"}, {0}}},
+    {"BLACK", {{"AMOUNT", 10, 100, 100, 0, "", "%", 0}, {0}}},
+    {"STROBE", {{"RATE", 1, 4, 3, GRID_NAME, "", "", 0}, {"COLOR", 0, 1, 0, STROBE_NAME, "", "", 0}}},
+    {"FREEZE", {{"STOP IN", 0, 400, 0, 0, "", " S", 1}, {0}}},
+    {"REVERSE", {{"SPEED", 0, 3, 1, BACK_NAME, "x", "", 0}, {0}}},
+    {"RUSH", {{"SPEED", 2, 8, 4, 0, "x", "", 0}, {0}}},
+    {"ROLL", {{"LENGTH", 0, 3, 2, GRID_NAME, "", "", 0}, {0}}},
+    {"STUTTER", {{"RATE", 1, 4, 2, GRID_NAME, "", "", 0}, {0}}},
+    {"GLITCH", {{"AMOUNT", 1, 100, 60, 0, "", "%", 0}, {0}}},
 };
 #define PICT_NONE 0xFFu
 static struct {
@@ -1424,6 +1426,8 @@ static struct {
     float since[NKEY];                       /* the free keys: seconds since they were let go */
     uint8_t still;                           /* FREEZE, STUTTER: that picture (of pict), or PICT_NONE */
     uint8_t roll, stutter;                   /* they go on */
+    uint8_t stopped;                         /* FREEZE: it stands still */
+    float slow;                              /* its seconds so far */
     uint32_t roll_line, stutter_line;        /* the last line of their grids */
     float from;                              /* ROLL: the beat it goes back to, as the lists have it */
     float off;                               /* beats the lists and LFOs of what goes out are from the true one, now */
@@ -1450,8 +1454,8 @@ static void fx_reset(void)
     fx.on = fx.down = fx.due = 0;
     fx.sel = FX_BLACK;
     fx.still = PICT_NONE;
-    fx.roll = fx.stutter = 0;
-    fx.off = 0.0f;
+    fx.roll = fx.stutter = fx.stopped = 0;
+    fx.off = fx.slow = 0.0f;
     for (i = 0; i < NKEY; i++)
         fx.since[i] = LONG_AGO;
     for (i = 0; i < FX_N; i++)
@@ -1519,6 +1523,20 @@ static float fx_rate(void)                   /* the time of what goes out: so ma
 {
     float r = fx.on >> FX_RUSH & 1u ? (float)fx.v[FX_RUSH][0] : 1.0f;
     return fx.on >> FX_REVERSE & 1u ? -0.5f * (float)(1u << fx.v[FX_REVERSE][0]) * r : r;
+}
+
+static float fx_freeze(float dt)             /* FREEZE: how much of its speed what goes out has left, 0 = it stands still */
+{
+    float t = 0.01f * (float)fx.v[FX_FREEZE][0];
+    if (!(fx.on >> FX_FREEZE & 1u)) {
+        fx.slow = 0.0f;
+        fx.stopped = 0;
+        return 1.0f;
+    }
+    fx.slow += dt;
+    if (fx.slow >= t)
+        fx.stopped = 1;                      /* (until it is let go, also when K1 is turned up) */
+    return fx.stopped ? 0.0f : 1.0f - fx.slow / t;
 }
 
 static void fx_picture(void)                 /* a picture was made: the effects on its way out, in time with the beat */
@@ -1783,13 +1801,16 @@ static int fx_stutter(void)                  /* STUTTER: 1 = between two lines, 
 
 static void make_frame(void)                 /* every buffer in use, once */
 {
-    float dt = frame_dt(), beats = dt * (float)bpm10 * (1.0f / 600.0f), rate = fx_rate(), move, over, at = beat + fx.off;
+    float dt = frame_dt(), beats = dt * (float)bpm10 * (1.0f / 600.0f), rate = fx_rate(), move, over, at = beat + fx.off,
+          left = fx_freeze(dt);
     uint32_t b, m = bufs_used(), out = bufs_read(1u << sent), was = ld_to(LD_DRAW);
-    int ice = fx.on >> FX_FREEZE & 1u, stutter;
+    int ice = fx.stopped, stutter;
     beat += beats;                           /* (all of it: a save stops the pictures, not the beat) */
     if (beat >= 32768.0f)
         beat -= 32768.0f;                    /* (whole cycles of the slowest LFO) */
     dt = fm_minf(dt, 0.2f);
+    if (!ice)                                /* (those it reads: slower with it, then on again, unseen) */
+        rate *= left;
     move = dt * rate;
     if (fx_roll(at, out)) {
         over = beat - (float)fx.roll_line / GRID(fx.v[FX_ROLL][0]);   /* (beats since that line) */
@@ -2654,6 +2675,14 @@ static void draw_show(void)                  /* GLO's second page: what the scre
     }
 }
 
+static void put_cents(char **p, uint32_t v)  /* 1.25 */
+{
+    put_uint(p, v / 100u);
+    *(*p)++ = '.';
+    put_uint(p, v / 10u % 10u);
+    put_uint(p, v % 10u);
+}
+
 #define FX_ROW 13
 static uint32_t key_moves(uint32_t key, uint32_t at, char *t)   /* how many knobs and nodes free key 1..3 has, the ones of
                                               * the buffer sent out first; t (32): the at-th's name */
@@ -2716,8 +2745,6 @@ static void draw_fx(void)                    /* the effects as their black keys 
         return;
     }
     cv_text(124, 26, &FONT_XS, FX[g].name, C_HI);
-    if (!FX[g].k[0].name)
-        cv_text(4, 28, &FONT_T, "NO KNOBS", C_GRAY);
     for (i = 0; i < FX_NK; i++) {
         uint32_t v = fx.v[g][i], lo = FX[g].k[i].lo, hi = FX[g].k[i].hi;
         if (!FX[g].k[i].name)
@@ -2728,6 +2755,8 @@ static void draw_fx(void)                    /* the effects as their black keys 
         put_str(&p, FX[g].k[i].before);
         if (FX[g].k[i].names) {
             put_str(&p, FX[g].k[i].names[v]);
+        } else if (FX[g].k[i].cents) {
+            put_cents(&p, v);
         } else {
             put_uint(&p, v);
         }
@@ -2901,12 +2930,8 @@ static void draw_env(void)                   /* the target's free key, and where
     if (key && ui.whole) {
         knob_cell(3, "TO", n->off ? "ON" : "OFF");
     } else if (key) {
-        uint32_t c = decay_of(n, ui.target);
         p = t;
-        put_uint(&p, c / 100u);
-        *p++ = '.';
-        put_uint(&p, c / 10u % 10u);
-        put_uint(&p, c % 10u);
+        put_cents(&p, decay_of(n, ui.target));
         put_str(&p, " S");
         *p = 0;
         knob_cell(1, "DECAY", t);
@@ -4605,6 +4630,8 @@ int app_expect(const char *what, int *got)
         *got = fx.v[fx.sel][0];
     else if (!strcmp(what, "fxval2"))
         *got = fx.v[fx.sel][1];
+    else if (!strcmp(what, "freeze"))
+        *got = fx.stopped ? 2 : fx.slow > 0.0f;
     else if (!strcmp(what, "keyhits"))
         *got = (int)key_hits;
     else if (!strcmp(what, "fxbeat"))        /* tenths of a beat what goes out is away from the true one */

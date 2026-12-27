@@ -95,10 +95,16 @@ spin K1 200
 expect fxval 100
 turn K1 -40
 expect fx 0
-# FREEZE has none; no other but STROBE has a second
+# FREEZE's is 0 at first, hundredths of a second up to 4; no other but STROBE has a second
 turn ALGO -5
 expect fxsel 5
-turn K1 5
+expect fxval 0
+turn K1 1
+expect fxval 1
+spin K1 999
+expect fxval 400
+shot fx-freeze.png
+spin K1 -999
 turn K2 5
 expect fxval 0
 expect fxval2 0
