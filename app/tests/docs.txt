@@ -81,9 +81,7 @@ tap SAVE
 tap SAVE
 wait 300
 turn SELECT 2
-press SEL
-tap ENV
-release SEL
+tap ARP
 tap GLO
 turn SELECT 1
 tap SAVE
@@ -157,18 +155,14 @@ turn PRESET -2
 turn SELECT -9
 turn SELECT 6
 expect focus 6
-press SEL
-tap ENV
-release SEL
+tap ARP
 expect c4 6
 turn SELECT -2
 expect focus 4
 wait 100
 shot screen-off.png
 turn SELECT 2
-press SEL
-tap ENV
-release SEL
+tap ARP
 expect c4 -1
 # ENV: the shape's radius has the key A, held
 turn SELECT -2

@@ -29,7 +29,8 @@
  *   ENV          the same knob's free key: A, B or C (the first three black keys), pressed there. While it is held the knob
  *                goes to TO (K4), let go it comes back to what its list and LFO make of it. K1: the key too; OCT-: none.
  *                ALGORITHM another knob, after the last one the node itself: on only while its key is held
- *   SEL and ENV  the focused node off and on (not a source); one that takes a branch, all of that with it
+ *   ARP          the focused node off and on (not a source); one that takes a branch, all of that with it. Held longer: only
+ *                as long as it is held
  *   FX           the page to play: A, B and C, and after them effects on what goes out to the camera, whatever chain it is
  *                (the screen shows it meanwhile, also when another buffer is worked on), on while the key is held.
  *                K1, K2: the one pressed last (A, B, C: how fast it gets there, and back); ALGORITHM: them for another.
@@ -47,7 +48,6 @@
  *                on or off: the frame rates, and what the two cores' time goes into. GLO goes back to the slots
  *   PRESETS      the buffer worked on
  *   REC          sends that buffer out to the camera
- *   ARP          nothing yet (it says so)
  *   MASTER       nothing yet
  *
  * A frame: the buffers in use (the one shown, the one sent out, those they read), each: the lists and LFOs move the
@@ -121,6 +121,14 @@ static uint16_t key_time[NKEY][2];
 static uint32_t knob_key(const node_t *n, uint32_t k) { return (uint32_t)n->ky >> (2u * k) & 3u; }
 
 static node_t *node_at(uint32_t i) { return &nodes[ch[ed].ix[i]]; }
+
+static struct {                              /* ARP: that node is the other way while it is held; let go soon, it stays so */
+    uint8_t on, at;                          /* (its place in nodes[], its number: another one there since is not it) */
+    uint16_t id;
+    uint32_t ms;                             /* the press */
+} flip;
+#define FLIP_MS 400u                         /* a longer press is a hold */
+static int flipped(const node_t *n) { return flip.on && n == &nodes[flip.at] && n->id == flip.id; }
 
 static void chain_copy(chain_t *d, const chain_t *s)
 {
@@ -1259,6 +1267,7 @@ static void patch_new(void)                  /* another patch in the chains: the
 {
     pick.mode = PICK_NONE;
     oct.on = 0;
+    flip.on = 0;                             /* (other nodes, their numbers perhaps the same) */
     ui.gap = GAP_NONE;
     ui.face = FACE_KNOBS;
     ui.target = ui.whole = 0;
@@ -1411,6 +1420,7 @@ static lg_out_t fx_cam PLAT_POOL, fx_lcd PLAT_POOL;   /* the same, by rows: the 
 
 #ifdef PLAT_HOST
 static uint8_t fx_through;                   /* `through 1`: a picture goes the effects' way without any too */
+static uint32_t key_hits;                    /* pictures that were the first with a free key's press */
 #endif
 
 static uint32_t shown(void) { return ui.face == FACE_FX ? sent : ed; }   /* the buffer on the screen */
@@ -1434,9 +1444,9 @@ static void fx_reset(void)
 
 static uint16_t *fx_knob(uint32_t i, uint32_t k) { return i < NKEY ? &key_time[i][k] : &fx.v[i][k]; }
 
-static int node_off(const node_t *n)         /* now: a key held has it the other way */
+static int node_off(const node_t *n)         /* now: its key held, and ARP, each have it the other way */
 {
-    return (n->off ^ (n->oky && fx.on >> (n->oky - 1u) & 1u)) != 0;
+    return (n->off ^ (n->oky && fx.on >> (n->oky - 1u) & 1u)) != flipped(n);
 }
 
 static void fx_levels(float dt)
@@ -1444,6 +1454,11 @@ static void fx_levels(float dt)
     uint32_t i;
     for (i = 0; i < NKEY; i++) {
         int on = fx.on >> i & 1u;
+#ifdef PLAT_HOST
+        static uint32_t was;
+        key_hits += on && !(was >> i & 1u);
+        was = (was & ~(1u << i)) | (uint32_t)on << i;
+#endif
         float t = 0.01f * (float)key_time[i][!on], d = t > dt ? dt / t : 1.0f;
         fx.level[i] = on ? fm_minf(1.0f, fx.level[i] + d) : fx.level[i] > d ? fx.level[i] - d : 0.0f;
     }
@@ -2902,8 +2917,9 @@ static void draw_knobs(void)                 /* y 177..239: the node's knobs, or
         }
         draw_bars(BARS_Y);
     } else {
-        cv_hint(4, 0, &FONT_T, plat_buttons() >> B_SEL & 1u ? "[SEL] +   [SELECT] MOVE THE NODE   [ENV] OFF / ON"
-                                                           : "[OCT+] ADD   [OCT-] CUT   [SEL] MOVE, OFF   [EDIT] UNDO", C_GRAY);
+        cv_hint(4, 0, &FONT_T, plat_buttons() >> B_SEL & 1u ? "[SEL] +   [SELECT] MOVE THE NODE"
+                               : n->off ? "[OCT+] ADD  [OCT-] CUT  [SEL] MOVE  [ARP] ON  [EDIT] UNDO"
+                                        : "[OCT+] ADD  [OCT-] CUT  [SEL] MOVE  [ARP] OFF  [EDIT] UNDO", C_GRAY);
         if (!nknobs(n->type)) {              /* o0..o3 */
             uint32_t b = n->type - ND_O0;
             if (b != ed)
@@ -3723,6 +3739,8 @@ static void lights(void)
         b |= 1u << B_FX;
     if (ui.face == FACE_ENV)
         b |= 1u << B_ENV;
+    if (!AWAY(ui.face) && !ui.gap && node_off(n))
+        b |= 1u << B_ARP;
     if (pick.mode || ui.gap == GAP_OPEN)
         b |= 1u << B_OCTUP;
     if (plat_buttons() >> B_SEL & 1u)
@@ -3770,8 +3788,8 @@ static void lights(void)
             keys |= 1u << WK[n->type & 15u];
     }
     plat_lights(b, keys, 1u << B_OCTUP | 1u << B_OCTDN | 1u << B_FX | 1u << B_ENV | 1u << B_EDIT | 1u << B_LFO | 1u << B_HOME | 1u << B_PLAY
-                         | 1u << B_SEL | 1u << B_SEQ | 1u << B_REC | 1u << B_GLO | 1u << B_SAVE,
-                dim, 1);                     /* (ARP does nothing yet: dark) */
+                         | 1u << B_SEL | 1u << B_SEQ | 1u << B_REC | 1u << B_GLO | 1u << B_SAVE | 1u << B_ARP,
+                dim, 1);
 }
 
 static void sel_move(int32_t d)
@@ -3810,8 +3828,15 @@ static void input(void)
     algo = plat_enc(EN_ALGO);
     if (down || kdown || sel || algo)
         intro_end();                         /* (and what it does) */
-    if (down >> B_ARP & 1u)
-        say("ARP: NOT USED YET");
+    if (flip.on && !(held >> B_ARP & 1u)) {  /* let go, on whatever page */
+        node_t *n = &nodes[flip.at];
+        if (flipped(n) && plat_ms() - flip.ms < FLIP_MS) {
+            n->off ^= 1u;                    /* (played like a knob: not one of undo's steps) */
+            touched();
+        }
+        flip.on = 0;
+        scr.ui_dirty |= UI_ALL;
+    }
     if (down >> B_SEL & 1u)
         grab.moved = 0;
     if ((held >> B_PLAY & 1u || up) && (sel || algo)) {   /* PLAY held: the tempo */
@@ -3835,8 +3860,6 @@ static void input(void)
     if (AWAY(ui.face)) {                     /* those pages: ALGORITHM chooses there too, as on the others */
         sel += algo;
         algo = 0;
-        if (held >> B_SEL & 1u)
-            down &= ~(1u << B_ENV);          /* (no node is turned off from here) */
     }
     if (ui.face == FACE_SLOTS) {             /* the slots' page: the chain is out of reach */
         int asked = sl.ask;
@@ -4019,19 +4042,20 @@ static void input(void)
             say("THE SOURCE STAYS");
         }
     }
-    if (down >> B_ENV & 1u && held >> B_SEL & 1u) {
-        node_t *n = node_at(ch[ed].focus);
+    if (down >> B_ARP & 1u) {
+        const node_t *n = node_at(ch[ed].focus);
         pick_end();
         if (ui.gap) {
             say("NO NODE HERE");
         } else if (LG_GROUP(n->type) != GR_SOURCE) {
-            touched();
-            n->off ^= 1u;                    /* (played like a knob: not one of undo's steps) */
+            flip.at = ch[ed].ix[ch[ed].focus];
+            flip.id = n->id;
+            flip.ms = plat_ms();
+            flip.on = 1;
             scr.ui_dirty |= UI_ALL;
         } else {
             say("THE SOURCE STAYS");
         }
-        down &= ~(1u << B_ENV);
     }
     if (down >> B_EDIT & 1u) {
         if (pick.mode) {
@@ -4519,6 +4543,8 @@ int app_expect(const char *what, int *got)
         *got = *fx_knob(fx.sel, 0);
     else if (!strcmp(what, "fxval2"))
         *got = *fx_knob(fx.sel, 1);
+    else if (!strcmp(what, "keyhits"))
+        *got = (int)key_hits;
     else if (!strcmp(what, "fxbeat"))        /* tenths of a beat what goes out is away from the true one */
         *got = (int)fm_floorf(fx.off * 10.0f + 0.5f);
     else if (!strcmp(what, "fxbeats"))       /* whole ones */

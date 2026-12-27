@@ -1,0 +1,175 @@
+# ARP: tapped, the focused node off, or on again; held longer, only as long as it is held. oI: what stays (and is saved),
+# cI: what is so now (the place of the node that has it out, -1 none)
+wait 300
+turn SELECT 9
+turn SELECT -1
+expect focus 2
+expect patchkeep 0
+tap ARP
+expect o2 1
+expect c1 2
+expect c2 2
+expect patchchanged 1
+wait 60
+shot arp-off.png
+tap ARP
+expect o2 0
+expect c2 -1
+expect patchchanged 0
+# at once, not when it is let go; a quarter of a second is a tap still
+press ARP
+wait 60
+expect o2 0
+expect c2 2
+wait 190
+release ARP
+wait 40
+expect o2 1
+expect c2 2
+# held: on as long, and the patch is as it was
+expect patchkeep 0
+press ARP
+wait 60
+expect c2 -1
+wait 600
+expect c2 -1
+release ARP
+wait 40
+expect o2 1
+expect c2 2
+expect patchchanged 0
+tap ARP
+expect o2 0
+# another node focused meanwhile: the one of the press comes back
+press ARP
+turn SELECT 9
+tapkey b2
+tapkey w0
+expect n 4
+turn SELECT -9
+wait 400
+expect c2 2
+release ARP
+wait 40
+expect o2 0
+expect c2 -1
+expect o0 0
+# taken out meanwhile (and another in its place): that one is not touched
+turn SELECT 2
+expect focus 2
+press ARP
+wait 500
+expect c2 2
+tap OCT-
+expect n 2
+release ARP
+wait 40
+expect o0 0
+expect o1 0
+expect c1 -1
+tap EDIT
+expect n 4
+expect o2 0
+expect c2 -1
+# let go on another page; pressed there it is nothing, on the pages about the knob it is the same
+turn SELECT -9
+turn SELECT 2
+expect focus 2
+press ARP
+tap FX
+expect face 6
+wait 500
+expect c2 2
+release ARP
+wait 40
+expect c2 -1
+tap ARP
+expect o2 0
+expect c2 -1
+tap GLO
+tap ARP
+expect face 4
+expect o2 0
+tap GLO
+tap ARP
+expect face 5
+expect o2 0
+tap HOME
+tap ENV
+tap ARP
+expect face 7
+expect o2 1
+tap LFO
+tap ARP
+expect face 1
+expect o2 0
+tap SEQ
+press ARP
+wait 500
+expect c2 2
+release ARP
+wait 40
+expect face 2
+expect c2 -1
+tap HOME
+# a source stays; an empty place has no node
+turn SELECT -9
+tap ARP
+expect o0 0
+expect c0 -1
+turn SELECT 9
+expect gap 1
+tap ARP
+expect o3 0
+turn SELECT -2
+expect focus 2
+# saved while it is held: as it stays. A slot loaded, the first chains, while it is held: nothing in them is the other way
+expect patchkeep 0
+press ARP
+wait 60
+expect c2 2
+tap GLO
+tapkey w0
+tap SAVE
+wait 200
+expect slot 1
+expect patchchanged 0
+tap GLO
+tapkey w0
+tap OCT+
+wait 100
+expect c2 -1
+expect back 1
+release ARP
+wait 40
+expect o2 0
+expect c2 -1
+expect back 1
+tap HOME
+press ARP
+wait 60
+expect c2 2
+wait 500
+release ARP
+wait 40
+# (held and let go: no change; EDIT still goes back to the patch before the load)
+expect c2 -1
+expect back 1
+tap ARP
+expect o2 1
+expect back 0
+tap ARP
+press ARP
+tap GLO
+tapkey w4
+tap OCT+
+wait 60
+expect n 3
+expect c2 -1
+release ARP
+wait 40
+expect o2 0
+expect c2 -1
+expect fine 1
+expect fails 0
+expect unfree 0

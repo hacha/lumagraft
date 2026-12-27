@@ -21,9 +21,7 @@ expect slotsel 2
 tapkey 8
 turn K1 3
 tapkey 3
-press SEL
-tap ENV
-release SEL
+tap ARP
 expect slotsel 2
 expect n 3
 expect focus 0
@@ -135,9 +133,7 @@ tap GLO
 tap OCT+
 turn SELECT 2
 expect back 1
-press SEL
-tap ENV
-release SEL
+tap ARP
 expect o2 1
 expect back 0
 # SAVE, SAVE saves to the slot in use

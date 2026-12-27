@@ -1,5 +1,5 @@
 # FX: the effects' page. The black keys (b3..b10; the first three: trig.txt) on what goes out, while held. The picture
-# itself has nothing of them in it, a patch neither. ARP is nothing yet
+# itself has nothing of them in it, a patch neither
 wait 300
 expect patchkeep 0
 # a still picture sent out: o2, a shape
@@ -314,12 +314,6 @@ turn ALGO 1
 expect fxsel 4
 expect fxval 3
 tap HOME
-# ARP says it is nothing yet
-expect patchkeep 0
-tap ARP
-shot arp.png
-expect face 0
-expect patchchanged 0
 # a slow screen: the three bands of a picture have the same effects, whatever is pressed meanwhile
 slowlcd 9
 tap FX
