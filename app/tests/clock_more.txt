@@ -1,0 +1,57 @@
+# A MIDI clock: another tempo, the TRS jack, two at once, a save
+wait 300
+midi FA 00 00
+clock 240 20
+expect bpm 1250
+expect beat100 >998
+expect beat100 <1002
+# a little faster, then another tempo altogether: by the count all along
+clock 240 19
+expect bpm >1310
+expect bpm <1321
+expect beat100 >1996
+expect beat100 <2004
+clock 240 25
+expect bpm 1000
+expect beat100 >2996
+expect beat100 <3004
+clock 240 15
+expect bpm >1660
+expect bpm <1672
+expect beat100 >3996
+expect beat100 <4004
+clock 240 20
+expect bpm 1250
+# the jack's too meanwhile: not counted
+midi TRS F8 00 00
+midi TRS F8 00 00
+midi TRS FA 00 00
+midi TRS F8 00 00
+clock 1 14
+clock 239 20
+expect bpm 1250
+expect beat100 >5996
+expect beat100 <6004
+# a save in between: the beat goes on by the count, and it is in the slot with that tempo
+tap SAVE
+clock 24 20
+tap SAVE
+clock 48 20
+expect slots 1
+expect beat100 >6298
+expect beat100 <6302
+tap HOME
+wait 1000
+expect clock 0
+# the jack's, now that it is alone
+midi TRS FA 00 00
+midi TRS F8 00 00
+wait 18
+midi TRS F8 00 00
+expect clock 1
+wait 600
+expect clock 0
+reboot
+wait 300
+expect clock 0
+expect bpm 1250

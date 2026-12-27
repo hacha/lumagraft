@@ -1,0 +1,71 @@
+# A MIDI clock without a start: the beat goes on from where it was; PLAY says where it starts. (press, release and midi
+# take 2 ms here: the clocks around them are 20 ms apart all the same)
+wait 1000
+expect beat100 200
+clock 1 20
+# (120 BPM until now)
+expect beat100 >202
+expect beat100 <206
+clock 47 20
+expect bpm 1250
+expect beat100 >398
+expect beat100 <402
+# half a beat on, tapped: beat 0 there, by whole clocks (within half a one); the tempo stays
+clock 11 20
+clock 1 18
+press PLAY
+clock 1 20
+clock 1 18
+release PLAY
+clock 22 20
+expect beat100 >97
+expect beat100 <103
+expect bpm 1250
+# tapped again in time, a clock late: it is beat 1 there, not another beat 0
+clock 1 18
+press PLAY
+clock 1 20
+clock 1 18
+release PLAY
+clock 21 20
+expect beat100 >193
+expect beat100 <199
+expect bpm 1250
+# a start while it runs: from 0 at its next one
+clock 1 18
+midi FA 00 00
+clock 48 20
+expect beat100 >198
+expect beat100 <202
+# stop: nothing stops
+clock 1 18
+midi FC 00 00
+clock 23 20
+expect beat100 >298
+expect beat100 <302
+# no more clocks: on without a pause, at the last tempo, and it can be turned again
+wait 240
+expect clock 1
+expect beat100 >347
+expect beat100 <353
+wait 240
+expect beat100 >397
+expect beat100 <403
+wait 480
+expect clock 0
+expect bpm 1250
+expect beat100 >497
+expect beat100 <503
+wait 4800
+expect beat100 >1497
+expect beat100 <1503
+press PLAY
+turn SELECT 5
+release PLAY
+wait 40
+expect bpm 1255
+# they come again: on from where it is
+clock 24 20
+expect clock 1
+expect beat100 >1687
+expect beat100 <1698
