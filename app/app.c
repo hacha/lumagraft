@@ -2125,73 +2125,140 @@ static int32_t hint_w(const felucca_font_t *f, const char *s)
     return w;
 }
 
-static void draw_head(void)                  /* y 135..152: the buffer, what is focused (or a word), the tempo, the load */
+/* Which nodes do nothing now, as one that is off takes them out: itself, a branch with the node that takes it. For each
+ * the place of that node (of the outermost), LG_MAX for one that works */
+static void cut_by(const chain_t *c, uint8_t *by)
 {
-    char t[24], *p = t;
+    uint32_t i, k, a;
+    for (i = 0; i < c->n; i++)
+        by[i] = LG_MAX;
+    for (i = c->n; i-- > 0;)
+        if (nodes[c->ix[i]].off && by[i] == LG_MAX) {
+            a = i;
+            if (LG_BINARY(nodes[c->ix[i]].type))
+                stack_at(c, i - 1u, &a);
+            for (k = a; k <= i; k++)
+                by[k] = (uint8_t)i;
+        }
+}
+
+static const char *page_name(void)           /* the page in the knobs' place; the home screen has none */
+{
+    switch (ui.face) {
+    case FACE_LFO: return "LFO";
+    case FACE_SEQ: return "SEQ";
+    case FACE_SLOTS: return "SLOTS";
+    case FACE_SHOW: return "DISPLAY";
+    case FACE_FX: return "FX";
+    default: return 0;
+    }
+}
+
+static int32_t head_tag(int32_t x, const char *s, uint16_t box, uint16_t in, uint16_t c)   /* a word in a box; -> its end */
+{
+    int32_t w = text_w(&FONT_XS, s) + 8;
+    cv_rect(x, 1, w, 16, box);
+    if (in != box)
+        cv_rect(x + 1, 2, w - 2, 14, in);
+    cv_text(x + 4, 2, &FONT_XS, s, c);
+    return x + w;
+}
+
+static void draw_head(void)                  /* y 135..152: the buffer, the page (white), what is focused, what to press
+                                              * (or a word), the tempo. The slots' and the display's pages are about no
+                                              * buffer: without it */
+{
+    char t[24], *p = t, off[24];
     const node_t *n = node_at(ch[ed].focus);
+    const lg_def_t *d = lg_def(pick.mode ? pick.group << 4 | pick.k : n->type);
+    const char *page = page_name(), *name = d->name, *hint = 0;
+    const felucca_font_t *f = &FONT_T;
+    uint16_t hc = C_GRAY;
     uint32_t b = shown();
-    int32_t x;
+    int32_t x = 0, end;
+    int wide = ui.face == FACE_SLOTS || ui.face == FACE_SHOW;   /* (the tempo gives way) */
     cv_begin(240, HEAD_H, C_BLACK);
-    x = text_w(&FONT_XS, BUF_NAME[b]) + 8;
-    cv_rect(3, 1, x, 16, b == sent ? C_HI : C_DIM);   /* filled: this is what goes out */
-    if (b != sent)
-        cv_rect(4, 2, x - 2, 14, C_BLACK);
-    cv_text(7, 2, &FONT_XS, BUF_NAME[b], b == sent ? C_BLACK : C_GRAY);
-    x += 9;
+    if (!wide)                               /* (filled: this is what goes out) */
+        x = head_tag(3, BUF_NAME[b], b == sent ? C_HI : C_DIM, b == sent ? C_HI : C_BLACK, b == sent ? C_BLACK : C_GRAY);
+    if (page && !(ui.msg && x + 17 + text_w(&FONT_XS, page) + hint_w(&FONT_XS, ui.msg) > 239))
+        x = head_tag(x + 3, page, C_WHITE, C_WHITE, C_BLACK);
+    x += 6;
     if (ui.msg) {
         cv_hint(x, 2, &FONT_XS, ui.msg, C_HI);
+        ui_blit(0);
+        return;
+    }
+    put_tenths(&p, bpm10);
+    *p = 0;
+    end = wide ? 239 : 235 - text_w(&FONT_XS, t);
+    if (!wide) {
+        cv_text(end, 2, &FONT_XS, t, C_GRAY);
+        end -= 4;
+    }
+    if (ui.face == FACE_SLOTS) {
+        name = 0;
+        if (sl.ask) {
+            p = off;
+            put_str(&p, "DELETE ");
+            put_uint(&p, sl.sel + 1u);
+            put_str(&p, "?   [OCT-] AGAIN");
+            *p = 0;
+            hint = off;
+            f = &FONT_XS;
+            hc = C_WHITE;
+        } else {
+            hint = sl.sel == SEL_NEW ? "[OCT+] START OVER   [HOME] CLOSE   [GLO] DISPLAY"
+                                     : "[OCT+] LOAD   [SAVE]   [OCT-] DELETE   [GLO] DISPLAY";
+        }
+    } else if (ui.face == FACE_SHOW) {
+        name = 0;
+        hint = "[OCT+] ON / OFF   [GLO] SLOTS   [HOME] CLOSE";
+    } else if (ui.face == FACE_FX) {
+        name = 0;
+        hint = "HOLD A [KEY]   [ALGORITHM] CHOOSE";
+    } else if (pick.mode) {
+        hint = "[OCT+] TAKE IT";
+    } else if (ui.gap) {
+        name = "ADD HERE";
+        hint = "[ALGORITHM] CHOOSE";
     } else {
-        const char *hint = 0;
-        if (ui.face == FACE_SLOTS) {
-            if (sl.ask) {
-                char t[32], *p = t;
-                put_str(&p, "DELETE ");
-                put_uint(&p, sl.sel + 1u);
-                put_str(&p, "?   [OCT-] AGAIN");
-                *p = 0;
-                cv_hint(x, 2, &FONT_XS, t, C_WHITE);
-            } else {
-                cv_hint(x, 3, &FONT_T, sl.sel == SEL_NEW ? "[OCT+] START OVER   [HOME] CLOSE   [GLO] DISPLAY"
-                                                         : "[OCT+] LOAD   [SAVE] SAVE   [OCT-] DELETE   [GLO] DISPLAY", C_GRAY);
+        uint8_t by[LG_MAX];
+        cut_by(&ch[ed], by);
+        if (by[ch[ed].focus] != LG_MAX) {    /* (turning its knobs shows nothing) */
+            p = off;
+            put_str(&p, "OFF");
+            if (by[ch[ed].focus] != ch[ed].focus) {
+                put_str(&p, " BY ");
+                put_str(&p, lg_def(node_at(by[ch[ed].focus])->type)->tag);
             }
-            ui_blit(0);
-            return;
-        }
-        if (ui.face == FACE_SHOW) {
-            cv_hint(x, 3, &FONT_T, "[OCT+] ON / OFF   [GLO] SLOTS   [HOME] CLOSE", C_GRAY);
-            ui_blit(0);
-            return;
-        }
-        if (ui.face == FACE_FX)
-            hint = "HOLD A [KEY], TWICE: STAYS";
-        else if (pick.mode)
-            hint = "[OCT+] TAKE IT";
-        else if (ui.gap)
-            hint = "[ALGORITHM] CHOOSE";
-        else if (ui.face == FACE_SEQ && !ui.tempo)
+            *p = 0;
+            hint = off;
+            f = &FONT_XS;
+            hc = C_HI;
+        } else if (ui.face == FACE_SEQ && !ui.tempo) {
             hint = n->len[ui.target] ? "[OCT+] [OCT-] LENGTH" : "HOLD A [KEY]: A STEP";
-        x = cv_text(x, 2, &FONT_XS, ui.face == FACE_FX ? "FX" : pick.mode ? lg_def(pick.group << 4 | pick.k)->name
-                                    : ui.gap  ? "ADD HERE" : lg_def(n->type)->name, C_WHITE);
-        if (hint && x + 6 + hint_w(&FONT_T, hint) < 174)   /* (the tempo is next) */
-            cv_hint(x + 6, 3, &FONT_T, hint, C_GRAY);
-        else if (!hint && n->off)
-            cv_text(x + 6, 2, &FONT_XS, "OFF", C_HI);
+        }
     }
-    if (!ui.msg) {
-        put_tenths(&p, bpm10);
-        *p = 0;
-        cv_text(235 - text_w(&FONT_XS, t), 2, &FONT_XS, t, C_GRAY);
+    if (name) {                              /* (too long with what follows: its short name) */
+        if (hint && name == d->name && x + text_w(&FONT_XS, name) + 6 + hint_w(f, hint) > end)
+            name = d->tag;
+        x = cv_text(x, 2, &FONT_XS, name, C_WHITE) + 6;
     }
+    if (hint && x + hint_w(f, hint) <= end)
+        cv_hint(x, f == &FONT_T ? 3 : 2, f, hint, hc);
     ui_blit(0);
 }
 
-static void draw_chain(void)                 /* y 153..176: the chain, the focus kept in sight; a line under each branch */
+static void draw_chain(void)                 /* y 153..176: the chain, the focus kept in sight; a line under each branch, one
+                                              * through whatever is off (a branch: all of it) */
 {
     const chain_t *c = &ch[shown()];
     uint32_t n, at = c->focus, ins, plus = LG_MAX + 2u, i, k, s, fxs = ui.face == FACE_FX;   /* fxs: the chain the effects
                                               * are over, only to look at: no focus, no place */
     int32_t x[LG_MAX + 2u], off, w;
+    uint8_t by[LG_MAX];
 #define NODE_AT(i) (&nodes[c->ix[i]])
+    cut_by(c, by);
     ins = fxs ? 0 : pick.mode == PICK_ADD ? pick.group != GR_SOURCE : !pick.mode && ui.gap;   /* a place between the nodes: the
                                               * kind picked, or empty (+) */
     if (ins)
@@ -2215,6 +2282,7 @@ static void draw_chain(void)                 /* y 153..176: the chain, the focus
         const node_t *d = cand || i == plus ? 0 : NODE_AT(i - (ins && i > at));
         const char *tag = i == plus ? "+" : lg_def(cand ? pick.group << 4 | pick.k : d->type)->tag;
         int32_t a = off + x[i], h = 17;
+        int dead = d && by[i - (ins && i > at)] != LG_MAX;
         uint32_t moves = 0;
         w = x[i + 1u] - x[i] - 4;
         if (a + w <= 0 || a >= 240)
@@ -2230,17 +2298,21 @@ static void draw_chain(void)                 /* y 153..176: the chain, the focus
             cv_text(a + 4, 2, &FONT_XS, tag, on ? C_BLACK : C_DIM);
             continue;
         }
-        cv_rect(a, 0, w, h, d->off ? C_BLACK : on ? C_HI : C_LINE);
-        cv_text(a + 4, 2, &FONT_XS, tag, d->off ? C_DIM : on ? C_BLACK : LG_GROUP(d->type) == GR_SOURCE ? C_WHITE : C_AMB);
-        if (d->off) {                        /* off: a line through it */
-            cv_rect(a + 2, h / 2, w - 4, 1, on ? C_HI : C_DIM);
-            if (on)
-                cv_rect(a, h, w, 1, C_HI);
-        }
+        cv_rect(a, 0, w, h, dead ? C_BLACK : on ? C_HI : C_LINE);
+        cv_text(a + 4, 2, &FONT_XS, tag, on ? dead ? C_HI : C_BLACK : dead ? C_DIM : LG_GROUP(d->type) == GR_SOURCE ? C_WHITE
+                                                                                                                 : C_AMB);
+        if (dead && on)
+            cv_rect(a, h, w, 1, C_HI);
         for (k = 0; k < LG_NP; k++)
             moves |= (uint32_t)d->lf[k] | d->len[k];
         if (moves)                           /* a list or an LFO in it */
-            cv_rect(a + w - 4, 1, 3, 3, on ? C_BLACK : C_HI);
+            cv_rect(a + w - 4, 1, 3, 3, dead ? C_DIM : on ? C_BLACK : C_HI);
+    }
+    for (i = 0; i < c->n; i++) {             /* off: one line through all that is out with it */
+        uint32_t p = i + (ins && i >= at), more = i && by[i - 1u] == by[i];
+        int32_t a = off + x[p] + (!more ? 2 : ins && i == at ? 0 : -6);   /* (from the one before; not over a place) */
+        if (by[i] != LG_MAX && !(pick.mode && p == at))
+            cv_rect(a, 8, off + x[p + 1u] - 6 - a, 1, p == at && !pick.mode && !fxs && !ui.gap ? C_HI : C_DIM);
     }
     for (i = 1; i < c->n; i++) {             /* the branches */
         uint32_t deep = LG_BINARY(NODE_AT(i)->type) ? stack_at(c, i, 0) : 0u, p, q;
@@ -2250,7 +2322,7 @@ static void draw_chain(void)                 /* y 153..176: the chain, the focus
         p = s + (ins && s >= at);
         q = i + (ins && i >= at);
         k = !fxs && c->focus >= s && (ins ? c->focus < i : c->focus <= i);   /* (a new node here would be in it) */
-        cv_rect(off + x[p], 16 + (int32_t)deep * 2, x[q + 1u] - x[p] - 4, 1, k ? C_HI : C_GRAY);
+        cv_rect(off + x[p], 16 + (int32_t)deep * 2, x[q + 1u] - x[p] - 4, 1, k ? C_HI : by[i] != LG_MAX ? C_DIM : C_GRAY);
     }
     ui_blit(HEAD_H);
 #undef NODE_AT
@@ -3477,6 +3549,10 @@ static void input(void)
         ui.tempo = 0;
         scr.ui_dirty |= UI_HEAD;
     }
+    if (ui.face >= FACE_SLOTS) {             /* those pages: ALGORITHM chooses there too, as on the others */
+        sel += algo;
+        algo = 0;
+    }
     if (ui.face == FACE_SLOTS) {             /* the slots' page: the chain is out of reach */
         int asked = sl.ask;
         if (asked && (down || sel || kdown)) {   /* (whatever comes answers) */
@@ -3689,7 +3765,7 @@ static void input(void)
         pick_end();
         gap_close();
         ui.face = FACE_KNOBS;
-        scr.ui_dirty |= UI_KNOBS;
+        scr.ui_dirty |= UI_KNOBS | UI_HEAD;
     }
     if (down >> B_REC & 1u) {
         if (sent != ed)
