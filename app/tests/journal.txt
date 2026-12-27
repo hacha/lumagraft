@@ -7,8 +7,7 @@ tap SAVE
 wait 100
 tap GLO
 tap GLO
-tapkey 2
-tap OCT+
+turn K2 1
 wait 100
 tap HOME
 expect slot 2
@@ -167,8 +166,7 @@ expect show 4
 # a change of what is shown
 tap GLO
 tap GLO
-tapkey 0
-tap OCT+
+turn K1 1
 wait 100
 expect show 6
 expect data.0xCF004 1

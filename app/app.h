@@ -45,7 +45,7 @@ void app_say(const char *a, const char *b);   /* a short message on the screen *
  * contrast (its picture's brightest less its darkest, 0..255), flat (1: under 60), brightest, gray (1: no colour), keep
  * (0; remembers the picture), changed (1: it is not the kept one any more);
  * fine (1: every chain is one), fails (chains the engine could not take); pics (pictures made), splash (1: the start's wordmark goes on), show (what goes over the picture: 2 fps + 4
- * load), showsel (the row chosen on that page), over (the rows of the
+ * load), over (the rows of the
  * screen its figures take, over the picture), fx (the effects on now, a bit each: its black key's place, 0..10),
  * fxsel (the knobs'), fxval, fxval2 (K1, K2), freeze (1: it slows down, 2: it stands still), keyhits (pictures that were the first with a free key's press), fxbeat, fxbeats (tenths of a beat, whole ones, what goes out is away
  * from the true beat: RUSH, REVERSE, ROLL), outkeep (0; remembers what goes out, the effects on it), outchanged (1: it is not that any more), outbright

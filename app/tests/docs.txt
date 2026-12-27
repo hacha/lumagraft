@@ -95,11 +95,10 @@ tap GLO
 expect face 5
 wait 60
 shot screen-show.png
-tap OCT+
-tapkey 2
-tap OCT+
+turn K1 1
+turn K2 1
 figures 13400602 1033 300
-wait 100
+wait 190
 tap HOME
 expect face 0
 expect over 36
@@ -107,10 +106,9 @@ wait 100
 shot screen-load.png
 tap GLO
 tap GLO
-tapkey 0
-tap OCT+
-tapkey 2
-tap OCT+
+turn K1 -1
+turn K2 -1
+wait 180
 expect show 0
 tap HOME
 expect face 0

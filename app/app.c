@@ -45,8 +45,8 @@
  *                chains, in no slot (SAVE then opens the page at the empty one). After a load or NEW EDIT goes back to
  *                the patch before it, until something is changed. The tempo stays as it is at both; the FM-1 starts with
  *                the slot used last, and its tempo
- *   GLO again    the second page, what goes over the picture (on this screen alone), ALGORITHM or white keys 1, 2 and OCT+
- *                on or off: the frame rates, and what the two cores' time goes into. GLO goes back to the slots
+ *   GLO again    the second page, what goes over the picture (on this screen alone), a knob each, right on, left off: K1
+ *                the frame rates, K2 what the two cores' time goes into. GLO goes back to the slots
  *   PRESETS      the buffer worked on
  *   REC          sends that buffer out to the camera
  *   MASTER       nothing yet
@@ -1001,7 +1001,6 @@ static void journal_add(uint32_t v, int saving)   /* saving: it may be begun aga
 enum { SAVE_BAD, SAVE_BIG, SAVE_OK };
 static struct {                              /* what the screen shows besides (GLO's second page) */
     uint8_t on;                              /* SHOW_.. */
-    uint8_t sel;                             /* the row chosen there */
     uint8_t keep;                            /* changed: to be written, when the screen has taken its last part (run) */
 } show;
 enum { SHOW_FPS = 2u, SHOW_LOAD = 4u, SHOW_N = 2u };   /* (1 was the tempo's, for a build: it is always there) */
@@ -1105,7 +1104,6 @@ static void slots_boot(void)                 /* a start: the slot used last of t
     show.on = 0;
     if (journal_last(SHOW_MARK) != 0xFFu)
         show.on = (uint8_t)(journal_last(SHOW_MARK) & (SHOW_FPS | SHOW_LOAD));
-    show.sel = 0;
     show.keep = 0;
     while (i > 4u && (j[i - 1u] >= NSLOT || sl.s[j[i - 1u]].copy > 1u))
         i--;                                 /* (deleted since) */
@@ -2350,7 +2348,7 @@ static void draw_head(void)                  /* y 135..152: the buffer, the page
     uint16_t hc = C_GRAY;
     uint32_t b = shown();
     int32_t x = 0, end;
-    int wide = ui.face == FACE_SLOTS || ui.face == FACE_SHOW;   /* (the tempo gives way) */
+    int wide = ui.face == FACE_SLOTS;        /* (the tempo gives way) */
     cv_begin(240, HEAD_H, C_BLACK);
     if (!wide)                               /* (filled: this is what goes out) */
         x = head_tag(3, BUF_NAME[b], b == sent ? C_HI : C_DIM, b == sent ? C_HI : C_BLACK, b == sent ? C_BLACK : C_GRAY);
@@ -2387,7 +2385,7 @@ static void draw_head(void)                  /* y 135..152: the buffer, the page
         }
     } else if (ui.face == FACE_SHOW) {
         name = 0;
-        hint = "[OCT+] ON / OFF   [GLO] SLOTS   [HOME] CLOSE";
+        hint = "[GLO] SLOTS   [HOME] CLOSE";
     } else if (ui.face == FACE_FX) {
         name = 0;
         hint = "HOLD A [KEY]   [ALGORITHM] CHOOSE";
@@ -2661,18 +2659,17 @@ static void draw_slots(void)                 /* a row a slot: what its output ch
     }
 }
 
-static void draw_show(void)                  /* GLO's second page: what the screen shows besides */
+static void draw_show(void)                  /* GLO's second page: what the screen shows besides, a knob each */
 {
     static const char *const NAME[SHOW_N] = {"FPS", "LOAD"};
-    static const char *const WHAT[SHOW_N] = {"FRAMES A SECOND", "WORK OF THE TWO CORES"};
     uint32_t i;
-    cv_rect(0, SLOT_ROW(show.sel), 240, 13, C_HI);
+    cv_text(4, 0, &FONT_T, "OVER THE PICTURE, ON THIS SCREEN ONLY", C_GRAY);
     for (i = 0; i < SHOW_N; i++) {
-        int32_t y = SLOT_ROW(i) - 1;
-        int on = i == show.sel, is = (show.on & SHOW_FPS << i) != 0;
-        cv_text(9, y, &FONT_XS, NAME[i], on ? C_BLACK : C_WHITE);
-        cv_text(50, y + 1, &FONT_T, WHAT[i], on ? C_BLACK : C_GRAY);
-        cv_text(234 - text_w(&FONT_XS, is ? "ON" : "OFF"), y, &FONT_XS, is ? "ON" : "OFF", on ? C_BLACK : is ? C_WHITE : C_DIM);
+        int32_t x = (int32_t)i * 60 + 4;
+        int is = (show.on & SHOW_FPS << i) != 0;
+        cv_text(x, 13, &FONT_XS, NAME[i], C_GRAY);
+        cv_text(x, 29, &FONT_S, is ? "ON" : "OFF", is ? C_WHITE : C_DIM);
+        cv_rect(x, BARS_Y + 1, 52, 2, is ? C_HI : C_LINE);
     }
 }
 
@@ -3712,6 +3709,14 @@ static void knob_turn(uint32_t k, int32_t d, uint32_t keys, int sel)   /* sel: S
         *v = (uint16_t)clamp(*v + d * (i >= 100u ? PACE[0][pace] : 1), FX[fx.sel].k[k].lo, (int32_t)i);
         scr.ui_dirty |= UI_KNOBS;
     }
+    if (ui.face == FACE_SHOW && k < SHOW_N) {    /* right on, left off */
+        uint8_t on = (uint8_t)(d > 0 ? show.on | SHOW_FPS << k : show.on & ~(SHOW_FPS << k));
+        if (on != show.on) {
+            show.on = on;
+            show.keep = 1;
+            scr.ui_dirty |= UI_KNOBS | UI_OVER;
+        }
+    }
     if (pick.mode || ui.gap || AWAY(ui.face))   /* (no knobs on the panel) */
         return;
     if (ui.face == FACE_KINDS)
@@ -3838,10 +3843,6 @@ static void lights(void)
             dim |= (uint32_t)(sl.s[k].copy < 2u) << WK[k];
         dim |= 1u << WK[SEL_NEW];
         keys |= 1u << WK[sl.sel];
-    } else if (ui.face == FACE_SHOW) {
-        for (k = 0; k < SHOW_N; k++)
-            dim |= 1u << WK[k];
-        keys |= 1u << WK[show.sel];
     } else if (ui.face == FACE_FX) {
         for (k = 0; k < FX_N; k++) {
             dim |= 1u << BK[k];
@@ -3990,17 +3991,7 @@ static void input(void)
         kdown = 0;
         down &= 1u << B_LFO | 1u << B_SEQ | 1u << B_ENV | 1u << B_REC | 1u << B_FX;
     } else if (ui.face == FACE_SHOW && !(down & (1u << B_GLO | 1u << B_SAVE))) {   /* what the screen shows */
-        show.sel = (uint8_t)clamp((int32_t)show.sel + sel, 0, (int32_t)SHOW_N - 1);
-        for (k = 0; k < SHOW_N; k++)
-            if (kdown >> WK[k] & 1u)
-                show.sel = (uint8_t)k;
-        if (sel || kdown)
-            scr.ui_dirty |= UI_KNOBS;
-        if (down >> B_OCTUP & 1u) {
-            show.on ^= (uint8_t)(SHOW_FPS << show.sel);
-            show.keep = 1;
-            scr.ui_dirty |= UI_KNOBS | UI_OVER;
-        } else if (down & (1u << B_HOME | 1u << B_EDIT)) {
+        if (down & (1u << B_HOME | 1u << B_EDIT)) {
             ui.face = FACE_KNOBS;
             scr.ui_dirty |= UI_ALL;
         }
@@ -4620,10 +4611,8 @@ int app_expect(const char *what, int *got)
         *got = sl.ask;
     else if (!strcmp(what, "slots"))
         *got = (sl.s[0].copy < 2u) | (sl.s[1].copy < 2u) << 1 | (sl.s[2].copy < 2u) << 2 | (sl.s[3].copy < 2u) << 3;
-    else if (!strcmp(what, "show"))          /* tempo 1 + fps 2 + load 4 */
+    else if (!strcmp(what, "show"))          /* fps 2 + load 4 */
         *got = show.on;
-    else if (!strcmp(what, "showsel"))
-        *got = show.sel + 1;
     else if (!strcmp(what, "fx"))            /* bit: that effect is on (its black key's place) */
         *got = (int)fx.on;
     else if (!strcmp(what, "fxsel"))

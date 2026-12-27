@@ -7,33 +7,42 @@ tap GLO
 expect face 4
 tap GLO
 expect face 5
-expect showsel 1
-# SELECT and the white keys choose, OCT+ turns it on or off
-turn SELECT 1
-expect showsel 2
-turn SELECT 5
-expect showsel 2
-tap OCT+
+# K1 the rates, K2 the load: right on, left off, by one click; more of the same changes nothing
+turn K2 1
 expect show 4
-tapkey 0
-expect showsel 1
+turn K2 3
 expect show 4
-tap OCT+
+turn K1 1
 expect show 6
-tap OCT+
+turn K1 -1
 expect show 4
-tap OCT+
+spin K1 -20
+expect show 4
+spin K1 20
 expect show 6
-# a key with no row
-tapkey 4
-expect showsel 1
-# no key, knob or ALGORITHM reaches the chain from here
+turn K2 -1
+expect show 2
+turn K2 1
+expect show 6
+# nothing else turns them, and nothing reaches the chain from here
 expect v00 200
-turn K1 5
+turn K3 5
+turn K4 -5
 turn ALGO 2
+turn SELECT 2
+tap OCT+
+tap OCT-
+tapkey 0
 tapkey 3
 tapkey 9
+key b0 down
+wait 40
+key b0 up
+expect show 6
+expect focus 0
 expect v00 200
+expect v01 10
+expect v02 80
 expect n 3
 expect pick 0
 expect face 5
@@ -80,7 +89,7 @@ expect slot 1
 expect face 0
 tap GLO
 tap GLO
-tap OCT+
+turn K1 -1
 expect show 4
 reboot
 expect show 4
@@ -94,7 +103,7 @@ expect patchchanged 0
 # the picture itself has nothing of it: a shape stands still, both on or off
 tap GLO
 tap GLO
-tap OCT+
+turn K1 1
 expect show 6
 tap HOME
 turn PRESET 2
@@ -109,10 +118,8 @@ shot show-on.png
 expect changed 0
 tap GLO
 tap GLO
-tapkey 0
-tap OCT+
-tapkey 2
-tap OCT+
+turn K1 -1
+turn K2 -1
 expect show 0
 wait 1200
 expect over 0
@@ -123,9 +130,9 @@ expect mixed 0
 expect unfree 0
 # a screen that takes its time: changed three times before it may be written, the last is kept
 slowlcd 40
-tap OCT+
-tap OCT+
-tap OCT+
+turn K2 1
+turn K2 -1
+turn K2 1
 expect show 4
 wait 500
 slowlcd 0
@@ -138,7 +145,7 @@ expect show 0
 expect slot 1
 tap GLO
 tap GLO
-tap OCT+
+turn K1 1
 wait 100
 expect data.0xCF004 226
 reboot
