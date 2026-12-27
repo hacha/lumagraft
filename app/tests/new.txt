@@ -141,3 +141,74 @@ wait 100
 shot new-own.png
 expect fine 1
 expect fails 0
+# OCT+ on an empty slot is NEW too; the save after it goes there, EDIT goes back to the patch and its slot
+tap GLO
+tapkey 2
+tap OCT-
+tap OCT-
+wait 100
+tapkey 6
+tap OCT-
+tap OCT-
+wait 100
+expect slots 5
+tapkey 0
+tap OCT+
+wait 100
+expect slot 1
+turn K1 3
+expect patchkeep 0
+tap GLO
+tapkey 6
+shot new-empty.png
+tap OCT+
+wait 100
+expect face 0
+expect slot 0
+expect n 3
+expect v00 200
+expect back 1
+expect slots 5
+expect patchchanged 1
+tap EDIT
+wait 100
+expect slot 1
+expect patchchanged 0
+expect back 0
+tap GLO
+tapkey 6
+tap OCT+
+wait 100
+turn K1 2
+tap SAVE
+expect slotsel 4
+tap SAVE
+wait 100
+expect slot 4
+expect slots 13
+# (NEW itself: the first empty one, as ever)
+tap GLO
+tapkey 7
+tap OCT+
+wait 100
+tap SAVE
+expect slotsel 2
+# a delete asked about: OCT+ is a no, and nothing else; gone, OCT+ there starts over
+tapkey 6
+tap OCT-
+expect slotask 1
+tap OCT+
+expect slotask 0
+expect face 4
+expect slots 13
+tap OCT-
+tap OCT-
+wait 100
+expect slots 5
+tap OCT+
+wait 100
+expect face 0
+expect slot 0
+expect n 3
+expect fine 1
+expect fails 0

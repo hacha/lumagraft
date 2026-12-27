@@ -40,10 +40,11 @@
  *                tempo by 0.1, ALGORITHM by 1
  *   GLO, SAVE    the four slots a whole patch is kept in (the four chains, the buffer sent out, the tempo): ALGORITHM or
  *                white keys 1..4 choose one (SELECT too, here and on the other pages that are not about the chain), OCT+
- *                loads it, SAVE saves there, OCT- twice deletes it (any other button in between: no), HOME closes the page. The row
- *                under them, NEW (white key 5): OCT+ starts over from the first chains, in no slot. After a load or NEW
- *                EDIT goes back to the patch before it, until something is changed. The tempo stays as it is at both;
- *                the FM-1 starts with the slot used last, and its tempo
+ *                loads it, SAVE saves there, OCT- twice deletes it (any other button in between: no), HOME closes the
+ *                page. On the row under them, NEW (white key 5), and on an empty slot OCT+ starts over from the first
+ *                chains, in no slot (SAVE then opens the page at the empty one). After a load or NEW EDIT goes back to
+ *                the patch before it, until something is changed. The tempo stays as it is at both; the FM-1 starts with
+ *                the slot used last, and its tempo
  *   GLO again    the second page, what goes over the picture (on this screen alone), ALGORITHM or white keys 1, 2 and OCT+
  *                on or off: the frame rates, and what the two cores' time goes into. GLO goes back to the slots
  *   PRESETS      the buffer worked on
@@ -933,9 +934,12 @@ static void slot_look(uint32_t s)            /* what is in slot s */
         }
 }
 
-static uint32_t slot_free(void)              /* the first empty one, else the first */
+static int slot_empty(uint32_t s) { return s < NSLOT && sl.s[s].copy > 1u; }
+static uint32_t slot_free(void)              /* an empty one: the one chosen last, or the first; none: the first of all */
 {
     uint32_t s;
+    if (slot_empty(sl.sel))
+        return sl.sel;
     for (s = 0; s < NSLOT; s++)
         if (sl.s[s].copy > 1u)
             return s;
@@ -1297,11 +1301,7 @@ static void patch_new(void)                  /* another patch in the chains: the
 static void slots_load(void)                 /* the page's OCT+ */
 {
     int r = slot_load(sl.sel);
-    if (r == LOAD_NONE) {
-        slot_word("SLOT ", sl.sel, " IS EMPTY");
-        return;
-    }
-    if (r == LOAD_BAD) {
+    if (r == LOAD_BAD || r == LOAD_NONE) {   /* (an empty one does not come here: slots_new) */
         slot_word("SLOT ", sl.sel, " IS DAMAGED");
         return;
     }
@@ -1319,8 +1319,8 @@ static void slots_load(void)                 /* the page's OCT+ */
         slot_word("LOADED ", sl.sel, "    [EDIT] GOES BACK");
 }
 
-static void slots_new(void)                  /* OCT+ on NEW: the first chains, o0 sent out, no slot (so that a save does
-                                              * not go over the last one) */
+static void slots_new(void)                  /* OCT+ on NEW, or on an empty slot: the first chains, o0 sent out, no slot
+                                              * (so that a save does not go over the last one) */
 {
     uint32_t b;
     back.len = patch_pack(back.im);
@@ -2381,8 +2381,9 @@ static void draw_head(void)                  /* y 135..152: the buffer, the page
             f = &FONT_XS;
             hc = C_WHITE;
         } else {
-            hint = sl.sel == SEL_NEW ? "[OCT+] START OVER   [HOME] CLOSE   [GLO] DISPLAY"
-                                     : "[OCT+] LOAD   [SAVE]   [OCT-] DELETE   [GLO] DISPLAY";
+            hint = sl.sel == SEL_NEW      ? "[OCT+] START OVER   [HOME] CLOSE   [GLO] DISPLAY"
+                   : slot_empty(sl.sel) ? "[OCT+] START OVER   [SAVE]   [GLO] DISPLAY"
+                                        : "[OCT+] LOAD   [SAVE]   [OCT-] DELETE   [GLO] DISPLAY";
         }
     } else if (ui.face == FACE_SHOW) {
         name = 0;
@@ -3962,7 +3963,7 @@ static void input(void)
             ;                                /* (no: that, and nothing else) */
         } else if (sl.sel == SEL_NEW && down & (1u << B_SAVE | 1u << B_OCTDN)) {
             say("CHOOSE A SLOT FIRST");
-        } else if (sl.sel == SEL_NEW && down >> B_OCTUP & 1u) {
+        } else if ((sl.sel == SEL_NEW || slot_empty(sl.sel)) && down >> B_OCTUP & 1u) {
             slots_new();
         } else if (down >> B_SAVE & 1u) {
             sl.job = JOB_SAVE;               /* (when the screen has taken its last part: run) */
@@ -4313,6 +4314,7 @@ void app_init(void)
     oct.on = 0;
     sl.job = JOB_NONE;
     sl.ask = 0;
+    sl.sel = 0;
     slots_boot();
     over_h = 0;                              /* (from the first second's figures on) */
     intro.on = 0;

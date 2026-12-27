@@ -5,10 +5,7 @@ expect slots 0
 tap GLO
 expect face 4
 expect slotsel 1
-# an empty slot: nothing happens
-tap OCT+
-expect face 4
-expect n 3
+# (an empty slot: OCT+ is NEW there: new.txt)
 # ALGORITHM, SELECT and white keys 1..4 choose; nothing on the page reaches the chain
 turn ALGO 9
 expect slotsel 5
