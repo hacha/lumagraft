@@ -3,7 +3,8 @@
  * Synthesthetic contributors. Modified by hacha (#included by engine/jpeg.c): the MCU workspace in the
  * vjpeg_t (one encoder per core), and vjpeg_head / vjpeg_row2: a zoom-2 frame (a palette's, or a brightness and a
  * colour plane) in rows of MCUs with a restart marker between rows (DRI), so the rows can be encoded apart and joined
- * in order. */
+ * in order. With VJ_HEAD_ONLY, as jpeg.c has it, only the tables and the headers are there: the blocks are coded by
+ * jpeg.c, to the same bits; the rest is what those are measured against. */
 /* vjpeg: a baseline JPEG encoder for the FM-1's video core, integers only (no float, no 64-bit division,
  * as the chip's rules in docs/upstream-dinghy/RULES.md). Input: an 8-bit indexed frame (one byte a pixel) and
  * a 256-entry palette already converted to Y Cb Cr (vjpeg_lut_from_rgb), or a 16-bit RGB565 frame; output: a
@@ -50,7 +51,9 @@ typedef struct {
     uint8_t overflow;
     uint8_t qt[2][64];           /* quantisation tables, zigzag order (as written in DQT) */
     uint16_t recip[2][64];       /* 65536 / (8 q), natural order, for the quantiser */
+#ifndef VJ_HEAD_ONLY
     int32_t ws_y[4][64], ws_cb[64], ws_cr[64], ws_q[64];   /* the MCU workspace (this encoder's own) */
+#endif
 } vjpeg_t;
 
 #define VJ_CONST_BITS 13
@@ -67,6 +70,12 @@ typedef struct {
 #define VJ_F_2_053 16819  /* FIX(2.053119869) */
 #define VJ_F_2_562 20995  /* FIX(2.562915447) */
 #define VJ_F_3_072 25172  /* FIX(3.072711026) */
+#define VJ_F2_A 15136     /* 2 F_0_541 + F_0_765 */
+#define VJ_F2_B 6271      /* F_1_847 - 2 F_0_541 */
+#define VJ_F2_S7 4176     /* F_0_899 + F_1_961 - 2 F_1_175 */
+#define VJ_F2_S5 4925     /* F_2_562 + F_0_390 - 2 F_1_175 */
+#define VJ_F2_S3 17798    /* F_2_562 + F_1_961 - 2 F_1_175 */
+#define VJ_F2_S1 8697     /* 2 F_1_175 - F_0_899 - F_0_390 */
 #define VJ_DESCALE(x, n) (((x) + (1 << ((n) - 1))) >> (n))
 
 /* the palette: JFIF (BT.601 full range) Y Cb Cr from 8-bit RGB, integers */
@@ -130,6 +139,7 @@ static void vj_flush(vjpeg_t *j)
         vj_bits(j, 0x7Fu, 8u - j->nbits);                   /* pad with ones */
 }
 
+#ifndef VJ_HEAD_ONLY
 /* ---- the DCT (IJG jfdctint), in place on 64 int32 in natural order; output = 8 x DCT ---- */
 static void vj_fdct(int32_t *d)
 {
@@ -186,12 +196,6 @@ static void vj_fdct(int32_t *d)
  * the same sums as vj_fdct, bit for bit, with the equal halves folded into four distinct inputs a b c e per
  * line: four row transforms (the odd rows copies) and eight column transforms, about a quarter of the work,
  * and the fourth coefficient of every line is zero */
-#define VJ_F2_A 15136     /* 2 F_0_541 + F_0_765 */
-#define VJ_F2_B 6271      /* F_1_847 - 2 F_0_541 */
-#define VJ_F2_S7 4176     /* F_0_899 + F_1_961 - 2 F_1_175 */
-#define VJ_F2_S5 4925     /* F_2_562 + F_0_390 - 2 F_1_175 */
-#define VJ_F2_S3 17798    /* F_2_562 + F_1_961 - 2 F_1_175 */
-#define VJ_F2_S1 8697     /* 2 F_1_175 - F_0_899 - F_0_390 */
 static void vj_fdct2(int32_t *d)
 {
     int32_t a, b, c, e, s, t10, t13, dae, dbc, *p;
@@ -321,6 +325,7 @@ static void vj_block(vjpeg_t *j, int32_t *d, uint32_t comp, const uint32_t *dc_t
     }
 }
 
+#endif
 /* ---- the headers ---- */
 static void vj_quant_tables(vjpeg_t *j, uint32_t quality)
 {
@@ -391,6 +396,7 @@ static void vj_headers(vjpeg_t *j, uint32_t w, uint32_t h, uint32_t ri)   /* ri:
     vj_byte(j, 0); vj_byte(j, 63); vj_byte(j, 0);
 }
 
+#ifndef VJ_HEAD_ONLY
 /* ---- the frame ---- */
 static int32_t vjpeg_encode(const vjpeg_src_t *src, uint32_t quality, uint8_t *out, uint32_t cap)
 {
@@ -535,6 +541,7 @@ static int32_t vjpeg_encode(const vjpeg_src_t *src, uint32_t quality, uint8_t *o
     return j->overflow ? -1 : (int32_t)j->pos;
 }
 
+#endif
 /* ---- the frame in rows (hacha) ----
  * vjpeg_head: the quantisation tables for quality, then the headers of a (src->w * 2) x (src->h * 2) frame with a
  * restart interval of one MCU row; -> bytes (-1: over cap). vjpeg_row2: MCU row `row` of that frame (a palette frame
@@ -551,6 +558,7 @@ static int32_t vjpeg_head(vjpeg_t *j, const vjpeg_src_t *src, uint32_t quality, 
     return j->overflow ? -1 : (int32_t)j->pos;
 }
 
+#ifndef VJ_HEAD_ONLY
 static int32_t vjpeg_row2(vjpeg_t *j, const vjpeg_src_t *src, uint32_t row, uint8_t *out, uint32_t cap)
 {
     int32_t (*y)[64] = j->ws_y, *cb = j->ws_cb, *cr = j->ws_cr;
@@ -593,3 +601,4 @@ static int32_t vjpeg_row2(vjpeg_t *j, const vjpeg_src_t *src, uint32_t row, uint
     vj_flush(j);
     return j->overflow ? -1 : (int32_t)j->pos;
 }
+#endif
