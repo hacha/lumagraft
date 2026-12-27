@@ -4605,6 +4605,7 @@ static void run(void)                        /* every pass of the main loop: the
     if (show.keep && !scr.left && lcd_free()) {
         show.keep = 0;
         journal_add(SHOW_MARK | show.on, 1);
+        ck.ms = plat_ms();
     }
     if (sl.job && !scr.left && lcd_free()) { /* (a picture half sent would stand there all the while) */
         uint32_t job = sl.job;
@@ -4613,6 +4614,7 @@ static void run(void)                        /* every pass of the main loop: the
             slots_save((uint8_t *)band_px);
         else
             slots_delete();
+        ck.ms = plat_ms();                   /* (the clocks the computer held back meanwhile come only now: not lost) */
     }
     now3 = plat_ms() * 3u;                   /* (thirds of a millisecond: 100 a picture) */
     if (now3 - pic_t3 >= 100u) {
