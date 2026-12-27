@@ -1,5 +1,5 @@
-# FX: the effects' page. The black keys (b0..b10) on what goes out: while held, or staying after two quick presses. The
-# picture itself has nothing of them in it (SMEAR apart), a patch neither. ENV is a node off and on, ARP nothing yet
+# FX: the effects' page. The black keys (b3..b10; the first three: trig.txt) on what goes out, while held. The picture
+# itself has nothing of them in it, a patch neither. ARP is nothing yet
 wait 300
 expect patchkeep 0
 # a still picture sent out: o2, a shape
@@ -12,42 +12,22 @@ expect outkeep 0
 tap FX
 expect face 6
 expect fx 0
+expect fxsel 3
 # each of those on the way out: another picture goes out while its key is held, the buffer's own stays, and let go it is back
-key b0 down
+key b3 down
 wait 60
-expect fx 1
+expect fx 8
 expect outchanged 1
 expect outbright 0
 expect changed 0
-key b0 up
+turn K1 -50
+wait 60
+expect fxval 50
+expect outbright 127
+key b3 up
 wait 60
 expect fx 0
 expect outchanged 0
-key b7 down
-wait 200
-expect fx 128
-expect outchanged 1
-expect changed 0
-key b7 up
-key b8 down
-wait 60
-expect fx 256
-# (a shape in the middle is its own mirror from left to right: not from top to bottom)
-expect outchanged 1
-turn K1 -2
-wait 60
-expect fxval 0
-expect outchanged 0
-turn K1 1
-wait 60
-expect outchanged 1
-expect changed 0
-key b8 up
-key b9 down
-wait 60
-expect fx 512
-expect outchanged 1
-key b9 up
 key b10 down
 wait 60
 expect fx 1024
@@ -56,111 +36,83 @@ expect changed 0
 key b10 up
 wait 60
 expect outchanged 0
-# STROBE in time: a flash each beat, half of it long, from where PLAY says it begins
-key b1 down
-expect fxsel 1
+# STROBE in time: a flash each beat, half of it long, from where PLAY says it begins; white, or black
+key b4 down
+expect fxsel 4
 turn K1 -3
-expect fxval 0
+expect fxval 1
+expect fxval2 0
 tap PLAY
 wait 60
 expect outbright 255
 expect outchanged 1
 wait 250
 expect outchanged 0
+spin K2 3
+expect fxval2 1
 wait 250
 expect outchanged 1
-key b1 up
+expect outbright 0
+wait 250
+expect outchanged 0
+turn K2 -1
+expect fxval2 0
+key b4 up
 wait 60
 expect outchanged 0
-# the third key is free
-tapkey b2
-expect fx 0
-expect fxsel 1
-# twice quickly: it stays, over the other pages and a load; one more press takes it off, at once
-tapkey b8
-tapkey b8
-expect fx 256
-expect fxkept 256
-tap HOME
-expect face 0
-wait 400
-expect fx 256
-expect outchanged 1
-tapkey b1
-expect face 3
-expect fx 256
-tap FX
-key b8 down
-wait 60
-expect fx 0
-expect fxkept 0
-expect outchanged 0
-key b8 up
-expect fx 0
-# (that press is not the first of two)
-tapkey b8
-expect fxkept 0
-wait 400
-# twice slowly: no
-tapkey b8
-wait 300
-tapkey b8
-expect fxkept 0
-# BLACK and STROBE are played like that: they never stay
-tapkey b0
-tapkey b0
-tapkey b0
-tapkey b1
-tapkey b1
-expect fxkept 0
+# none stays: pressed twice quickly, it goes when it is let go
+tapkey b10
+tapkey b10
 expect fx 0
 # more than one at a time; a key held over the page's end is on until it is let go
-key b9 down
+key b3 down
 key b10 down
 wait 40
-expect fx 1536
+expect fx 1032
 key b10 up
 wait 40
-expect fx 512
+expect fx 8
 tap FX
 expect face 0
-expect fx 512
-key b9 up
+expect fx 8
+key b3 up
 wait 40
 expect fx 0
 expect outchanged 0
-# SELECT: K1 for another one, unheard, the free key passed over
+# ALGORITHM, or SELECT: the knobs for another one, unheard
 tap FX
-turn SELECT -20
-expect fxsel 0
-turn SELECT 1
-expect fxsel 1
-turn SELECT 1
+turn ALGO -20
 expect fxsel 3
-turn SELECT -1
-expect fxsel 1
-turn SELECT 20
+turn ALGO 1
+expect fxsel 4
+turn SELECT 1
+expect fxsel 5
+turn ALGO 20
 expect fxsel 10
 spin K1 -200
 expect fxval 1
 spin K1 200
 expect fxval 100
+turn K1 -40
 expect fx 0
-# FREEZE has none
-turn SELECT -7
-expect fxsel 3
+# FREEZE has none; no other but STROBE has a second
+turn ALGO -5
+expect fxsel 5
 turn K1 5
+turn K2 5
 expect fxval 0
+expect fxval2 0
+turn ALGO 1
+turn K2 5
+expect fxval2 0
 # nothing here reaches the chain
 expect n 1
-turn ALGO 2
 tapkey w3
 tapkey w9
 tap OCT+
 tap OCT-
 tap EDIT
-tap ENV
-turn K2 5
+turn K3 5
 expect n 1
 expect pick 0
 expect gap 0
@@ -177,23 +129,22 @@ expect patchchanged 0
 tap FX
 wait 100
 expect outkeep 0
-key b3 down
+key b5 down
 wait 40
 expect outkeep 0
 wait 300
 expect outchanged 0
-key b9 down
+key b10 down
 wait 60
 expect outchanged 1
-key b9 up
+key b10 up
 wait 60
 expect outchanged 0
-key b3 up
+key b5 up
 wait 60
 expect outchanged 1
-# it stays: another buffer sent out, another patch in the chains, and still the same picture; then theirs
-tapkey b3
-tapkey b3
+# held: another buffer sent out, another patch in the chains, and still the same picture; then theirs
+key b5 down
 wait 60
 expect outkeep 0
 tap HOME
@@ -214,51 +165,122 @@ wait 100
 expect out 0
 expect outchanged 0
 expect fine 1
-tap FX
-tapkey b3
+key b5 up
 expect fx 0
 wait 60
 expect outchanged 1
-tap HOME
 wait 60
 expect patchchanged 0
 # RUSH and REVERSE: the time of what goes out, back on the beat when let go
 tap FX
 expect fxbeat 0
-key b5 down
+key b7 down
 wait 1000
 # (120 to the minute: 2 beats a second, 3 times as many more)
 expect fxbeat 60
-key b5 up
+key b7 up
 wait 60
 expect fxbeat 0
-key b4 down
-wait 1000
+key b6 down
+wait 985
 # (backwards: 2 beats a second the other way)
 expect fxbeat -40
-key b5 down
+key b7 down
 wait 500
 # (both: 4 times as fast, backwards)
 expect fxbeat -90
-key b4 up
-key b5 up
+key b6 up
+key b7 up
 wait 60
+expect fxbeat 0
+# ROLL: on each line of the grid (1/8: half a beat, 250 ms) back to where the press was, here just after one
+wait 1000
+turn ALGO 1
+expect fxsel 8
+expect fxval 2
+tap PLAY
+expect bpm 1200
+wait 1
+key b8 down
+wait 100
+expect fxbeat 0
+wait 160
+expect fxbeat -4
+wait 250
+expect fxbeat -9
+wait 1000
+expect fxbeat -29
+key b8 up
+wait 60
+expect fxbeat 0
+# (four times as long, 1/2: 1 s)
+turn K1 -5
+expect fxval 0
+wait 2000
+tap PLAY
+key b8 down
+wait 800
+expect fxbeat 0
+wait 200
+expect fxbeat -18
+key b8 up
+wait 60
+expect fxbeat 0
+turn K1 2
+expect fxval 2
+# the movement goes back with it: the osc's (0.318 a second), in thousandths, and goes on from there let go
+wait 2000
+tap PLAY
+expect p0 421
+key b8 down
+wait 100
+expect p0 453
+wait 1000
+expect p0 487
+wait 1000
+expect p0 487
+key b8 up
+wait 1000
+expect p0 805
+wait 1500
+# STUTTER: a new picture on each line only (1/8), the last one meanwhile
+wait 1200
+tap PLAY
+key b9 down
+expect fxsel 9
+expect fxval 2
+wait 60
+expect outkeep 0
+wait 60
+expect outchanged 0
+wait 100
+expect outchanged 1
+expect outkeep 0
+wait 130
+expect outchanged 0
+wait 100
+expect outchanged 1
+# (its time goes on)
+expect fxbeat 0
+# with ROLL, and with FREEZE over both
+key b8 down
+wait 1000
+key b5 down
+wait 60
+expect outkeep 0
+wait 700
+expect outchanged 0
+key b5 up
+key b8 up
+key b9 up
+wait 100
+expect outchanged 1
 expect fxbeat 0
 tap HOME
 expect fails 0
-# SMEAR: trails, and a clean picture as soon as it is let go
+# another buffer worked on: the page shows the one sent out, and goes back
 turn PRESET 2
 tap REC
-wait 100
-expect keep 0
-tap FX
-key b6 down
-wait 300
-expect changed 1
-key b6 up
-wait 100
-expect changed 0
-# another buffer worked on: the page shows the one sent out, and goes back
 turn PRESET -1
 expect face 0
 expect buf 1
@@ -281,28 +303,21 @@ tap GLO
 tap FX
 expect face 6
 tap HOME
-# not kept over a restart, nor in a slot
+# not kept over a restart
 tap FX
-tapkey b8
-tapkey b8
-expect fxkept 256
+key b4 down
+turn K1 1
+expect fxval 2
+key b4 up
 reboot
 expect fx 0
-expect fxkept 0
-# ENV: a node off and on, not a source; ARP says it is nothing yet
-turn SELECT 9
-turn SELECT -1
+tap FX
+turn ALGO 1
+expect fxsel 4
+expect fxval 3
+tap HOME
+# ARP says it is nothing yet
 expect patchkeep 0
-expect o2 0
-tap ENV
-expect o2 1
-expect patchchanged 1
-tap ENV
-expect patchchanged 0
-turn SELECT -9
-expect patchkeep 0
-tap ENV
-expect o0 0
 tap ARP
 shot arp.png
 expect face 0
@@ -310,18 +325,18 @@ expect patchchanged 0
 # a slow screen: the three bands of a picture have the same effects, whatever is pressed meanwhile
 slowlcd 9
 tap FX
-tapkey b8
+tapkey b10
 wait 7
-tapkey b8
+tapkey b10
 wait 13
-tapkey b9
+tapkey b3
 key b10 down
 wait 500
-key b7 down
+key b9 down
 wait 500
-key b7 up
+key b9 up
 key b10 up
-tapkey b8
+tapkey b4
 wait 300
 expect mixed 0
 expect lcdbehind 0

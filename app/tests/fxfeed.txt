@@ -26,50 +26,32 @@ wait 200
 expect changed 0
 shot feed.png
 tap FX
-key b0 down
+key b3 down
 wait 230
 expect outchanged 1
-key b0 up
+key b3 up
 expect changed 0
-key b1 down
+key b4 down
 wait 230
-key b1 up
-expect changed 0
-key b7 down
-wait 230
-key b7 up
-expect changed 0
-key b8 down
-wait 230
-expect outchanged 1
-key b8 up
-expect changed 0
-key b9 down
-wait 230
-expect outchanged 1
-key b9 up
+key b4 up
 expect changed 0
 key b10 down
 wait 230
 expect outchanged 1
 key b10 up
 expect changed 0
-# FREEZE too: it comes back where it was
-key b3 down
+# FREEZE too: it comes back where it was; and STUTTER, drawing now and then
+key b5 down
 wait 230
-key b3 up
+key b5 up
 expect changed 0
 wait 60
 expect changed 0
 expect outchanged 0
-# SMEAR is worked into the picture: it goes round, and fades there
-key b6 down
-wait 230
-key b6 up
+key b9 down
+wait 700
+key b9 up
 wait 60
-expect changed 1
-shot feed-smear.png
-wait 6000
 expect changed 0
 expect fails 0
 expect mixed 0

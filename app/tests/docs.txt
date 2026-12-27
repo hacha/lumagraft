@@ -150,16 +150,13 @@ expect flat 0
 shot screen-feedback.png
 expect fine 1
 expect fails 0
-# FX: an effect held, another that stays
+# FX: an effect held
 tap FX
-tapkey b10
-tapkey b10
-key b8 down
+key b10 down
 wait 120
 expect face 6
-expect fx 1280
+expect fx 1024
 shot screen-fx.png
-key b8 up
-tapkey b10
+key b10 up
 expect fx 0
 tap HOME

@@ -35,7 +35,8 @@ void app_say(const char *a, const char *b);   /* a short message on the screen *
  * about), undos, bpm (tenths);
  * slot (in use, 1..4; 0 none), slotsel (chosen on the page; 5: NEW), slotask (1: OCT- again deletes it), slots (bit s: slot s + 1 has a patch), back (1: EDIT goes
  * back to the patch before the load), patchkeep (0; remembers the whole patch), patchchanged (1: it is another now);
- * tI node I's kind (engine/lg.h: group * 16 + place), oI (1: it is off), vIK its knob K (e.g. v21, v120; in its
+ * tI node I's kind (engine/lg.h: group * 16 + place), oI (1: it is off), pI how far it has moved
+ * (thousandths of its cycle), vIK its knob K (e.g. v21, v120; in its
  * units, engine/chain.c: freq 60.0 is 600), lIK that knob's list's length, sIK and hIK its smooth and
  * offset (hundredths), qIKSS its step SS from 01 (q0003: node 0,
  * knob 0, step 3), xIK where the knob is this moment (list and LFO in), fIK its LFO's form, rIK rate, aIK and bIK its
@@ -44,9 +45,9 @@ void app_say(const char *a, const char *b);   /* a short message on the screen *
  * (0; remembers the picture), changed (1: it is not the kept one any more);
  * fine (1: every chain is one), fails (chains the engine could not take); pics (pictures made), splash (1: the start's wordmark goes on), show (what goes over the picture: 2 fps + 4
  * load), showsel (the row chosen on that page), over (the rows of the
- * screen its figures take, over the picture), fx (the effects on now, a bit each: its black key's place, 0..10), fxkept
- * (those that stay), fxsel (K1's), fxval (K1), fxbeat (tenths of a beat RUSH and REVERSE have what goes out away from the
- * true beat), outkeep (0; remembers what goes out, the effects on it), outchanged (1: it is not that any more), outbright
+ * screen its figures take, over the picture), fx (the effects on now, a bit each: its black key's place, 0..10),
+ * fxsel (the knobs'), fxval, fxval2 (K1, K2), fxbeat (tenths of a beat what goes out is away from the true beat: RUSH,
+ * REVERSE, ROLL), outkeep (0; remembers what goes out, the effects on it), outchanged (1: it is not that any more), outbright
  * (its brightest), unfree (1: the load's count went wrong once),  vframes (1 once a frame
  * went to the camera), vover (frames too big for it), vlost (in a row, up to now), vq (the JPEG's quality), uidirty
  * (panel rows waiting), lcdbehind (1: the screen more than a picture behind), mixed (bands sent that were not of the
