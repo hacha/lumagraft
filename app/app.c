@@ -521,16 +521,16 @@ static float list_at(const node_t *n, uint32_t k, uint32_t *at)
 }
 
 /* ------------------------------------------------------------------- slots --- */
-/* A patch in bytes: the buffer worked on, the one sent out, the tempo (tenths, low byte first), then each chain:
- * its length, its focus, its nodes: kind, a byte of bits (0: off, 1..2: its
- * key, 3: its knobs have keys), id (low byte first), the knobs it has (two bytes each, in units), a byte of
- * bits (0..3: that knob has an LFO, 4..7: a list), then those: form, rate, FROM, TO (two bytes each); length, fast,
- * smooth, ease, offset and the steps (a byte up to 63 units from the knob, else two); the knobs' keys (a byte, as in the
- * node) and those knobs' TO (two bytes, how far) and DECAY (a byte). The kinds' numbers, the knobs'
- * units and the orders of the forms, rates, fasts and eases are in the slots: new ones go at an end, or SLOT_VER goes
- * up. Version 6 had an attack and a release for each key (after the tempo, hundredths of a second, two bytes each) and
- * no DECAY, and TO was the value itself. Version 5 had no keys, version 4 had one kind more (kind_now), version 3 smooth and offset in twentieths too, version 2 some knobs in
- * other units. Version 1 had places 0..127: all four knobs a byte each, depth for FROM and TO, a byte a step */
+/* A patch in bytes: the buffer worked on, the one sent out, the tempo (tenths, low byte first), then each chain: its
+ * length, its focus, its nodes: kind, a byte of bits (0: off, 1..2: its key, 3: its knobs have keys), id (low byte
+ * first), the knobs it has (two bytes each, in units), a byte of bits (0..3: that knob has an LFO, 4..7: a list), then
+ * those: form, rate, FROM, TO (two bytes each); length, fast, smooth, ease, offset and the steps (a byte up to 63 units
+ * from the knob, else two); the knobs' keys (a byte, as in the node) and those knobs' TO (two bytes, how far) and DECAY
+ * (a byte). The kinds' numbers, the knobs' units and the orders of the forms, rates, fasts and eases are in the slots:
+ * new ones go at an end, or SLOT_VER goes up. Version 6 had an attack and a release for each key (after the tempo,
+ * hundredths of a second, two bytes each) and no DECAY, and TO was the value itself. Version 5 had no keys, version 4
+ * had one kind more (kind_now), version 3 smooth and offset in twentieths too, version 2 some knobs in other units.
+ * Version 1 had places 0..127: all four knobs a byte each, depth for FROM and TO, a byte a step */
 static uint8_t *put16(uint8_t *p, int32_t v)
 {
     *p++ = (uint8_t)v;
