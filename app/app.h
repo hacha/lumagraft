@@ -40,8 +40,8 @@ void app_say(const char *a, const char *b);   /* a short message on the screen *
  * units, engine/chain.c: freq 60.0 is 600), lIK that knob's list's length, sIK and hIK its smooth and
  * offset (hundredths), qIKSS its step SS from 01 (q0003: node 0,
  * knob 0, step 3), xIK where the knob is this moment (list and LFO in), fIK its LFO's form, rIK rate, aIK and bIK its
- * FROM and TO, kIK its free key, eIK its TO (how far, in units), dIK its DECAY (fiftieths of a
- * second), mIK how far it is there (0 not at all, 1 on the way back, 2 there);
+ * FROM and TO, kIK its free key, eIK its TO (how far, in units), dIK its DECAY (hundredths of
+ * a second), mIK how far it is there (0 not at all, 1 on the way back, 2 there);
  * contrast (its picture's brightest less its darkest, 0..255), flat (1: under 60), brightest, gray (1: no colour), keep
  * (0; remembers the picture), changed (1: it is not the kept one any more);
  * fine (1: every chain is one), fails (chains the engine could not take); pics (pictures made), splash (1: the start's wordmark goes on), show (what goes over the picture: 2 fps + 4

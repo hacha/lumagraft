@@ -1,5 +1,5 @@
 # The free keys OP1, OP2, OP3 (b0, b1, b2) and the ENV page: a knob goes as far as TO says while its key is held, and back in
-# DECAY; a node is on. eIK: how far, dIK: DECAY (fiftieths of a second), mIK: 2 there, 1 on the way back, 0 not at all
+# DECAY; a node is on. eIK: how far, dIK: DECAY (hundredths of a second), mIK: 2 there, 1 on the way back, 0 not at all
 wait 300
 turn SELECT 9
 tapkey b1
@@ -70,9 +70,9 @@ expect x32 10
 spin K4 40
 expect e32 30
 # DECAY: K2; 0 at once, 4 s at most
-expect d32 10
+expect d32 20
 spin K2 999
-expect d32 200
+expect d32 400
 key b0 down
 wait 40
 expect m32 2
@@ -90,8 +90,12 @@ expect d32 0
 wait 40
 expect m32 0
 expect x32 10
-turn K2 10
-expect d32 10
+turn K2 1
+expect d32 1
+spin K2 20
+expect d32 21
+turn K2 -1
+expect d32 20
 # K1 is the same choice, unheard; OCT- takes the key off, and never cuts the node; TO is remembered
 turn K1 1
 expect k32 2
@@ -186,17 +190,22 @@ key w0 up
 tap LFO
 turn K1 4
 expect f00 4
-turn K2 -1
-expect r00 3
+turn K2 -2
+expect r00 2
 turn K3 -99
 turn K4 -99
 spin K3 -9999
 spin K4 -9999
 spin K3 251
 spin K4 351
-wait 200
+# (the beat starts at PLAY: the LFO's square has half of each)
+wait 2200
+tap PLAY
+wait 60
+expect x00 451
+wait 250
 expect x00 351
-wait 500
+wait 250
 expect x00 451
 tap ENV
 expect target 0
@@ -206,13 +215,15 @@ spin K4 -9999
 spin K4 400
 wait 400
 expect e00 199
+wait 2200
 key b2 down
-wait 100
-expect x00 550
-wait 500
+tap PLAY
+wait 60
 expect x00 650
-wait 500
+wait 250
 expect x00 550
+wait 250
+expect x00 650
 key b2 up
 wait 400
 expect f00 4
@@ -248,9 +259,9 @@ turn ALGO -9
 turn ALGO 1
 expect target 1
 tapkey b0
-expect d01 10
-spin K2 90
-expect d01 100
+expect d01 20
+spin K2 279
+expect d01 299
 turn PRESET 1
 expect buf 1
 turn K1 1
@@ -274,7 +285,7 @@ key b0 up
 wait 500
 expect m32 0
 expect m01 1
-wait 1700
+wait 2700
 expect m01 0
 # pressed and let go between two pictures: one picture has it
 expect keyhits 19
@@ -296,7 +307,7 @@ tap GLO
 tap SAVE
 wait 200
 expect patchchanged 0
-expect data.0xB7004 7
+expect data.0xB7004 8
 reboot
 wait 200
 expect patchchanged 0
@@ -304,14 +315,14 @@ expect slot 1
 expect buf 0
 expect k32 1
 expect e32 30
-expect d32 10
+expect d32 20
 expect y3 2
 expect o3 1
 expect k00 3
 expect e00 199
 expect k01 1
-expect d01 100
-expect d00 10
+expect d01 299
+expect d00 20
 # DECAY is in the patch
 tap HOME
 turn K1 1
@@ -349,8 +360,8 @@ wait 100
 expect n 3
 expect k00 0
 expect k01 0
-expect d00 10
-expect d01 10
+expect d00 20
+expect d01 20
 tap FX
 key b0 down
 wait 60

@@ -57,13 +57,13 @@ expect v01 7
 expect v02 30
 turn PRESET -3
 expect buf 0
-# saved again it is a version 7 save, in the other copy, and it reads the same
+# saved again it is a version 8 save, in the other copy, and it reads the same
 expect data.0xB7004 1
 expect patchkeep 0
 tap SAVE
 tap SAVE
 wait 100
-expect data.0xBA004 7
+expect data.0xBA004 8
 reboot
 wait 100
 expect patchchanged 0
@@ -170,13 +170,13 @@ expect v11 165
 expect v20 202
 turn PRESET -3
 expect buf 0
-# saved again (version 7, in the other copy) it reads the same
+# saved again (version 8, in the other copy) it reads the same
 expect data.0xBD004 2
 expect patchkeep 0
 tap SAVE
 tap SAVE
 wait 100
-expect data.0xC0004 7
+expect data.0xC0004 8
 reboot
 wait 100
 expect patchchanged 0
@@ -251,13 +251,13 @@ expect h00 15
 expect l01 1
 expect s01 100
 expect h01 0
-# saved again (version 7, in the other copy) it reads the same
+# saved again (version 8, in the other copy) it reads the same
 expect data.0xC3004 3
 expect patchkeep 0
 tap SAVE
 tap SAVE
 wait 100
-expect data.0xC6004 7
+expect data.0xC6004 8
 reboot
 wait 100
 expect slot 3
@@ -327,13 +327,13 @@ expect v21 53
 turn PRESET -2
 expect buf 0
 shot old4.png
-# saved again (version 7, in the other copy) it reads the same
+# saved again (version 8, in the other copy) it reads the same
 expect data.0xC9004 4
 expect patchkeep 0
 tap SAVE
 tap SAVE
 wait 100
-expect data.0xCC004 7
+expect data.0xCC004 8
 reboot
 wait 100
 expect patchchanged 0
@@ -445,16 +445,16 @@ expect q3002 1
 expect k00 0
 expect k30 0
 expect y2 0
-expect d00 10
+expect d00 20
 expect e00 0
 turn PRESET 2
-# saved again (version 7, in the other copy) it reads the same
+# saved again (version 8, in the other copy) it reads the same
 expect data.0xB7004 5
 expect patchkeep 0
 tap SAVE
 tap SAVE
 wait 100
-expect data.0xBA004 7
+expect data.0xBA004 8
 reboot
 wait 100
 expect patchchanged 0
@@ -523,32 +523,32 @@ expect n 4
 expect v00 201
 expect k00 2
 expect e00 195
-expect d00 50
+expect d00 100
 expect f00 1
 expect v30 6
 expect k30 2
 expect e30 -5
-expect d30 50
+expect d30 100
 expect v32 0
 expect k32 1
 expect e32 120
-expect d32 17
+expect d32 33
 expect k31 0
 expect e31 0
-expect d31 10
+expect d31 20
 expect y3 3
 expect o3 1
 turn PRESET 1
 expect v01 11
 expect k01 1
 expect e01 10
-expect d01 17
+expect d01 33
 turn PRESET -1
 expect patchkeep 0
 tap SAVE
 tap SAVE
 wait 100
-expect data.0xBA004 7
+expect data.0xBA004 8
 reboot
 wait 100
 expect patchchanged 0
@@ -558,26 +558,26 @@ expect n 4
 expect v00 201
 expect k00 2
 expect e00 195
-expect d00 50
+expect d00 100
 expect f00 1
 expect v30 6
 expect k30 2
 expect e30 -5
-expect d30 50
+expect d30 100
 expect v32 0
 expect k32 1
 expect e32 120
-expect d32 17
+expect d32 33
 expect k31 0
 expect e31 0
-expect d31 10
+expect d31 20
 expect y3 3
 expect o3 1
 turn PRESET 1
 expect v01 11
 expect k01 1
 expect e01 10
-expect d01 17
+expect d01 33
 turn PRESET -1
 # (played: as it was, at the end of its way; back in a second)
 tap FX
@@ -590,4 +590,56 @@ expect m30 1
 wait 700
 expect m30 0
 expect x30 6
+expect fine 1
+# Version 7: DECAY was in fiftieths of a second (0, 200, 37 here)
+data_erase 0xB7000
+data_erase 0xBA000
+data_write 0xB7000 4C47503107000000010000005C00000089CECDFF00014015FFFFFFFFFFFFFF
+expect data_rc 0
+data_write 0xB701F FF530B2A5C
+expect data_rc 0
+data_write 0xB7100 0000B004040000080100C9000A0050000002C80000010005001D000A000040
+expect data_rc 0
+data_write 0xB711F 0006001400001508070006000000000000110000C828002501000100020064
+expect data_rc 0
+data_write 0xB713E 000A000001000400030001001E0001000001000300040032001E001E0000
+expect data_rc 0
+reboot
+wait 100
+expect slot 1
+expect n 4
+expect v00 201
+expect k00 2
+expect e00 200
+expect d00 0
+expect k30 1
+expect e30 0
+expect d30 400
+expect k32 1
+expect e32 40
+expect d32 74
+expect k31 0
+expect d31 20
+expect patchkeep 0
+tap SAVE
+tap SAVE
+wait 100
+expect data.0xBA004 8
+reboot
+wait 100
+expect patchchanged 0
+expect slot 1
+expect n 4
+expect v00 201
+expect k00 2
+expect e00 200
+expect d00 0
+expect k30 1
+expect e30 0
+expect d30 400
+expect k32 1
+expect e32 40
+expect d32 74
+expect k31 0
+expect d31 20
 expect fine 1

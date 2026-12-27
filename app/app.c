@@ -73,9 +73,10 @@ typedef struct {
     uint8_t fast[LG_NP], smooth[LG_NP], ease[LG_NP], offset[LG_NP];
     int16_t step[LG_NP][NSTEP];              /* how far from the knob: turning it moves the whole list */
     int16_t to[LG_NP];                       /* how far from there a knob goes while its key is held (0: not chosen yet) */
-    uint8_t decay[LG_NP];                    /* and how long it takes back, let go (DECAY_S) */
+    uint8_t decay[LG_NP];                    /* and how long it takes back, let go: decay_of, decay_set */
     uint8_t ky;                              /* the knobs' keys, two bits each: 0 none, 1..3 OP1, OP2, OP3 */
     uint8_t oky;                             /* the node's: while it is held, the node is the other way from `off` */
+    uint8_t decay9;                          /* (bit k: knob k's decay's ninth; a byte more than one each would not fit) */
     float cur[LG_NP];                        /* the knobs' glide */
     float ph[2];                             /* the engine's: its movement so far */
 } node_t;
@@ -114,9 +115,14 @@ static const char *const EASE_NAME[EA_N] = {"linear", "sin", "in", "out", "inOut
 /* The three free keys, OP1, OP2, OP3 (the first black ones, on the FX and ENV pages): what each moves is in the nodes */
 #define NKEY 3u
 static const char *const KEY_NAME[NKEY + 1u] = {"OFF", "OP1", "OP2", "OP3"};
-#define DECAY_S 0.02f                        /* a unit of theirs, seconds */
-#define DECAY_MAX 200u
-#define DECAY_FIRST 10u
+#define DECAY_MAX 400u                       /* hundredths of a second */
+#define DECAY_FIRST 20u
+static uint32_t decay_of(const node_t *n, uint32_t k) { return n->decay[k] | ((uint32_t)n->decay9 >> k & 1u) << 8; }
+static void decay_set(node_t *n, uint32_t k, uint32_t v)
+{
+    n->decay[k] = (uint8_t)v;
+    n->decay9 = (uint8_t)((n->decay9 & ~(1u << k)) | (v >> 8 & 1u) << k);
+}
 static uint32_t knob_key(const node_t *n, uint32_t k) { return (uint32_t)n->ky >> (2u * k) & 3u; }
 
 static node_t *node_at(uint32_t i) { return &nodes[ch[ed].ix[i]]; }
@@ -186,7 +192,7 @@ static uint32_t node_new(uint32_t type)      /* its knobs where that kind starts
         d->len[i] = d->smooth[i] = d->ease[i] = d->offset[i] = 0;
         d->fast[i] = FAST_1;
         d->to[i] = 0;
-        d->decay[i] = DECAY_FIRST;
+        decay_set(d, i, DECAY_FIRST);
         for (k = 0; k < NSTEP; k++)
             d->step[i][k] = 0;
     }
@@ -234,7 +240,7 @@ static void block(const chain_t *c, uint32_t i, uint32_t *a, uint32_t *b)   /* w
     }
 }
 
-#define NODE_MAX (6u + 2u * LG_NP + 6u * LG_NP + (5u + 2u * NSTEP) * LG_NP + 3u * LG_NP)   /* a node packed (patch_pack), at its longest */
+#define NODE_MAX (6u + 2u * LG_NP + 6u * LG_NP + (5u + 2u * NSTEP) * LG_NP + 4u * LG_NP)   /* a node packed (patch_pack), at its longest */
 #define PATCH_MAX 12032u                     /* a whole patch, as much as a slot takes: more than 96 nodes with all their
                                               * LFOs and some 200 full lists. One with more is not packed at all */
 static struct {                              /* the patch as it was before a slot was loaded: EDIT's, until a change */
@@ -526,11 +532,12 @@ static float list_at(const node_t *n, uint32_t k, uint32_t *at)
  * first), the knobs it has (two bytes each, in units), a byte of bits (0..3: that knob has an LFO, 4..7: a list), then
  * those: form, rate, FROM, TO (two bytes each); length, fast, smooth, ease, offset and the steps (a byte up to 63 units
  * from the knob, else two); the knobs' keys (a byte, as in the node) and those knobs' TO (two bytes, how far) and DECAY
- * (a byte). The kinds' numbers, the knobs' units and the orders of the forms, rates, fasts and eases are in the slots:
- * new ones go at an end, or SLOT_VER goes up. Version 6 had an attack and a release for each key (after the tempo,
- * hundredths of a second, two bytes each) and no DECAY, and TO was the value itself. Version 5 had no keys, version 4
- * had one kind more (kind_now), version 3 smooth and offset in twentieths too, version 2 some knobs in other units.
- * Version 1 had places 0..127: all four knobs a byte each, depth for FROM and TO, a byte a step */
+ * (two bytes). The kinds' numbers, the knobs' units and the orders of the forms, rates, fasts and eases are in the
+ * slots: new ones go at an end, or SLOT_VER goes up. Version 7 had DECAY in fiftieths of a second, a byte. Version 6
+ * had an attack and a release for each key (after the tempo, hundredths of a second, two bytes each) and no DECAY, and
+ * TO was the value itself. Version 5 had no keys, version 4 had one kind more (kind_now), version 3 smooth and offset
+ * in twentieths too, version 2 some knobs in other units. Version 1 had places 0..127: all four knobs a byte each,
+ * depth for FROM and TO, a byte a step */
 static uint8_t *put16(uint8_t *p, int32_t v)
 {
     *p++ = (uint8_t)v;
@@ -596,7 +603,7 @@ static uint32_t patch_pack(uint8_t *o)       /* 0: too much for a slot */
             for (k = 0; k < LG_NP; k++)
                 if (knob_key(n, k)) {
                     p = put16(p, n->to[k]);
-                    *p++ = n->decay[k];
+                    p = put16(p, (int32_t)decay_of(n, k));
                 }
         }
     }
@@ -808,12 +815,12 @@ static int patch_unpack(const uint8_t *s, uint32_t len, uint32_t ver)   /* into 
             }
             for (k = 0; k < LG_NP; k++) {
                 const lg_param_t *q = &d->p[k];
-                int32_t far, w = q->hi - q->lo;
+                int32_t far, w = q->hi - q->lo, t;
                 n->to[k] = 0;
-                n->decay[k] = DECAY_FIRST;
+                decay_set(n, k, DECAY_FIRST);
                 if (!knob_key(n, k))
                     continue;
-                if (q->kind == PK_NONE || e - s < (ver == 6u ? 2 : 3))
+                if (q->kind == PK_NONE || e - s < (ver == 6u ? 2 : ver == 7u ? 3 : 4))
                     return 0;
                 far = get16(s);
                 s += 2;
@@ -821,12 +828,16 @@ static int patch_unpack(const uint8_t *s, uint32_t len, uint32_t ver)   /* into 
                     if (far < q->lo || far > q->hi)
                         return 0;
                     far -= n->p[k];
-                    n->decay[k] = (uint8_t)((v6[knob_key(n, k) - 1u] + 1) / 2);
+                    t = v6[knob_key(n, k) - 1u];
+                } else if (ver == 7u) {
+                    t = 2 * *s++;            /* (it was fiftieths) */
                 } else {
-                    n->decay[k] = *s++;
+                    t = get16(s);
+                    s += 2;
                 }
-                if (far < -w || far > w || n->decay[k] > DECAY_MAX)
+                if (far < -w || far > w || t < 0 || t > (int32_t)DECAY_MAX)
                     return 0;
+                decay_set(n, k, (uint32_t)t);
                 n->to[k] = (int16_t)far;
             }
             if (aspect)
@@ -855,7 +866,7 @@ static int patch_unpack(const uint8_t *s, uint32_t len, uint32_t ver)   /* into 
 #define SHOW_MARK 0xE0u                      /* the journal's other bytes: what the screen shows (show.on, 3 bits) */
 #define SLOT_MAGIC 0x3150474Cu               /* "LGP1" */
 #define JOURNAL_MAGIC 0x314A474Cu            /* "LGJ1" */
-#define SLOT_VER 7u                          /* (1 to 6 are read too) */
+#define SLOT_VER 8u                          /* (1 to 7 are read too) */
 #define SLOT_TAGS 12u
 #define SECTOR 4096u
 _Static_assert(SLOT_BODY + PATCH_MAX == SLOT_SPAN, "a slot's copy holds any patch");
@@ -1472,7 +1483,7 @@ static float key_level(const node_t *n, uint32_t k)   /* how much of knob k's wa
                                               * and while the key is held, then less until its DECAY is over */
 {
     uint32_t key = knob_key(n, k);
-    float t = DECAY_S * (float)n->decay[k];
+    float t = 0.01f * (float)decay_of(n, k);
     if (!key)
         return 0.0f;
     if (fx.on >> (key - 1u) & 1u)
@@ -2526,7 +2537,7 @@ static void draw_bars(int32_t y)
         if (ui.whole || !k)
             return;
         cv_rect(64, y + 1, 52, 2, C_LINE);
-        cv_rect(64, y + 1, (int32_t)(n->decay[ui.target] * 52u / DECAY_MAX), 2, C_HI);
+        cv_rect(64, y + 1, (int32_t)(decay_of(n, ui.target) * 52u / DECAY_MAX), 2, C_HI);
         a = bar_px(q, (float)n->p[ui.target], 112);
         b = bar_px(q, (float)knob_near(n, ui.target, n->to[ui.target]), 112);
         cv_rect(124, y + 1, 112, 2, C_LINE);
@@ -2890,7 +2901,7 @@ static void draw_env(void)                   /* the target's free key, and where
     if (key && ui.whole) {
         knob_cell(3, "TO", n->off ? "ON" : "OFF");
     } else if (key) {
-        uint32_t c = 2u * n->decay[ui.target];   /* hundredths of a second */
+        uint32_t c = decay_of(n, ui.target);
         p = t;
         put_uint(&p, c / 100u);
         *p++ = '.';
@@ -3650,7 +3661,7 @@ static void env_turn(node_t *n, uint32_t k, int32_t d, int32_t pace)   /* the EN
     if (!k) {
         env_set((uint32_t)clamp((int32_t)key + d, 0, (int32_t)NKEY));
     } else if (k == 1u && key && !ui.whole) {
-        n->decay[g] = (uint8_t)clamp((int32_t)n->decay[g] + d * PACE[0][pace], 0, (int32_t)DECAY_MAX);
+        decay_set(n, g, (uint32_t)clamp((int32_t)decay_of(n, g) + d * PACE[0][pace], 0, (int32_t)DECAY_MAX));
         touched();
         scr.ui_dirty |= UI_KNOBS;
     } else if (k == 3u && key) {
@@ -4500,7 +4511,7 @@ static int chains_fine(void)                 /* every chain a chain, every node 
                 return 0;
             for (k = 0; k < LG_NP; k++)
                 if (n->p[k] < lg_def(n->type)->p[k].lo || n->p[k] > lg_def(n->type)->p[k].hi || n->len[k] > NSTEP
-                    || n->decay[k] > DECAY_MAX || (knob_key(n, k) && lg_def(n->type)->p[k].kind == PK_NONE)
+                    || decay_of(n, k) > DECAY_MAX || (knob_key(n, k) && lg_def(n->type)->p[k].kind == PK_NONE)
                     || n->to[k] > lg_def(n->type)->p[k].hi - lg_def(n->type)->p[k].lo
                     || n->to[k] < lg_def(n->type)->p[k].lo - lg_def(n->type)->p[k].hi)
                     return 0;
@@ -4548,7 +4559,7 @@ int app_expect(const char *what, int *got)
         case 'v': *got = n->p[k]; break;
         case 'k': *got = (int)knob_key(n, k); break;
         case 'e': *got = n->to[k]; break;
-        case 'd': *got = n->decay[k]; break;
+        case 'd': *got = (int)decay_of(n, k); break;
         case 'm': {
             float l = key_level(n, k);
             *got = l > 0.0f ? l < 1.0f ? 1 : 2 : 0;
