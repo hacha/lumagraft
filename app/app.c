@@ -7,8 +7,8 @@
  * Four buffers, o0..o3, each a chain with a picture of its own; any of them can be a source in any chain (its own: the
  * frame before). The screen shows the buffer being worked on, the camera the one sent out.
  *
- *   SELECT       the focus, along the chain, and past its last node to the end: an empty place (+). With SEL held: moves the focused node instead (a blend or modulate node with
- *                its branch)
+ *   SELECT       the focus, along the chain, and past its last node to the end: an empty place (+). With SEL held: moves
+ *                the focused node instead (a blend or modulate node with its branch)
  *   black keys   the first five choose a group: SOURCE, GEOMETRY, COLOR, BLEND, MODULATE. It stays chosen
  *   white keys   the group's kinds, one a key: tapped, that node goes in after the focus at once. A source takes the
  *                place of the source of the picture the focus is in; a blend or a modulate node brings a branch with it (a
@@ -26,16 +26,20 @@
  *                (kept as distances from the knob: turning that moves both). With SEL held FROM and TO go apart evenly
  *                around the knob. ALGORITHM another knob
  *   HOME         back to the node's knobs
- *   ENV          the focused node off and on (not a source)
- *   FX           the effects' page: the black keys are effects on what goes out to the camera, whatever chain it is
+ *   ENV          the same knob's free key: A, B or C (the first three black keys), pressed there. While it is held the knob
+ *                goes to TO (K4), let go it comes back to what its list and LFO make of it. K1: the key too; OCT-: none.
+ *                ALGORITHM another knob, after the last one the node itself: on only while its key is held
+ *   SEL and ENV  the focused node off and on (not a source); one that takes a branch, all of that with it
+ *   FX           the page to play: A, B and C, and after them effects on what goes out to the camera, whatever chain it is
  *                (the screen shows it meanwhile, also when another buffer is worked on), on while the key is held.
- *                K1, K2: the one pressed last; ALGORITHM: them for another. FX again or HOME: back
+ *                K1, K2: the one pressed last (A, B, C: how fast it gets there, and back); ALGORITHM: them for another.
+ *                FX again or HOME: back
  *   EDIT         undo, each buffer its own: the chain as it was before its last change (the knobs stay as they are)
  *   PLAY         tapped in time: the tempo (it counts when let go); one tap: the beat starts here. Held: SELECT turns the
  *                tempo by 0.1, ALGORITHM by 1
  *   GLO, SAVE    the four slots a whole patch is kept in (the four chains, the buffer sent out, the tempo): ALGORITHM or
- *                white keys 1..4 choose one (SELECT too, on the pages that are not about the chain), OCT+ loads it, SAVE saves there, OCT- twice deletes it (any other button
- *                in between: no), HOME closes the page. The row
+ *                white keys 1..4 choose one (SELECT too, here and on the other pages that are not about the chain), OCT+
+ *                loads it, SAVE saves there, OCT- twice deletes it (any other button in between: no), HOME closes the page. The row
  *                under them, NEW (white key 5): OCT+ starts over from the first chains, in no slot. After a load or NEW
  *                EDIT goes back to the patch before it, until something is changed. The tempo stays as it is at both;
  *                the FM-1 starts with the slot used last, and its tempo
@@ -68,6 +72,10 @@ typedef struct {
     uint8_t len[LG_NP];                      /* each knob's list: its steps (0 none), how they go */
     uint8_t fast[LG_NP], smooth[LG_NP], ease[LG_NP], offset[LG_NP];
     int16_t step[LG_NP][NSTEP];              /* how far from the knob: turning it moves the whole list */
+    int16_t to[LG_NP];                       /* where a knob goes while its key is held (a value of its own: turning the
+                                              * knob leaves it), TO_NONE: not chosen yet */
+    uint8_t ky;                              /* the knobs' keys, two bits each: 0 none, 1..3 A, B, C */
+    uint8_t oky;                             /* the node's: while it is held, the node is the other way from `off` */
     float cur[LG_NP];                        /* the knobs' glide */
     float ph[2];                             /* the engine's: its movement so far */
 } node_t;
@@ -102,6 +110,15 @@ static const float FAST[NFAST] = {0.125f, 0.25f, 1.0f / 3.0f, 0.5f, 0.75f, 1.0f,
 enum { EA_LINEAR, EA_SIN, EA_IN, EA_OUT, EA_INOUT, EA_N };
 static const char *const EASE_NAME[EA_N] = {"linear", "sin", "in", "out", "inOut"};
 #define HUNDREDTH 100u                       /* smooth and offset go by hundredths */
+
+/* The three free keys, A, B, C (the first black ones, on the FX and ENV pages): what each moves is in the nodes; how fast
+ * it gets there and back, here (attack, release: hundredths of a second), in the patch too */
+#define NKEY 3u
+#define KEY_LONGEST 400u
+#define KEY_BACK 20u                         /* the release at first */
+#define TO_NONE (-32768)
+static uint16_t key_time[NKEY][2];
+static uint32_t knob_key(const node_t *n, uint32_t k) { return (uint32_t)n->ky >> (2u * k) & 3u; }
 
 static node_t *node_at(uint32_t i) { return &nodes[ch[ed].ix[i]]; }
 
@@ -152,7 +169,7 @@ static uint32_t node_new(uint32_t type)      /* its knobs where that kind starts
     d = &nodes[at];
     d->id = ++next_id;
     d->type = (uint8_t)type;
-    d->off = 0;
+    d->off = d->ky = d->oky = 0;
     for (i = 0; i < LG_NP; i++) {
         d->p[i] = df->p[i].def;
         d->cur[i] = (float)d->p[i];
@@ -161,6 +178,7 @@ static uint32_t node_new(uint32_t type)      /* its knobs where that kind starts
         d->le[0][i] = d->le[1][i] = 0;
         d->len[i] = d->smooth[i] = d->ease[i] = d->offset[i] = 0;
         d->fast[i] = FAST_1;
+        d->to[i] = TO_NONE;
         for (k = 0; k < NSTEP; k++)
             d->step[i][k] = 0;
     }
@@ -208,7 +226,7 @@ static void block(const chain_t *c, uint32_t i, uint32_t *a, uint32_t *b)   /* w
     }
 }
 
-#define NODE_MAX (5u + 2u * LG_NP + 6u * LG_NP + (5u + 2u * NSTEP) * LG_NP)   /* a node packed (patch_pack), at its longest */
+#define NODE_MAX (6u + 2u * LG_NP + 6u * LG_NP + (5u + 2u * NSTEP) * LG_NP + 2u * LG_NP)   /* a node packed (patch_pack), at its longest */
 #define PATCH_MAX 12032u                     /* a whole patch, as much as a slot takes: more than 96 nodes with all their
                                               * LFOs and some 200 full lists. One with more is not packed at all */
 static struct {                              /* the patch as it was before a slot was loaded: EDIT's, until a change */
@@ -361,6 +379,10 @@ static void chains_first(void)               /* o0: bent waves. The others: some
         ch[ed].focus = 0;
         nfresh = 0;
     }
+    for (ed = 0; ed < NKEY; ed++) {
+        key_time[ed][0] = 0;
+        key_time[ed][1] = KEY_BACK;
+    }
     ed = 0;
     chain_add(ND_MODULATE);
     ch[0].focus = 0;
@@ -495,12 +517,14 @@ static float list_at(const node_t *n, uint32_t k, uint32_t *at)
 }
 
 /* ------------------------------------------------------------------- slots --- */
-/* A patch in bytes: the buffer worked on, the one sent out, the tempo (tenths, low byte first), then each chain: its
- * length, its focus, its nodes: kind, off, id (low byte first), the knobs it has (two bytes each, in units), a byte of
+/* A patch in bytes: the buffer worked on, the one sent out, the tempo (tenths, low byte first), the free keys' attacks
+ * and releases (two bytes each), then each chain: its length, its focus, its nodes: kind, a byte of bits (0: off, 1..2: its
+ * key, 3: its knobs have keys), id (low byte first), the knobs it has (two bytes each, in units), a byte of
  * bits (0..3: that knob has an LFO, 4..7: a list), then those: form, rate, FROM, TO (two bytes each); length, fast,
- * smooth, ease, offset and the steps (a byte up to 63 units from the knob, else two). The kinds' numbers, the knobs'
+ * smooth, ease, offset and the steps (a byte up to 63 units from the knob, else two); the knobs' keys (a byte, as in the
+ * node) and those knobs' TO (two bytes each). The kinds' numbers, the knobs'
  * units and the orders of the forms, rates, fasts and eases are in the slots: new ones go at an end, or SLOT_VER goes
- * up. Version 4 had one kind more (kind_now), version 3 smooth and offset in twentieths too, version 2 some knobs in
+ * up. Version 5 had no keys, version 4 had one kind more (kind_now), version 3 smooth and offset in twentieths too, version 2 some knobs in
  * other units. Version 1 had places 0..127: all four knobs a byte each, depth for FROM and TO, a byte a step */
 static uint8_t *put16(uint8_t *p, int32_t v)
 {
@@ -518,6 +542,8 @@ static uint32_t patch_pack(uint8_t *o)       /* 0: too much for a slot */
     *p++ = (uint8_t)sent;
     *p++ = (uint8_t)bpm10;
     *p++ = (uint8_t)(bpm10 >> 8);
+    for (k = 0; k < 2u * NKEY; k++)
+        p = put16(p, key_time[k / 2u][k & 1u]);
     for (b = 0; b < LG_BUFS; b++) {
         *p++ = ch[b].n;
         *p++ = ch[b].focus;
@@ -527,7 +553,7 @@ static uint32_t patch_pack(uint8_t *o)       /* 0: too much for a slot */
             if ((uint32_t)(p - o) + NODE_MAX + 2u * LG_BUFS > PATCH_MAX)
                 return 0;
             *p++ = n->type;
-            *p++ = n->off;
+            *p++ = (uint8_t)(n->off | n->oky << 1 | (n->ky != 0u) << 3);
             *p++ = (uint8_t)n->id;
             *p++ = (uint8_t)(n->id >> 8);
             for (k = 0; k < LG_NP; k++)
@@ -562,6 +588,11 @@ static uint32_t patch_pack(uint8_t *o)       /* 0: too much for a slot */
                     }
                 }
             }
+            if (n->ky)
+                *p++ = n->ky;
+            for (k = 0; k < LG_NP; k++)
+                if (knob_key(n, k))
+                    p = put16(p, n->to[k]);
         }
     }
     return (uint32_t)(p - o);
@@ -628,6 +659,18 @@ static int patch_unpack(const uint8_t *s, uint32_t len, uint32_t ver)   /* into 
     ed = s[0];
     sent = s[1];
     s += 4;
+    if (ver >= 6u && e - s < (int32_t)(4u * NKEY))
+        return 0;
+    for (k = 0; k < 2u * NKEY; k++) {
+        int32_t v = k & 1u ? (int32_t)KEY_BACK : 0;
+        if (ver >= 6u) {
+            v = get16(s);
+            s += 2;
+        }
+        if (v < 0 || v > (int32_t)KEY_LONGEST)
+            return 0;
+        key_time[k / 2u][k & 1u] = (uint16_t)v;
+    }
     nfresh = 0;
     grab.moved = 0;
     for (b = 0; b < LG_BUFS; b++) {
@@ -640,7 +683,7 @@ static int patch_unpack(const uint8_t *s, uint32_t len, uint32_t ver)   /* into 
         for (i = 0; i < ch[b].n; i++) {
             node_t *n = &nodes[at];
             const lg_def_t *d;
-            uint32_t bits, type;
+            uint32_t bits, type, how;
             int aspect;
             int32_t old[LG_NP] = {0};        /* (the knobs as saved: version 1's places, version 2's units) */
             if (e - s < 5)
@@ -651,7 +694,13 @@ static int patch_unpack(const uint8_t *s, uint32_t len, uint32_t ver)   /* into 
                 return 0;
             d = aspect ? &ASPECT : lg_def(type);
             n->type = (uint8_t)type;
-            n->off = s[1] & 1u;
+            how = s[1];
+            if (how > (ver < 6u ? 1u : 15u))
+                return 0;
+            n->off = how & 1u;
+            n->oky = (uint8_t)(how >> 1 & 3u);
+            if (n->oky && LG_GROUP(type) == GR_SOURCE)
+                return 0;
             n->id = (uint16_t)(s[2] | s[3] << 8);
             if (n->id > next_id)
                 next_id = n->id;
@@ -746,6 +795,23 @@ static int patch_unpack(const uint8_t *s, uint32_t len, uint32_t ver)   /* into 
                     }
                 }
             }
+            n->ky = 0;
+            if (how >> 3) {
+                if (e - s < 1)
+                    return 0;
+                n->ky = *s++;
+            }
+            for (k = 0; k < LG_NP; k++) {
+                n->to[k] = TO_NONE;
+                if (!knob_key(n, k))
+                    continue;
+                if (d->p[k].kind == PK_NONE || e - s < 2)
+                    return 0;
+                n->to[k] = (int16_t)get16(s);
+                s += 2;
+                if (n->to[k] < d->p[k].lo || n->to[k] > d->p[k].hi)
+                    return 0;
+            }
             if (aspect)
                 aspect_now(n);
             n->ph[0] = n->ph[1] = 0.0f;
@@ -772,7 +838,7 @@ static int patch_unpack(const uint8_t *s, uint32_t len, uint32_t ver)   /* into 
 #define SHOW_MARK 0xE0u                      /* the journal's other bytes: what the screen shows (show.on, 3 bits) */
 #define SLOT_MAGIC 0x3150474Cu               /* "LGP1" */
 #define JOURNAL_MAGIC 0x314A474Cu            /* "LGJ1" */
-#define SLOT_VER 5u                          /* (1 to 4 are read too) */
+#define SLOT_VER 6u                          /* (1 to 5 are read too) */
 #define SLOT_TAGS 12u
 #define SECTOR 4096u
 _Static_assert(SLOT_BODY + PATCH_MAX == SLOT_SPAN, "a slot's copy holds any patch");
@@ -1028,13 +1094,15 @@ static struct {
     uint8_t mode;
     uint32_t group, k;                       /* the kind picked now: k in its group */
 } pick;
-enum { FACE_KNOBS, FACE_LFO, FACE_SEQ, FACE_KINDS, FACE_SLOTS, FACE_SHOW, FACE_FX };   /* (from FACE_SLOTS on: pages that
-                                              * are not about the chain: it is out of reach) */
+enum { FACE_KNOBS, FACE_LFO, FACE_SEQ, FACE_KINDS, FACE_SLOTS, FACE_SHOW, FACE_FX, FACE_ENV };
+#define AWAY(f) ((f) >= FACE_SLOTS && (f) <= FACE_FX)   /* a page that is not about the chain: it is out of reach */
 enum { GAP_NONE, GAP_END, GAP_OPEN };
 static struct {
     uint8_t gap;                             /* the focus is on an empty place, after the focused node: GAP_END by
                                               * SELECT, past the last one; GAP_OPEN by OCT+, anywhere */
-    uint8_t face, target;                    /* target: the knob the LFO and SEQ pages are about (the last one touched) */
+    uint8_t face, target;                    /* target: the knob the LFO, SEQ and ENV pages are about (the last one
+                                              * touched) */
+    uint8_t whole;                           /* the ENV page: about the node's off and on, not a knob */
     uint8_t tempo;                           /* PLAY held and a knob turned: the tempo in the knobs' place */
     const char *msg;
     uint32_t msg_until;
@@ -1100,7 +1168,9 @@ static void focus_new(void)                  /* the focus on another node, or an
     step_tap = 0;
     if (ui.target >= n)
         ui.target = 0;
-    if (!n && (ui.face == FACE_LFO || ui.face == FACE_SEQ))
+    if (LG_GROUP(node_at(ch[ed].focus)->type) == GR_SOURCE)
+        ui.whole = 0;
+    if (!n && (ui.face == FACE_LFO || ui.face == FACE_SEQ || ui.face == FACE_ENV))
         ui.face = FACE_KNOBS;
     scr.ui_dirty |= UI_ALL;
 }
@@ -1144,7 +1214,7 @@ static void add(uint32_t type)
         return;
     }
     ui.gap = GAP_NONE;
-    ui.target = 0;
+    ui.target = ui.whole = 0;
 }
 
 static void gap_close(void)                  /* the place OCT+ opened (the end's is SELECT's: it stays) */
@@ -1191,7 +1261,7 @@ static void patch_new(void)                  /* another patch in the chains: the
     oct.on = 0;
     ui.gap = GAP_NONE;
     ui.face = FACE_KNOBS;
-    ui.target = 0;
+    ui.target = ui.whole = 0;
     focus_new();
 }
 
@@ -1277,7 +1347,8 @@ static void slots_delete(void)               /* the page's second OCT-: the page
 
 /* ----------------------------------------------------------------- effects --- */
 /* The FX page: the black keys, in their groups on the keyboard (3 2 3 2 1): three free ones; light; time; time in pieces;
- * GLITCH. What a chain cannot do itself, on what goes out, whatever chain that is, while the key is held.
+ * GLITCH. The free ones, A, B, C, move knobs of the chains, and have nodes on, as the ENV page gave them to them. The others
+ * are what a chain cannot do itself, on what goes out, whatever chain that is, while the key is held.
  *
  * BLACK, STROBE, GLITCH: as the picture is read, for the screen and for the camera (engine/out.c), so that a chain that
  * reads its own last frame has nothing of them in it. The others are the time of the buffer sent out, and of those it
@@ -1302,17 +1373,19 @@ static const struct {
         uint16_t lo, hi, def;
         const char *const *names;
         const char *before, *after;          /* round the number */
+        uint8_t cents;                       /* 1: in hundredths */
     } k[FX_NK];
 } FX[FX_N] = {
-    {"", {{0}}}, {"", {{0}}}, {"", {{0}}},
-    {"BLACK", {{"AMOUNT", 10, 100, 100, 0, "", "%"}, {0}}},
-    {"STROBE", {{"RATE", 1, 4, 3, GRID_NAME, "", ""}, {"COLOR", 0, 1, 0, STROBE_NAME, "", ""}}},
+#define KEY(name) {name, {{"ATTACK", 0, KEY_LONGEST, 0, 0, "", " S", 1}, {"RELEASE", 0, KEY_LONGEST, 0, 0, "", " S", 1}}}
+    KEY("A"), KEY("B"), KEY("C"),
+    {"BLACK", {{"AMOUNT", 10, 100, 100, 0, "", "%", 0}, {0}}},
+    {"STROBE", {{"RATE", 1, 4, 3, GRID_NAME, "", "", 0}, {"COLOR", 0, 1, 0, STROBE_NAME, "", "", 0}}},
     {"FREEZE", {{0}}},
-    {"REVERSE", {{"SPEED", 0, 3, 1, BACK_NAME, "x", ""}, {0}}},
-    {"RUSH", {{"SPEED", 2, 8, 4, 0, "x", ""}, {0}}},
-    {"ROLL", {{"LENGTH", 0, 3, 2, GRID_NAME, "", ""}, {0}}},
-    {"STUTTER", {{"RATE", 1, 4, 2, GRID_NAME, "", ""}, {0}}},
-    {"GLITCH", {{"AMOUNT", 1, 100, 60, 0, "", "%"}, {0}}},
+    {"REVERSE", {{"SPEED", 0, 3, 1, BACK_NAME, "x", "", 0}, {0}}},
+    {"RUSH", {{"SPEED", 2, 8, 4, 0, "x", "", 0}, {0}}},
+    {"ROLL", {{"LENGTH", 0, 3, 2, GRID_NAME, "", "", 0}, {0}}},
+    {"STUTTER", {{"RATE", 1, 4, 2, GRID_NAME, "", "", 0}, {0}}},
+    {"GLITCH", {{"AMOUNT", 1, 100, 60, 0, "", "%", 0}, {0}}},
 };
 #define PICT_NONE 0xFFu
 static struct {
@@ -1320,7 +1393,8 @@ static struct {
     uint32_t down;                           /* keys down since a page that has them */
     uint32_t due;                            /* pressed since the last picture: in the next one, let go or not */
     uint32_t sel;                            /* the knobs': the one pressed last */
-    uint16_t v[FX_N][FX_NK];                 /* their knobs */
+    uint16_t v[FX_N][FX_NK];                 /* their knobs (the free keys': key_time) */
+    float level[NKEY];                       /* the free keys: how far their knobs are on the way there, 0..1 */
     uint8_t still;                           /* FREEZE, STUTTER: that picture (of pict), or PICT_NONE */
     uint8_t roll, stutter;                   /* they go on */
     uint32_t roll_line, stutter_line;        /* the last line of their grids */
@@ -1349,11 +1423,30 @@ static void fx_reset(void)
     fx.still = PICT_NONE;
     fx.roll = fx.stutter = 0;
     fx.off = 0.0f;
+    for (i = 0; i < NKEY; i++)
+        fx.level[i] = 0.0f;
     for (i = 0; i < FX_N; i++)
         for (k = 0; k < FX_NK; k++)
             fx.v[i][k] = FX[i].k[k].def;
     fx_now.on = 0;
     fx_cam.on = fx_lcd.on = 0;
+}
+
+static uint16_t *fx_knob(uint32_t i, uint32_t k) { return i < NKEY ? &key_time[i][k] : &fx.v[i][k]; }
+
+static int node_off(const node_t *n)         /* now: a key held has it the other way */
+{
+    return (n->off ^ (n->oky && fx.on >> (n->oky - 1u) & 1u)) != 0;
+}
+
+static void fx_levels(float dt)
+{
+    uint32_t i;
+    for (i = 0; i < NKEY; i++) {
+        int on = fx.on >> i & 1u;
+        float t = 0.01f * (float)key_time[i][!on], d = t > dt ? dt / t : 1.0f;
+        fx.level[i] = on ? fm_minf(1.0f, fx.level[i] + d) : fx.level[i] > d ? fx.level[i] - d : 0.0f;
+    }
 }
 
 static void fx_press(uint32_t i)
@@ -1371,8 +1464,12 @@ static void fx_keys(uint32_t keys)           /* the keys down now, on whatever p
         if (!(keys >> BK[i] & 1u))
             fx.down &= ~(1u << i);
     on = fx.down | fx.due;
-    if (on != fx.on && ui.face == FACE_FX)
+    if (on != fx.on && (ui.face == FACE_FX || ui.face == FACE_ENV))
         scr.ui_dirty |= UI_KNOBS;
+    if ((on ^ fx.on) & ((1u << NKEY) - 1u))
+        for (i = 0; i < ch[shown()].n; i++)
+            if (nodes[ch[shown()].ix[i]].oky)   /* (off, or on) */
+                scr.ui_dirty |= UI_HEAD | UI_CHAIN;
     fx.on = on;
 }
 
@@ -1508,10 +1605,11 @@ static float frame_dt(void)                  /* seconds since the last frame (th
     return dt > 10.0f ? 10.0f : dt;
 }
 
-static float knob_at(const node_t *n, uint32_t k, const lg_param_t *q)   /* knob k now, in units: its list, its LFO on top */
+static float knob_at(const node_t *n, uint32_t k, const lg_param_t *q)   /* knob k now, in units: its list, its LFO on top;
+                                              * from there towards TO, as far as its key has it */
 {
     float lo = (float)q->lo, hi = (float)q->hi, v = n->cur[k], a, b;
-    uint32_t at;
+    uint32_t at, key = knob_key(n, k);
     if (n->len[k])
         v += list_at(n, k, &at);
     v = fm_clampf(v, lo, hi);
@@ -1520,6 +1618,8 @@ static float knob_at(const node_t *n, uint32_t k, const lg_param_t *q)   /* knob
         b = fm_clampf(v + (float)n->le[1][k], lo, hi);
         v = a + (b - a) * (0.5f + 0.5f * lfo_wave(n->lf[k], (beat + beat_off) / RATE_BEATS[n->lr[k]], n->id * 4u + k));
     }
+    if (key)
+        v += ((float)n->to[k] - v) * fx.level[key - 1u];
     return v;
 }
 
@@ -1536,7 +1636,7 @@ static void buffer_step(uint32_t b, float dt, float move, int draw)   /* its kno
         const lg_def_t *d = lg_def(n->type);
         lg_node_t *e = &plan[i];
         e->type = n->type;
-        e->off = n->off;
+        e->off = (uint8_t)node_off(n);
         e->ph[0] = n->ph[0];
         e->ph[1] = n->ph[1];
         for (k = 0; k < LG_NP; k++) {
@@ -1661,6 +1761,7 @@ static void make_frame(void)                 /* every buffer in use, once */
         fx.off -= 32768.0f;
     stutter = fx_stutter();
     fx_still(ice || stutter);
+    fx_levels(dt);
     for (b = 0; b < LG_BUFS; b++)
         if (m >> b & 1u && !(b == sent && ice)) {
             beat_off = out >> b & 1u ? fx.off : 0.0f;
@@ -2141,7 +2242,7 @@ static void cut_by(const chain_t *c, uint8_t *by)
     for (i = 0; i < c->n; i++)
         by[i] = LG_MAX;
     for (i = c->n; i-- > 0;)
-        if (nodes[c->ix[i]].off && by[i] == LG_MAX) {
+        if (node_off(&nodes[c->ix[i]]) && by[i] == LG_MAX) {
             a = i;
             if (LG_BINARY(nodes[c->ix[i]].type))
                 stack_at(c, i - 1u, &a);
@@ -2155,6 +2256,7 @@ static const char *page_name(void)           /* the page in the knobs' place; th
     switch (ui.face) {
     case FACE_LFO: return "LFO";
     case FACE_SEQ: return "SEQ";
+    case FACE_ENV: return "ENV";
     case FACE_SLOTS: return "SLOTS";
     case FACE_SHOW: return "DISPLAY";
     case FACE_FX: return "FX";
@@ -2232,7 +2334,8 @@ static void draw_head(void)                  /* y 135..152: the buffer, the page
     } else {
         uint8_t by[LG_MAX];
         cut_by(&ch[ed], by);
-        if (by[ch[ed].focus] != LG_MAX) {    /* (turning its knobs shows nothing) */
+        if (by[ch[ed].focus] != LG_MAX && !(ui.face == FACE_ENV && ui.whole && by[ch[ed].focus] == ch[ed].focus)) {
+                                             /* (turning its knobs shows nothing) */
             p = off;
             put_str(&p, "OFF");
             if (by[ch[ed].focus] != ch[ed].focus) {
@@ -2245,6 +2348,8 @@ static void draw_head(void)                  /* y 135..152: the buffer, the page
             hc = C_HI;
         } else if (ui.face == FACE_SEQ && !ui.tempo) {
             hint = n->len[ui.target] ? "[OCT+] [OCT-] LENGTH" : "HOLD A [KEY]: A STEP";
+        } else if (ui.face == FACE_ENV && !ui.tempo) {
+            hint = (ui.whole ? n->oky : knob_key(n, ui.target)) ? "[OCT-] REMOVE" : "PRESS [A], [B] OR [C]";
         }
     }
     if (name) {                              /* (too long with what follows: its short name) */
@@ -2291,7 +2396,7 @@ static void draw_chain(void)                 /* y 153..176: the chain, the focus
         const char *tag = i == plus ? "+" : lg_def(cand ? pick.group << 4 | pick.k : d->type)->tag;
         int32_t a = off + x[i], h = 17;
         int dead = d && by[i - (ins && i > at)] != LG_MAX;
-        uint32_t moves = 0;
+        uint32_t moves = d ? (uint32_t)d->ky | d->oky : 0u;
         w = x[i + 1u] - x[i] - 4;
         if (a + w <= 0 || a >= 240)
             continue;
@@ -2313,7 +2418,7 @@ static void draw_chain(void)                 /* y 153..176: the chain, the focus
             cv_rect(a, h, w, 1, C_HI);
         for (k = 0; k < LG_NP; k++)
             moves |= (uint32_t)d->lf[k] | d->len[k];
-        if (moves)                           /* a list or an LFO in it */
+        if (moves)                           /* a list, an LFO or a key in it */
             cv_rect(a + w - 4, 1, 3, 3, dead ? C_DIM : on ? C_BLACK : C_HI);
     }
     for (i = 0; i < c->n; i++) {             /* off: one line through all that is out with it */
@@ -2380,6 +2485,21 @@ static void draw_bars(int32_t y)
 {
     const node_t *n = node_at(ch[ed].focus);
     uint32_t k, i, nk = nknobs(n->type);
+    if (ui.face == FACE_ENV) {               /* the knob, TO, and where it is now between them */
+        const lg_param_t *q = &lg_def(n->type)->p[ui.target];
+        int32_t a, b;
+        k = ui.whole ? n->oky : knob_key(n, ui.target);
+        cv_rect(4, y + 1, 52, 2, C_LINE);
+        cv_rect(4, y + 1, (int32_t)(k * 52u / NKEY), 2, C_HI);
+        if (ui.whole || !k)
+            return;
+        a = bar_px(q, (float)n->p[ui.target], 112);
+        b = bar_px(q, (float)n->to[ui.target], 112);
+        cv_rect(124, y + 1, 112, 2, C_LINE);
+        cv_rect(124 + (a < b ? a : b), y + 1, (a < b ? b - a : a - b) + 1, 2, C_HI);
+        cv_rect(124 + bar_px(q, knob_at(n, ui.target, q), 109), y, 3, 4, C_WHITE);
+        return;
+    }
     if (ui.face == FACE_LFO) {
         cv_rect(4, y + 1, 52, 2, C_LINE);
         cv_rect(4, y + 1, (int32_t)(n->lf[ui.target] * 52u / (LF_N - 1u)), 2, C_HI);
@@ -2407,6 +2527,8 @@ static int bars_move(void)                   /* 1: the strip is on the screen, a
         return 0;
     if (ui.face == FACE_LFO)
         return n->lf[ui.target] != LF_OFF;
+    if (ui.face == FACE_ENV)
+        return !ui.whole && knob_key(n, ui.target);
     for (k = 0; k < LG_NP; k++)
         if (n->lf[k] && !n->len[k])
             return ui.face == FACE_KNOBS;
@@ -2488,10 +2610,36 @@ static void draw_show(void)                  /* GLO's second page: what the scre
 }
 
 #define FX_ROW 13
-static void draw_fx(void)                    /* the effects as their black keys lie, an octave a row; under them the knobs
-                                              * of the one pressed last, each in its column */
+static uint32_t key_moves(uint32_t key, uint32_t at, char *t)   /* how many knobs and nodes free key 1..3 has, the ones of
+                                              * the buffer sent out first; t (32): the at-th's name */
 {
-    uint32_t i, g = fx.sel;
+    uint32_t b, i, k, n = 0;
+    for (b = 0; b < LG_BUFS; b++) {
+        uint32_t c = b ? b - (b <= sent) : sent;
+        for (i = 0; i < ch[c].n; i++) {
+            const node_t *d = &nodes[ch[c].ix[i]];
+            for (k = 0; k <= LG_NP; k++)
+                if ((k < LG_NP ? knob_key(d, k) : d->oky) == key && n++ == at) {
+                    char *p = t;
+                    if (c != sent) {
+                        put_str(&p, BUF_NAME[c]);
+                        *p++ = ' ';
+                    }
+                    put_str(&p, lg_def(d->type)->tag);
+                    *p++ = ' ';
+                    put_str(&p, k < LG_NP ? lg_def(d->type)->p[k].name : "ON/OFF");
+                    *p = 0;
+                }
+        }
+    }
+    return n;
+}
+
+static void draw_fx(void)                    /* the effects as their black keys lie, an octave a row; under them the knobs
+                                              * of the one pressed last, each in its column, and what a free key moves */
+{
+    uint32_t i, g = fx.sel, n;
+    char t[32], *p;
     int32_t x, y;
     for (i = 0; i < FX_N; i++) {
         const char *name = FX[i].name;
@@ -2500,26 +2648,47 @@ static void draw_fx(void)                    /* the effects as their black keys 
         y = i < 5u ? 0 : FX_ROW;
         if (on)
             cv_rect(x - 2, y, text_w(&FONT_T, name) + 4, 12, C_HI);
-        cv_text(x, y, &FONT_T, name, on ? C_BLACK : i == g ? C_WHITE : C_GRAY);
+        cv_text(x, y, &FONT_T, name, on ? C_BLACK : i == g ? C_WHITE : i < NKEY && !key_moves(i + 1u, 0, t) ? C_DIM : C_GRAY);
     }
-    cv_text(124, 27, &FONT_XS, FX[g].name, C_HI);
+    cv_text(124, 26, &FONT_XS, FX[g].name, C_HI);
+    if (g < NKEY) {
+        n = key_moves(g + 1u, 0, t);
+        cv_hint(124, 40, &FONT_T, n ? t : "NOTHING YET", C_WHITE);
+        if (n == 2u)
+            key_moves(g + 1u, 1, t);
+        if (n > 2u) {
+            p = t;
+            put_str(&p, "AND ");
+            put_uint(&p, n - 1u);
+            put_str(&p, " MORE");
+            *p = 0;
+        }
+        if (n != 1u)
+            cv_hint(124, 51, &FONT_T, n ? t : "[ENV] GIVES IT A KNOB", n ? C_WHITE : C_GRAY);
+    }
     if (!FX[g].k[0].name)
         cv_text(4, 28, &FONT_T, "NO KNOBS", C_GRAY);
     for (i = 0; i < FX_NK; i++) {
-        uint32_t v = fx.v[g][i], lo = FX[g].k[i].lo, hi = FX[g].k[i].hi;
-        char t[16], *p = t;
+        uint32_t v = *fx_knob(g, i), lo = FX[g].k[i].lo, hi = FX[g].k[i].hi;
         if (!FX[g].k[i].name)
             continue;
         x = 4 + (int32_t)i * 60;
-        cv_text(x, 27, &FONT_XS, FX[g].k[i].name, C_GRAY);
+        cv_text(x, 26, &FONT_XS, FX[g].k[i].name, C_GRAY);
+        p = t;
         put_str(&p, FX[g].k[i].before);
-        if (FX[g].k[i].names)
+        if (FX[g].k[i].names) {
             put_str(&p, FX[g].k[i].names[v]);
-        else
+        } else if (FX[g].k[i].cents) {
+            put_uint(&p, v / 100u);
+            *p++ = '.';
+            put_uint(&p, v / 10u % 10u);
+            put_uint(&p, v % 10u);
+        } else {
             put_uint(&p, v);
+        }
         put_str(&p, FX[g].k[i].after);
         *p = 0;
-        cv_text(x, 41, &FONT_XS, t, C_WHITE);
+        cv_text(x, 40, &FONT_XS, t, C_WHITE);
         cv_rect(x, BARS_Y + 1, 52, 2, C_LINE);
         cv_rect(x, BARS_Y + 1, (int32_t)(52u * (v - lo) / (hi - lo)), 2, C_HI);
     }
@@ -2658,6 +2827,39 @@ static void draw_seq(void)                   /* the target knob's list, its step
     }
 }
 
+static const char *const KEY_NAME[NKEY + 1u] = {"OFF", "A", "B", "C"};
+static void draw_env(void)                   /* the target's free key, and where the key has it */
+{
+    const node_t *n = node_at(ch[ed].focus);
+    const lg_param_t *q = &lg_def(n->type)->p[ui.target];
+    uint32_t key = ui.whole ? n->oky : knob_key(n, ui.target);
+    const char *more = LG_GROUP(n->type) != GR_SOURCE ? "[ALGORITHM] A KNOB, ON/OFF" : nknobs(n->type) > 1u ? "[ALGORITHM] ANOTHER KNOB" : "";
+    char t[16], *p = t;
+    int32_t x = cv_text(4, 0, &FONT_XS, ui.whole ? "on/off" : q->name, C_HI);
+    if (ui.whole)
+        put_str(&p, n->off ? "OFF" : "ON");
+    else
+        put_value(&p, q, n->p[ui.target]);
+    *p = 0;
+    x = cv_text(x + 5, 0, &FONT_XS, t, C_WHITE);
+    if (x + 9 + hint_w(&FONT_T, more) < 240)
+        cv_hint(x + 9, 1, &FONT_T, more, C_GRAY);
+    knob_cell(0, "KEY", KEY_NAME[key]);
+    if (key) {
+        p = t;
+        if (ui.whole)
+            put_str(&p, n->off ? "ON" : "OFF");
+        else
+            put_value(&p, q, n->to[ui.target]);
+        *p = 0;
+        knob_cell(3, "TO", t);
+    } else {
+        cv_hint(64, 20, &FONT_T, "[A] [B] [C]: THE FIRST BLACK KEYS.", C_GRAY);
+        cv_hint(64, 33, &FONT_T, "PLAYED HERE, AND ON THE [FX] PAGE", C_GRAY);
+    }
+    draw_bars(BARS_Y);
+}
+
 static void draw_knobs(void)                 /* y 177..239: the node's knobs, or a page in their place */
 {
     const node_t *n = node_at(ch[ed].focus);
@@ -2680,6 +2882,8 @@ static void draw_knobs(void)                 /* y 177..239: the node's knobs, or
         draw_kinds();
     } else if (ui.face == FACE_SEQ) {
         draw_seq();
+    } else if (ui.face == FACE_ENV) {
+        draw_env();
     } else if (ui.face == FACE_LFO) {
         const lg_param_t *q = &d->p[g];
         int32_t x = cv_text(4, 0, &FONT_XS, q->name, C_HI);
@@ -2698,7 +2902,8 @@ static void draw_knobs(void)                 /* y 177..239: the node's knobs, or
         }
         draw_bars(BARS_Y);
     } else {
-        cv_hint(4, 0, &FONT_T, "[OCT+] ADD   [OCT-] CUT   [SEL+SELECT] MOVE   [EDIT] UNDO", C_GRAY);
+        cv_hint(4, 0, &FONT_T, plat_buttons() >> B_SEL & 1u ? "[SEL] +   [SELECT] MOVE THE NODE   [ENV] OFF / ON"
+                                                           : "[OCT+] ADD   [OCT-] CUT   [SEL] MOVE, OFF   [EDIT] UNDO", C_GRAY);
         if (!nknobs(n->type)) {              /* o0..o3 */
             uint32_t b = n->type - ND_O0;
             if (b != ed)
@@ -2717,8 +2922,16 @@ static void draw_knobs(void)                 /* y 177..239: the node's knobs, or
             put_value(&p, q, n->p[k]);
             *p = 0;
             knob_cell(k, q->name, t);
-            if (n->lf[k])                    /* an LFO moves it */
-                cv_text(x + text_w(&FONT_XS, q->name) + 3, 13, &FONT_XS, "~", C_HI);
+            p = t;
+            if (n->lf[k])                    /* an LFO moves it; a key */
+                *p++ = '~';
+            if (knob_key(n, k))
+                put_str(&p, KEY_NAME[knob_key(n, k)]);
+            *p = 0;
+            if (text_w(&FONT_XS, q->name) + 3 + text_w(&FONT_XS, t) <= 58)
+                cv_text(x + text_w(&FONT_XS, q->name) + 3, 13, &FONT_XS, t, C_HI);
+            else                             /* (a long name: by the value) */
+                cv_text(x + 57 - text_w(&FONT_XS, t), 32, &FONT_XS, t, C_HI);
             if (n->len[k])                   /* a list: its steps in the bar's place (draw_bars) */
                 cv_rect(x, 47, 52, 16, C_BLACK);
         }
@@ -3348,6 +3561,43 @@ static void lfo_turn(node_t *n, uint32_t k, int32_t d, int32_t pace, int both)  
     scr.ui_dirty |= UI_KNOBS;
 }
 
+static void env_set(uint32_t key)            /* the ENV page's target has that key now; 0: none */
+{
+    node_t *n = node_at(ch[ed].focus);
+    uint32_t g = ui.target;
+    if (ui.whole) {
+        if (key && !n->oky)
+            n->off = 1;                      /* (on only while it is held) */
+        else if (!key && n->oky)
+            n->off = 0;
+        n->oky = (uint8_t)key;
+    } else {
+        const lg_param_t *q = &lg_def(n->type)->p[g];
+        if (key && n->to[g] == TO_NONE) {    /* well away from where it is */
+            int32_t by = 2 * lfo_reach(q, n->p[g]);
+            n->to[g] = (int16_t)clamp(n->p[g] + by <= q->hi ? n->p[g] + by : n->p[g] - by, q->lo, q->hi);
+        }
+        n->ky = (uint8_t)((n->ky & ~(3u << (2u * g))) | key << (2u * g));
+    }
+    touched();
+    scr.ui_dirty |= UI_ALL;
+}
+
+static void env_turn(node_t *n, uint32_t k, int32_t d, int32_t pace)   /* the ENV page's knobs */
+{
+    uint32_t g = ui.target, key = ui.whole ? n->oky : knob_key(n, g);
+    if (!k) {
+        env_set((uint32_t)clamp((int32_t)key + d, 0, (int32_t)NKEY));
+    } else if (k == 3u && key) {
+        if (ui.whole)
+            n->off = d > 0;                  /* (TO: the other way) */
+        else
+            n->to[g] = turned(&lg_def(n->type)->p[g], n->to[g], d, pace);
+        touched();
+        scr.ui_dirty |= ui.whole ? UI_ALL : UI_KNOBS;
+    }
+}
+
 static void knob_turn(uint32_t k, int32_t d, uint32_t keys, int sel)   /* sel: SEL held */
 {
     node_t *n = node_at(ch[ed].focus);
@@ -3355,17 +3605,24 @@ static void knob_turn(uint32_t k, int32_t d, uint32_t keys, int sel)   /* sel: S
     uint32_t g = ui.target, i, steps = 0;
     int32_t pace = knob_pace(k, d);
     if (ui.face == FACE_FX && k < FX_NK && FX[fx.sel].k[k].name) {
+        uint16_t *v = fx_knob(fx.sel, k);
         i = FX[fx.sel].k[k].hi;
-        fx.v[fx.sel][k] = (uint16_t)clamp(fx.v[fx.sel][k] + d * (i >= 100u ? PACE[0][pace] : 1), FX[fx.sel].k[k].lo, (int32_t)i);
+        *v = (uint16_t)clamp(*v + d * (i >= 100u ? PACE[0][pace] : 1), FX[fx.sel].k[k].lo, (int32_t)i);
+        if (fx.sel < NKEY)
+            touched();                       /* (in the patch) */
         scr.ui_dirty |= UI_KNOBS;
     }
-    if (pick.mode || ui.gap || ui.face >= FACE_SLOTS)   /* (no knobs on the panel) */
+    if (pick.mode || ui.gap || AWAY(ui.face))   /* (no knobs on the panel) */
         return;
     if (ui.face == FACE_KINDS)
         ui.face = FACE_KNOBS;
     if (ui.face == FACE_LFO) {
         touched();
         lfo_turn(n, k, d, pace, sel);
+        return;
+    }
+    if (ui.face == FACE_ENV) {
+        env_turn(n, k, d, pace);
         return;
     }
     if (ui.face == FACE_SEQ) {
@@ -3392,6 +3649,7 @@ static void knob_turn(uint32_t k, int32_t d, uint32_t keys, int sel)   /* sel: S
         touched();
         step_tap = 0;
         ui.target = (uint8_t)k;
+        ui.whole = 0;
         for (i = 0; i < NSTEP; i++)
             if (steps >> i & 1u) {
                 list_long(n, k, i + 1u);
@@ -3405,6 +3663,7 @@ static void knob_turn(uint32_t k, int32_t d, uint32_t keys, int sel)   /* sel: S
     touched();
     n->p[k] = turned(q, n->p[k], d, pace);
     ui.target = (uint8_t)k;
+    ui.whole = 0;
     scr.ui_dirty |= UI_KNOBS;
 }
 
@@ -3460,7 +3719,7 @@ static void lights(void)
         b |= 1u << B_GLO;
     if (ui.face == FACE_FX)
         b |= 1u << B_FX;
-    if (n->off && !ui.gap)
+    if (ui.face == FACE_ENV)
         b |= 1u << B_ENV;
     if (pick.mode || ui.gap == GAP_OPEN)
         b |= 1u << B_OCTUP;
@@ -3470,7 +3729,7 @@ static void lights(void)
         b |= 1u << B_REC;
     if (f < 0.12f)
         b |= 1u << B_PLAY;
-    for (k = 0; k < GR_N && ui.face < FACE_SLOTS; k++)
+    for (k = 0; k < GR_N && !AWAY(ui.face) && ui.face != FACE_ENV; k++)
         dim |= 1u << BK[k];
     if (ui.face == FACE_SLOTS) {             /* the slots in use, the one chosen */
         for (k = 0; k < NSLOT; k++)
@@ -3483,8 +3742,14 @@ static void lights(void)
         keys |= 1u << WK[show.sel];
     } else if (ui.face == FACE_FX) {
         for (k = 0; k < FX_N; k++) {
-            dim |= (uint32_t)(FX[k].name[0] != 0) << BK[k];
+            dim |= 1u << BK[k];
             keys |= (fx.on >> k & 1u) << BK[k];
+        }
+    } else if (ui.face == FACE_ENV) {        /* the free keys: the target's, those held */
+        uint32_t key = ui.whole ? n->oky : knob_key(n, ui.target);
+        for (k = 0; k < NKEY; k++) {
+            dim |= 1u << BK[k];
+            keys |= (k + 1u == key || fx.on >> k & 1u ? 1u : 0u) << BK[k];
         }
     } else if (ui.face == FACE_SEQ && !pick.mode) { /* the list, the step it is at */
         for (k = 0; k < n->len[ui.target]; k++)
@@ -3565,9 +3830,11 @@ static void input(void)
         ui.tempo = 0;
         scr.ui_dirty |= UI_HEAD;
     }
-    if (ui.face >= FACE_SLOTS) {             /* those pages: ALGORITHM chooses there too, as on the others */
+    if (AWAY(ui.face)) {                     /* those pages: ALGORITHM chooses there too, as on the others */
         sel += algo;
         algo = 0;
+        if (held >> B_SEL & 1u)
+            down &= ~(1u << B_ENV);          /* (no node is turned off from here) */
     }
     if (ui.face == FACE_SLOTS) {             /* the slots' page: the chain is out of reach */
         int asked = sl.ask;
@@ -3610,7 +3877,7 @@ static void input(void)
         }
         sel = algo = 0;
         kdown = 0;
-        down &= 1u << B_LFO | 1u << B_SEQ | 1u << B_REC | 1u << B_FX;
+        down &= 1u << B_LFO | 1u << B_SEQ | 1u << B_ENV | 1u << B_REC | 1u << B_FX;
     } else if (ui.face == FACE_SHOW && !(down & (1u << B_GLO | 1u << B_SAVE))) {   /* what the screen shows */
         show.sel = (uint8_t)clamp((int32_t)show.sel + sel, 0, (int32_t)SHOW_N - 1);
         for (k = 0; k < SHOW_N; k++)
@@ -3628,13 +3895,13 @@ static void input(void)
         }
         sel = algo = 0;
         kdown = 0;
-        down &= 1u << B_LFO | 1u << B_SEQ | 1u << B_REC | 1u << B_FX;
+        down &= 1u << B_LFO | 1u << B_SEQ | 1u << B_ENV | 1u << B_REC | 1u << B_FX;
     } else if (ui.face == FACE_FX && !(down & (1u << B_GLO | 1u << B_SAVE))) {   /* the effects */
         for (k = 0; k < FX_N; k++)
-            if (kdown >> BK[k] & 1u && FX[k].name[0])
+            if (kdown >> BK[k] & 1u)
                 fx_press(k);
         if (sel) {                           /* the knobs for another one, unheard */
-            fx.sel = (uint32_t)clamp((int32_t)fx.sel + sel, FX_BLACK, (int32_t)FX_N - 1);
+            fx.sel = (uint32_t)clamp((int32_t)fx.sel + sel, 0, (int32_t)FX_N - 1);
             scr.ui_dirty |= UI_KNOBS;
         }
         if (down & (1u << B_FX | 1u << B_HOME)) {
@@ -3645,7 +3912,7 @@ static void input(void)
             scr.ui_dirty |= UI_ALL;          /* (another chain on the page) */
         sel = algo = 0;
         kdown = 0;
-        down &= 1u << B_LFO | 1u << B_SEQ | 1u << B_REC;
+        down &= 1u << B_LFO | 1u << B_SEQ | 1u << B_ENV | 1u << B_REC;
     } else if (down & (1u << B_GLO | 1u << B_SAVE)) {   /* the slots (from the other pages too) */
         pick_end();
         gap_close();
@@ -3655,6 +3922,14 @@ static void input(void)
         scr.ui_dirty |= UI_ALL;
         down &= 1u << B_REC;
         sel = algo = 0;
+        kdown = 0;
+    }
+    if (ui.face == FACE_ENV) {               /* a free key: the target's from now on, and played */
+        for (k = 0; k < NKEY; k++)
+            if (kdown >> BK[k] & 1u) {
+                env_set(k + 1u);
+                fx_press(k);
+            }
         kdown = 0;
     }
     fx_keys(keys);
@@ -3729,6 +4004,11 @@ static void input(void)
                 n->len[ui.target]--;
             touched();
             scr.ui_dirty |= UI_KNOBS | UI_CHAIN;
+        } else if (ui.face == FACE_ENV) {    /* (never the node: a press too many would cut it) */
+            if (ui.whole ? node_at(ch[ed].focus)->oky : knob_key(node_at(ch[ed].focus), ui.target))
+                env_set(0);
+            else
+                say("NO KEY HERE");
         } else if (ui.gap) {
             say("NO NODE HERE");
         } else if (chain_delete()) {
@@ -3737,7 +4017,7 @@ static void input(void)
             say("THE SOURCE STAYS");
         }
     }
-    if (down >> B_ENV & 1u) {
+    if (down >> B_ENV & 1u && held >> B_SEL & 1u) {
         node_t *n = node_at(ch[ed].focus);
         pick_end();
         if (ui.gap) {
@@ -3749,6 +4029,7 @@ static void input(void)
         } else {
             say("THE SOURCE STAYS");
         }
+        down &= ~(1u << B_ENV);
     }
     if (down >> B_EDIT & 1u) {
         if (pick.mode) {
@@ -3763,8 +4044,8 @@ static void input(void)
             focus_new();
         }
     }
-    if (down >> B_LFO & 1u || down >> B_SEQ & 1u) {
-        uint32_t f = down >> B_LFO & 1u ? FACE_LFO : FACE_SEQ;
+    if (down & (1u << B_LFO | 1u << B_SEQ | 1u << B_ENV)) {
+        uint32_t f = down >> B_LFO & 1u ? FACE_LFO : down >> B_SEQ & 1u ? FACE_SEQ : FACE_ENV;
         if (ui.face == FACE_FX)
             scr.ui_dirty |= UI_CHAIN;
         pick_end();
@@ -3802,6 +4083,14 @@ static void input(void)
             ui.target = (uint8_t)clamp((int32_t)ui.target + algo, 0, (int32_t)nknobs(node_at(ch[ed].focus)->type) - 1);
             step_tap = 0;
             scr.ui_dirty |= UI_KNOBS;
+        } else if (ui.face == FACE_ENV) {    /* (after the knobs: the node's off and on) */
+            const node_t *n = node_at(ch[ed].focus);
+            int32_t nk = (int32_t)nknobs(n->type), to = clamp((ui.whole ? nk : (int32_t)ui.target) + algo, 0,
+                                                             nk - (LG_GROUP(n->type) == GR_SOURCE));
+            ui.whole = to == nk;
+            if (to < nk)
+                ui.target = (uint8_t)to;
+            scr.ui_dirty |= UI_KNOBS | UI_HEAD;
         } else {
             if (!pick.mode && ui.gap) {      /* (its first click shows the kind added last) */
                 if (ch[ed].n >= LG_MAX) {
@@ -3836,6 +4125,13 @@ static void input(void)
             intro_end();
             knob_turn(k, e, keys, held >> B_SEL & 1u);
         }
+    {                                        /* the home screen says what goes with SEL while it is held */
+        static uint32_t was;
+        uint32_t now = held >> B_SEL & 1u;
+        if (now != was && ui.face == FACE_KNOBS)
+            scr.ui_dirty |= UI_KNOBS;
+        was = now;
+    }
     if (ui.face != FACE_SEQ || pick.mode)
         step_tap = 0;
     for (k = 0; step_tap && k < NSTEP; k++)  /* tapped, and let go */
@@ -3897,7 +4193,7 @@ void app_init(void)
     ui.group = GR_GEOMETRY;
     ui.face = FACE_KNOBS;
     ui.gap = GAP_NONE;
-    ui.target = 0;
+    ui.target = ui.whole = 0;
     ui.msg = 0;
     fx_reset();
     pick.mode = PICK_NONE;
@@ -4126,8 +4422,12 @@ static int chains_fine(void)                 /* every chain a chain, every node 
             if (used[ch[b].ix[i]]++)
                 return 0;
             for (k = 0; k < LG_NP; k++)
-                if (n->p[k] < lg_def(n->type)->p[k].lo || n->p[k] > lg_def(n->type)->p[k].hi || n->len[k] > NSTEP)
+                if (n->p[k] < lg_def(n->type)->p[k].lo || n->p[k] > lg_def(n->type)->p[k].hi || n->len[k] > NSTEP
+                    || (knob_key(n, k) && (lg_def(n->type)->p[k].kind == PK_NONE || n->to[k] < lg_def(n->type)->p[k].lo
+                                           || n->to[k] > lg_def(n->type)->p[k].hi)))
                     return 0;
+            if (n->off > 1u || n->oky > NKEY || (n->oky && LG_GROUP(n->type) == GR_SOURCE))
+                return 0;
         }
     }
     return 1;
@@ -4146,10 +4446,10 @@ int app_expect(const char *what, int *got)
     static uint32_t patch_kept, out_kept;
     uint32_t hi;
     const chain_t *c = &ch[ed];
-    if (what[0] && what[1] >= '0' && what[1] <= '9' && strchr("tovfrablqxshp", what[0])) {
+    if (what[0] && what[1] >= '0' && what[1] <= '9' && strchr("tovfrablqxshpkeycm", what[0])) {
         uint32_t v = (uint32_t)atoi(what + 1), i, k;
         const node_t *n;
-        const char *a = strchr("top", what[0]);
+        const char *a = strchr("topyc", what[0]);
         i = a ? v : what[0] == 'q' ? v / 1000u : v / 10u;
         k = a ? 0u : what[0] == 'q' ? v / 100u % 10u % LG_NP : v % 10u % LG_NP;
         *got = -1;
@@ -4159,8 +4459,22 @@ int app_expect(const char *what, int *got)
         switch (what[0]) {
         case 't': *got = n->type; break;
         case 'o': *got = n->off; break;
-        case 'p': *got = (int)fm_floorf(n->ph[0] * 1000.0f + 0.5f); break;
+        case 'p': *got = (int)(n->ph[0] * 10.0f); break;
+        case 'y': *got = n->oky; break;
+        case 'c': {
+            uint8_t by[LG_MAX];
+            cut_by(c, by);
+            *got = by[i] == LG_MAX ? -1 : by[i];
+            break;
+        }
         case 'v': *got = n->p[k]; break;
+        case 'k': *got = (int)knob_key(n, k); break;
+        case 'e': *got = n->to[k]; break;
+        case 'm': {
+            float l = knob_key(n, k) ? fx.level[knob_key(n, k) - 1u] : 0.0f;
+            *got = l > 0.0f ? l < 1.0f ? 1 : 2 : 0;
+            break;
+        }
         case 'f': *got = n->lf[k]; break;
         case 'r': *got = n->lr[k]; break;
         case 'a': *got = knob_near(n, k, n->le[0][k]); break;
@@ -4198,11 +4512,13 @@ int app_expect(const char *what, int *got)
     else if (!strcmp(what, "fxsel"))
         *got = (int)fx.sel;
     else if (!strcmp(what, "fxval"))         /* K1 of that one, K2 */
-        *got = fx.v[fx.sel][0];
+        *got = *fx_knob(fx.sel, 0);
     else if (!strcmp(what, "fxval2"))
-        *got = fx.v[fx.sel][1];
+        *got = *fx_knob(fx.sel, 1);
     else if (!strcmp(what, "fxbeat"))        /* tenths of a beat what goes out is away from the true one */
         *got = (int)fm_floorf(fx.off * 10.0f + 0.5f);
+    else if (!strcmp(what, "fxbeats"))       /* whole ones */
+        *got = (int)fm_floorf(fx.off + 0.5f);
     else if (!strcmp(what, "outkeep"))       /* always 0: what goes out now is what to compare with */
         out_kept = out_sum(&hi), *got = 0;
     else if (!strcmp(what, "outchanged"))
@@ -4237,8 +4553,8 @@ int app_expect(const char *what, int *got)
         *got = (int)(pick.group << 4 | pick.k);
     else if (!strcmp(what, "face"))
         *got = ui.face;
-    else if (!strcmp(what, "target"))
-        *got = ui.target;
+    else if (!strcmp(what, "target"))        /* (4: the ENV page is about the node's off and on) */
+        *got = ui.face == FACE_ENV && ui.whole ? (int)LG_NP : ui.target;
     else if (!strcmp(what, "undos"))
         *got = (int)undo_n[ed];
     else if (!strcmp(what, "bpm"))

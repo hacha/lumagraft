@@ -7,7 +7,9 @@ expect n 3
 # nothing to work on there; a black key only chooses the group
 turn K1 3
 expect v00 200
+press SEL
 tap ENV
+release SEL
 expect o0 0
 tap LFO
 tap SEQ

@@ -1,0 +1,73 @@
+# A node that is off (SEL and ENV): a blend or modulate node takes its whole branch out with it. cN: the place of the node
+# that has node N out, -1 none; the header and the chain's line say so
+wait 300
+turn SELECT 9
+turn SELECT -1
+expect focus 2
+expect c1 -1
+press SEL
+tap ENV
+release SEL
+expect c0 -1
+expect c1 2
+expect c2 2
+wait 60
+shot off-branch.png
+turn SELECT -1
+expect face 0
+wait 60
+shot off-by.png
+# a branch in it, off too: the outer one says it
+tapkey b4
+tapkey w0
+expect n 5
+turn SELECT 1
+expect focus 3
+press SEL
+tap ENV
+release SEL
+expect o3 1
+expect c1 4
+expect c2 4
+expect c3 4
+expect c4 4
+turn SELECT 1
+press SEL
+tap ENV
+release SEL
+expect o4 0
+expect c1 -1
+expect c2 3
+expect c3 3
+expect c4 -1
+wait 60
+shot off-inner.png
+# a node of one picture: itself alone
+tapkey b2
+tapkey w0
+press SEL
+tap ENV
+release SEL
+expect c5 5
+expect c4 -1
+# an empty place in the middle of what is off, a kind picked there
+turn SELECT -3
+expect focus 2
+tap OCT+
+expect gap 2
+wait 60
+shot off-gap.png
+turn ALGO 1
+expect pick 1
+wait 60
+shot off-pick.png
+tap HOME
+# SEL and ENV with an empty place open: no node there
+tap OCT+
+press SEL
+tap ENV
+release SEL
+expect o2 0
+tap OCT-
+expect fine 1
+expect fails 0

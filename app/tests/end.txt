@@ -12,7 +12,9 @@ shot end.png
 turn K1 3
 expect v20 20
 tap OCT-
+press SEL
 tap ENV
+release SEL
 expect o2 0
 tap LFO
 tap SEQ

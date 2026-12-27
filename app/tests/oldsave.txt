@@ -57,13 +57,13 @@ expect v01 7
 expect v02 30
 turn PRESET -3
 expect buf 0
-# saved again it is a version 5 save, in the other copy, and it reads the same
+# saved again it is a version 6 save, in the other copy, and it reads the same
 expect data.0xB7004 1
 expect patchkeep 0
 tap SAVE
 tap SAVE
 wait 100
-expect data.0xBA004 5
+expect data.0xBA004 6
 reboot
 wait 100
 expect patchchanged 0
@@ -170,13 +170,13 @@ expect v11 165
 expect v20 202
 turn PRESET -3
 expect buf 0
-# saved again (version 5, in the other copy) it reads the same
+# saved again (version 6, in the other copy) it reads the same
 expect data.0xBD004 2
 expect patchkeep 0
 tap SAVE
 tap SAVE
 wait 100
-expect data.0xC0004 5
+expect data.0xC0004 6
 reboot
 wait 100
 expect patchchanged 0
@@ -251,13 +251,13 @@ expect h00 15
 expect l01 1
 expect s01 100
 expect h01 0
-# saved again (version 5, in the other copy) it reads the same
+# saved again (version 6, in the other copy) it reads the same
 expect data.0xC3004 3
 expect patchkeep 0
 tap SAVE
 tap SAVE
 wait 100
-expect data.0xC6004 5
+expect data.0xC6004 6
 reboot
 wait 100
 expect slot 3
@@ -327,13 +327,13 @@ expect v21 53
 turn PRESET -2
 expect buf 0
 shot old4.png
-# saved again (version 5, in the other copy) it reads the same
+# saved again (version 6, in the other copy) it reads the same
 expect data.0xC9004 4
 expect patchkeep 0
 tap SAVE
 tap SAVE
 wait 100
-expect data.0xCC004 5
+expect data.0xCC004 6
 reboot
 wait 100
 expect patchchanged 0
@@ -377,3 +377,128 @@ expect t2 22
 expect v21 53
 turn PRESET -2
 expect buf 0
+# Version 5 (written by the version before the keys), over slot 1's first copy: no node had a key, and mod is off
+data_erase 0xB7000
+data_erase 0xBA000
+data_erase 0xBD000
+data_erase 0xC0000
+data_erase 0xC3000
+data_erase 0xC6000
+data_erase 0xC9000
+data_erase 0xCC000
+data_erase 0xCF000
+data_write 0xB7000 4C47503105000000010000005E000000F3FD67A904FFFFFFFFFFFFFFFFFFFF
+expect data_rc 0
+data_write 0xB701F FFA14C995E
+expect data_rc 0
+data_write 0xB7100 0202DD04040300000100C8000A00500000010005001D000A00010203F6FF11
+expect data_rc 0
+data_write 0xB711F 004001060014000015000700040000007F001002050900000A050100010002
+expect data_rc 0
+data_write 0xB713E 0064000A000001000400030004001E0001000001000300040032001E001E00
+expect data_rc 0
+data_write 0xB715D 00
+expect data_rc 0
+reboot
+wait 100
+expect slot 1
+expect out 2
+expect bpm 1245
+expect buf 2
+expect n 1
+expect t0 4
+expect o0 0
+expect v00 4
+expect v01 30
+expect v02 1
+turn PRESET -2
+expect buf 0
+expect n 4
+expect t0 0
+expect o0 0
+expect v00 200
+expect v01 10
+expect v02 80
+expect t1 1
+expect o1 0
+expect v10 29
+expect f10 2
+expect r10 3
+expect a10 19
+expect b10 46
+expect v11 10
+expect v12 0
+expect t2 64
+expect o2 1
+expect v20 20
+expect v21 0
+expect v22 0
+expect t3 21
+expect o3 0
+expect v30 4
+expect l30 2
+expect s30 9
+expect v31 0
+expect v32 127
+expect q3001 9
+expect q3002 1
+expect k00 0
+expect k30 0
+expect y2 0
+tap FX
+turn ALGO -20
+expect fxval 0
+expect fxval2 20
+tap HOME
+turn PRESET 2
+# saved again (version 6, in the other copy) it reads the same
+expect data.0xB7004 5
+expect patchkeep 0
+tap SAVE
+tap SAVE
+wait 100
+expect data.0xBA004 6
+reboot
+wait 100
+expect patchchanged 0
+expect slot 1
+expect out 2
+expect bpm 1245
+expect buf 2
+expect n 1
+expect t0 4
+expect o0 0
+expect v00 4
+expect v01 30
+expect v02 1
+turn PRESET -2
+expect buf 0
+expect n 4
+expect t0 0
+expect o0 0
+expect v00 200
+expect v01 10
+expect v02 80
+expect t1 1
+expect o1 0
+expect v10 29
+expect f10 2
+expect r10 3
+expect a10 19
+expect b10 46
+expect v11 10
+expect v12 0
+expect t2 64
+expect o2 1
+expect v20 20
+expect v21 0
+expect v22 0
+expect t3 21
+expect o3 0
+expect v30 4
+expect l30 2
+expect s30 9
+expect v31 0
+expect v32 127
+expect q3001 9
+expect q3002 1

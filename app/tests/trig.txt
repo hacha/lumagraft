@@ -1,0 +1,328 @@
+# The free keys A, B, C (b0, b1, b2) and the ENV page: a knob goes to TO while its key is held, a node is on
+wait 300
+turn SELECT 9
+tapkey b1
+tapkey w5
+expect n 4
+expect t3 21
+spin K3 -100
+expect v32 0
+# the page is about the knob touched last; no key yet
+tap ENV
+expect face 7
+expect target 2
+expect k32 0
+turn K4 5
+expect patchkeep 0
+# a key pressed there is its key, and plays it: at once to a value well away from where it is, back in .2 s
+key b0 down
+wait 60
+expect k32 1
+expect e32 40
+expect fx 1
+expect x32 40
+expect v32 0
+key b0 up
+expect m32 2
+wait 100
+expect m32 1
+wait 200
+expect m32 0
+expect x32 0
+expect patchchanged 1
+turn K4 60
+expect e32 100
+# TO is a value of its own: the knob turned, it stays
+tap HOME
+turn K3 10
+expect v32 10
+expect e32 100
+tap ENV
+key b0 down
+wait 60
+expect x32 100
+key b0 up
+wait 300
+expect x32 10
+# K1 is the same choice, unheard; OCT- takes the key off, and never cuts the node; TO is remembered
+turn K1 1
+expect k32 2
+expect fx 0
+turn K1 -5
+expect k32 0
+turn K1 1
+expect k32 1
+expect e32 100
+tap OCT-
+expect k32 0
+tap OCT-
+tap OCT-
+expect n 4
+expect face 7
+tapkey b0
+expect e32 100
+wait 400
+# the other keys do nothing there
+tapkey b2
+expect k32 3
+tapkey b0
+tapkey b3
+tapkey b5
+tapkey w3
+expect k32 1
+expect n 4
+expect fx 0
+expect face 7
+# ALGORITHM: another knob, and after the last one the node itself: on only while its key is held
+turn ALGO -9
+expect target 0
+turn ALGO 9
+expect target 4
+expect y3 0
+expect o3 0
+expect c3 -1
+key b1 down
+wait 40
+expect y3 2
+expect o3 1
+expect c3 -1
+key b1 up
+wait 40
+expect c3 3
+# TO OFF: the other way, off while it is held
+turn K4 -1
+expect o3 0
+expect c3 -1
+key b1 down
+wait 40
+expect c3 3
+key b1 up
+turn K4 1
+expect o3 1
+tap OCT-
+expect y3 0
+expect o3 0
+tapkey b1
+expect o3 1
+turn K1 -9
+expect o3 0
+tapkey b1
+# SEL and ENV: the node off and on, on the home screen; there it is the other way for the key too
+tap ENV
+expect face 0
+press SEL
+tap ENV
+release SEL
+expect face 0
+expect o3 0
+press SEL
+tap ENV
+release SEL
+expect o3 1
+# a source has no off and on, and a buffer no knobs
+turn SELECT -9
+tap ENV
+expect face 7
+turn ALGO 9
+expect target 2
+tap HOME
+press SEL
+tap ENV
+release SEL
+expect o0 0
+# on top of an LFO and a list: to the same place, and back to what they make of it
+turn K1 1
+expect v00 201
+tap SEQ
+key w0 down
+spin K1 100
+key w0 up
+tap LFO
+turn K1 1
+tap ENV
+expect target 0
+tapkey b2
+expect k00 3
+spin K4 -9999
+expect e00 0
+spin K4 700
+expect e00 700
+key b2 down
+wait 100
+expect x00 700
+wait 100
+expect x00 700
+key b2 up
+wait 400
+expect f00 1
+# one key, more than one knob; in another buffer too, played from the page of the effects
+turn ALGO 1
+expect target 1
+tapkey b0
+turn PRESET 1
+expect buf 1
+turn K1 1
+tap ENV
+tapkey b0
+expect k00 1
+expect e00 201
+wait 300
+turn PRESET -1
+tap FX
+turn ALGO -20
+expect fxsel 0
+expect fxval 0
+expect fxval2 20
+shot trig-fx.png
+key b0 down
+wait 60
+expect x01 20
+expect x32 100
+expect fx 1
+key b0 up
+# K1 and K2 there: attack and release, hundredths of a second
+wait 300
+turn K1 50
+expect fxval 50
+turn K2 80
+expect fxval2 100
+key b0 down
+wait 250
+expect m32 1
+wait 500
+expect m32 2
+expect x32 100
+key b0 up
+wait 500
+expect m32 1
+# (caught half way back: up from there, .25 s)
+key b0 down
+wait 350
+expect m32 2
+key b0 up
+wait 1200
+expect m32 0
+expect x32 10
+spin K1 9999
+expect fxval 400
+spin K1 -9999
+expect fxval 0
+turn K1 7
+# pressed and let go between two pictures: one picture has it
+spin K2 -999
+expect fxval2 0
+key b0 down 1
+key b0 up 1
+expect fx 1
+wait 60
+expect fx 0
+turn K2 9
+# on the home screen the first black keys are the groups, as ever
+tap HOME
+tapkey b0
+expect face 3
+expect fx 0
+tap HOME
+# all of it is in the patch: a slot, a start
+expect fine 1
+expect patchkeep 0
+tap GLO
+tap SAVE
+wait 200
+expect patchchanged 0
+expect data.0xB7004 6
+reboot
+wait 200
+expect patchchanged 0
+expect slot 1
+expect buf 0
+expect k32 1
+expect e32 100
+expect y3 2
+expect o3 1
+expect k00 3
+expect e00 700
+expect k01 1
+tap FX
+turn ALGO -20
+expect fxval 7
+expect fxval2 9
+# changing how fast is a change of the patch
+turn K2 1
+expect patchchanged 1
+turn K2 -1
+expect patchchanged 0
+# a key off again is not saved, TO neither
+tap HOME
+turn K1 1
+turn K1 -1
+tap ENV
+tap OCT-
+expect k00 0
+tap GLO
+tapkey w1
+tap SAVE
+wait 200
+tap GLO
+tapkey w0
+tap OCT+
+wait 100
+expect k00 3
+tap EDIT
+wait 100
+expect k00 0
+# NEW: no keys, their times as at first
+tap GLO
+tapkey w4
+tap OCT+
+wait 100
+expect n 3
+expect k00 0
+expect k01 0
+tap FX
+turn ALGO -20
+expect fxval 0
+expect fxval2 20
+key b0 down
+wait 60
+expect fx 1
+key b0 up
+# ENV from the pages away from the chain, and SEL with it there: nothing
+press SEL
+tap ENV
+release SEL
+expect face 6
+expect o0 0
+tap ENV
+expect face 7
+tap GLO
+press SEL
+tap ENV
+release SEL
+expect face 4
+tap ENV
+expect face 7
+tap GLO
+tap GLO
+expect face 5
+tap ENV
+expect face 7
+# (a node that goes takes its keys along; back by EDIT, it has them)
+turn SELECT 2
+expect face 7
+expect focus 2
+tapkey b1
+expect k20 2
+tap HOME
+tap OCT-
+expect n 1
+tap EDIT
+expect n 3
+expect k20 2
+tap ENV
+turn PRESET 1
+expect face 0
+wait 200
+expect fine 1
+expect fails 0
+expect unfree 0

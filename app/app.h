@@ -31,23 +31,23 @@ void app_say(const char *a, const char *b);   /* a short message on the screen *
  * place open after the focus: 1 the end's, 2 OCT+'s), end (1: that place is the chain's end), buf, out (the buffer sent
  * out), used (bit b: buffer b is drawn), group (the white keys'), pick (0 not picking, 1 adding, 2 changing), cand (the
  * kind picked now), face (0 the knobs, 1 LFO, 2 SEQ, 3 a group's kinds, 4 the slots, 5 what the screen shows, 6 the
- * effects), target (the knob those pages are
- * about), undos, bpm (tenths);
+ * effects, 7 ENV), target (the knob the LFO, SEQ and ENV pages are about; 4: the ENV page is about the node itself), undos, bpm (tenths);
  * slot (in use, 1..4; 0 none), slotsel (chosen on the page; 5: NEW), slotask (1: OCT- again deletes it), slots (bit s: slot s + 1 has a patch), back (1: EDIT goes
  * back to the patch before the load), patchkeep (0; remembers the whole patch), patchchanged (1: it is another now);
- * tI node I's kind (engine/lg.h: group * 16 + place), oI (1: it is off), pI how far it has moved
- * (thousandths of its cycle), vIK its knob K (e.g. v21, v120; in its
+ * tI node I's kind (engine/lg.h: group * 16 + place), oI (1: it is off; with a key of its own, while
+ * that is not held), yI that key (1..3 A, B, C), cI the place of the node that has it out now (-1: none), pI how far it has
+ * moved (tenths of its cycle), vIK its knob K (e.g. v21, v120; in its
  * units, engine/chain.c: freq 60.0 is 600), lIK that knob's list's length, sIK and hIK its smooth and
  * offset (hundredths), qIKSS its step SS from 01 (q0003: node 0,
  * knob 0, step 3), xIK where the knob is this moment (list and LFO in), fIK its LFO's form, rIK rate, aIK and bIK its
- * FROM and TO;
+ * FROM and TO, kIK its free key, eIK where that takes it, mIK how far it has (0 not at all, 1 on the way, 2 there);
  * contrast (its picture's brightest less its darkest, 0..255), flat (1: under 60), brightest, gray (1: no colour), keep
  * (0; remembers the picture), changed (1: it is not the kept one any more);
  * fine (1: every chain is one), fails (chains the engine could not take); pics (pictures made), splash (1: the start's wordmark goes on), show (what goes over the picture: 2 fps + 4
  * load), showsel (the row chosen on that page), over (the rows of the
  * screen its figures take, over the picture), fx (the effects on now, a bit each: its black key's place, 0..10),
- * fxsel (the knobs'), fxval, fxval2 (K1, K2), fxbeat (tenths of a beat what goes out is away from the true beat: RUSH,
- * REVERSE, ROLL), outkeep (0; remembers what goes out, the effects on it), outchanged (1: it is not that any more), outbright
+ * fxsel (the knobs'), fxval, fxval2 (K1, K2), fxbeat, fxbeats (tenths of a beat, whole ones, what goes out is away
+ * from the true beat: RUSH, REVERSE, ROLL), outkeep (0; remembers what goes out, the effects on it), outchanged (1: it is not that any more), outbright
  * (its brightest), unfree (1: the load's count went wrong once),  vframes (1 once a frame
  * went to the camera), vover (frames too big for it), vlost (in a row, up to now), vq (the JPEG's quality), uidirty
  * (panel rows waiting), lcdbehind (1: the screen more than a picture behind), mixed (bands sent that were not of the
