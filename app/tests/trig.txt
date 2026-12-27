@@ -1,4 +1,5 @@
-# The free keys A, B, C (b0, b1, b2) and the ENV page: a knob goes to TO while its key is held, a node is on
+# The free keys OP1, OP2, OP3 (b0, b1, b2) and the ENV page: a knob goes as far as TO says while its key is held, and back in
+# DECAY; a node is on. eIK: how far, dIK: DECAY (fiftieths of a second), mIK: 2 there, 1 on the way back, 0 not at all
 wait 300
 turn SELECT 9
 tapkey b1
@@ -14,7 +15,7 @@ expect target 2
 expect k32 0
 turn K4 5
 expect patchkeep 0
-# a key pressed there is its key, and plays it: at once to a value well away from where it is, back in .2 s
+# a key pressed there is its key, and plays it: at once well away from where it is, back in .2 s
 key b0 down
 wait 60
 expect k32 1
@@ -32,18 +33,65 @@ expect x32 0
 expect patchchanged 1
 turn K4 60
 expect e32 100
-# TO is a value of its own: the knob turned, it stays
+turn K4 -60
+expect e32 40
+# TO is a distance: the knob turned, it goes along, as far as the knob goes (127); turned back, it is as it was
 tap HOME
 turn K3 10
 expect v32 10
-expect e32 100
+expect e32 40
 tap ENV
 key b0 down
 wait 60
-expect x32 100
+expect x32 50
+tap HOME
+spin K3 90
+expect v32 100
+expect e32 40
+wait 200
+expect x32 127
+spin K3 -90
+wait 600
+expect x32 50
+key b0 up
+tap ENV
+expect target 2
+wait 300
+expect x32 10
+# below the knob, too, and back from the end of its way (not from past it)
+spin K4 -999
+expect e32 -10
+key b0 down
+wait 60
+expect x32 0
 key b0 up
 wait 300
 expect x32 10
+spin K4 40
+expect e32 30
+# DECAY: K2; 0 at once, 4 s at most
+expect d32 10
+spin K2 999
+expect d32 200
+key b0 down
+wait 40
+expect m32 2
+key b0 up
+wait 1000
+expect m32 1
+# (again on the way back: there at once)
+key b0 down
+wait 40
+expect m32 2
+expect x32 40
+key b0 up
+spin K2 -999
+expect d32 0
+wait 40
+expect m32 0
+expect x32 10
+turn K2 10
+expect d32 10
 # K1 is the same choice, unheard; OCT- takes the key off, and never cuts the node; TO is remembered
 turn K1 1
 expect k32 2
@@ -52,7 +100,7 @@ turn K1 -5
 expect k32 0
 turn K1 1
 expect k32 1
-expect e32 100
+expect e32 30
 tap OCT-
 expect k32 0
 tap OCT-
@@ -60,9 +108,13 @@ tap OCT-
 expect n 4
 expect face 7
 tapkey b0
-expect e32 100
+expect e32 30
 wait 400
-# the other keys do nothing there
+# the other keys do nothing there; K3 neither, and with no key K2 and K4
+turn K3 5
+expect patchchanged 1
+expect v32 10
+expect e32 30
 tapkey b2
 expect k32 3
 tapkey b0
@@ -124,7 +176,7 @@ expect target 2
 tap HOME
 tap ARP
 expect o0 0
-# on top of an LFO and a list: to the same place, and back to what they make of it
+# on top of a list and an LFO: they go on under it, all of it that far away
 turn K1 1
 expect v00 201
 tap SEQ
@@ -132,86 +184,105 @@ key w0 down
 spin K1 100
 key w0 up
 tap LFO
-turn K1 1
+turn K1 4
+expect f00 4
+turn K2 -1
+expect r00 3
+turn K3 -99
+turn K4 -99
+spin K3 -9999
+spin K4 -9999
+spin K3 251
+spin K4 351
+wait 200
+expect x00 351
+wait 500
+expect x00 451
 tap ENV
 expect target 0
 tapkey b2
 expect k00 3
 spin K4 -9999
-expect e00 0
-spin K4 700
-expect e00 700
+spin K4 400
+wait 400
+expect e00 199
 key b2 down
 wait 100
-expect x00 700
-wait 100
-expect x00 700
+expect x00 550
+wait 500
+expect x00 650
+wait 500
+expect x00 550
 key b2 up
 wait 400
-expect f00 1
-# one key, more than one knob; in another buffer too, played from the page of the effects
+expect f00 4
+# steps of a knob that has names for them (shape's sides): below it, and no further than they go
+tap HOME
+turn SELECT 1
+tapkey b0
+tapkey w4
+expect t1 4
+turn K1 5
+expect v10 6
+tap ENV
+tapkey b0
+spin K4 -99
+expect e10 -6
+wait 60
+shot trig-sides.png
+key b0 down
+wait 60
+expect x10 0
+key b0 up
+wait 300
+turn K4 1
+spin K4 99
+expect e10 5
+wait 60
+shot trig-sides2.png
+tap OCT-
+# one key, more than one knob, each its own DECAY; in another buffer too, played from the page of the effects
+turn SELECT -9
+expect face 7
+turn ALGO -9
 turn ALGO 1
 expect target 1
 tapkey b0
+expect d01 10
+spin K2 90
+expect d01 100
 turn PRESET 1
 expect buf 1
 turn K1 1
 tap ENV
 tapkey b0
 expect k00 1
-expect e00 201
 wait 300
 turn PRESET -1
 tap FX
 turn ALGO -20
 expect fxsel 0
-expect fxval 0
-expect fxval2 20
+turn K1 5
+turn K2 5
 shot trig-fx.png
 key b0 down
 wait 60
-expect x01 20
-expect x32 100
+expect m01 2
+expect x32 40
 expect fx 1
 key b0 up
-# K1 and K2 there: attack and release, hundredths of a second
-wait 300
-turn K1 50
-expect fxval 50
-turn K2 80
-expect fxval2 100
-key b0 down
-wait 250
-expect m32 1
 wait 500
-expect m32 2
-expect x32 100
-key b0 up
-wait 500
-expect m32 1
-# (caught half way back: up from there, .25 s)
-key b0 down
-wait 350
-expect m32 2
-key b0 up
-wait 1200
 expect m32 0
-expect x32 10
-spin K1 9999
-expect fxval 400
-spin K1 -9999
-expect fxval 0
-turn K1 7
+expect m01 1
+wait 1700
+expect m01 0
 # pressed and let go between two pictures: one picture has it
-spin K2 -999
-expect fxval2 0
-expect keyhits 16
+expect keyhits 19
 key b0 down 1
 key b0 up 1
 wait 60
-expect keyhits 17
+expect keyhits 20
 expect fx 0
-turn K2 9
 # on the home screen the first black keys are the groups, as ever
 tap HOME
 tapkey b0
@@ -225,24 +296,28 @@ tap GLO
 tap SAVE
 wait 200
 expect patchchanged 0
-expect data.0xB7004 6
+expect data.0xB7004 7
 reboot
 wait 200
 expect patchchanged 0
 expect slot 1
 expect buf 0
 expect k32 1
-expect e32 100
+expect e32 30
+expect d32 10
 expect y3 2
 expect o3 1
 expect k00 3
-expect e00 700
+expect e00 199
 expect k01 1
-tap FX
-turn ALGO -20
-expect fxval 7
-expect fxval2 9
-# changing how fast is a change of the patch
+expect d01 100
+expect d00 10
+# DECAY is in the patch
+tap HOME
+turn K1 1
+turn K1 -1
+tap ENV
+expect patchchanged 0
 turn K2 1
 expect patchchanged 1
 turn K2 -1
@@ -266,7 +341,7 @@ expect k00 3
 tap EDIT
 wait 100
 expect k00 0
-# NEW: no keys, their times as at first
+# NEW: no keys
 tap GLO
 tapkey w4
 tap OCT+
@@ -274,10 +349,9 @@ wait 100
 expect n 3
 expect k00 0
 expect k01 0
+expect d00 10
+expect d01 10
 tap FX
-turn ALGO -20
-expect fxval 0
-expect fxval2 20
 key b0 down
 wait 60
 expect fx 1

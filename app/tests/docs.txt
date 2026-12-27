@@ -164,7 +164,7 @@ shot screen-off.png
 turn SELECT 2
 tap ARP
 expect c4 -1
-# ENV: the shape's radius has the key A, held
+# ENV: the shape's radius has the key OP1, held
 turn SELECT -2
 turn K2 1
 tap ENV
@@ -176,7 +176,7 @@ expect k41 1
 expect m41 2
 shot screen-env.png
 key b0 up
-# FX: A and an effect held
+# FX: OP1 and an effect held
 tap FX
 key b10 down
 key b0 down

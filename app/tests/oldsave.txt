@@ -57,13 +57,13 @@ expect v01 7
 expect v02 30
 turn PRESET -3
 expect buf 0
-# saved again it is a version 6 save, in the other copy, and it reads the same
+# saved again it is a version 7 save, in the other copy, and it reads the same
 expect data.0xB7004 1
 expect patchkeep 0
 tap SAVE
 tap SAVE
 wait 100
-expect data.0xBA004 6
+expect data.0xBA004 7
 reboot
 wait 100
 expect patchchanged 0
@@ -170,13 +170,13 @@ expect v11 165
 expect v20 202
 turn PRESET -3
 expect buf 0
-# saved again (version 6, in the other copy) it reads the same
+# saved again (version 7, in the other copy) it reads the same
 expect data.0xBD004 2
 expect patchkeep 0
 tap SAVE
 tap SAVE
 wait 100
-expect data.0xC0004 6
+expect data.0xC0004 7
 reboot
 wait 100
 expect patchchanged 0
@@ -251,13 +251,13 @@ expect h00 15
 expect l01 1
 expect s01 100
 expect h01 0
-# saved again (version 6, in the other copy) it reads the same
+# saved again (version 7, in the other copy) it reads the same
 expect data.0xC3004 3
 expect patchkeep 0
 tap SAVE
 tap SAVE
 wait 100
-expect data.0xC6004 6
+expect data.0xC6004 7
 reboot
 wait 100
 expect slot 3
@@ -327,13 +327,13 @@ expect v21 53
 turn PRESET -2
 expect buf 0
 shot old4.png
-# saved again (version 6, in the other copy) it reads the same
+# saved again (version 7, in the other copy) it reads the same
 expect data.0xC9004 4
 expect patchkeep 0
 tap SAVE
 tap SAVE
 wait 100
-expect data.0xCC004 6
+expect data.0xCC004 7
 reboot
 wait 100
 expect patchchanged 0
@@ -445,19 +445,16 @@ expect q3002 1
 expect k00 0
 expect k30 0
 expect y2 0
-tap FX
-turn ALGO -20
-expect fxval 0
-expect fxval2 20
-tap HOME
+expect d00 10
+expect e00 0
 turn PRESET 2
-# saved again (version 6, in the other copy) it reads the same
+# saved again (version 7, in the other copy) it reads the same
 expect data.0xB7004 5
 expect patchkeep 0
 tap SAVE
 tap SAVE
 wait 100
-expect data.0xBA004 6
+expect data.0xBA004 7
 reboot
 wait 100
 expect patchchanged 0
@@ -502,3 +499,95 @@ expect v31 0
 expect v32 127
 expect q3001 9
 expect q3002 1
+# Version 6 (its keys had an attack and a release, here .30 and .33 s, 0 and 1 s, 0 and 0, and a knob's TO was the value
+# itself: 396, 1, 120; 21 in o1): TO is how far now, DECAY the release, the attack is no more
+data_erase 0xB7000
+data_erase 0xBA000
+data_write 0xB7000 4C47503106000000010000006E000000E522BEA400014015FFFFFFFFFFFFFF
+expect data_rc 0
+data_write 0xB701F FF532709C2
+expect data_rc 0
+data_write 0xB7100 0000B0041E0021000000640000000000040000080100C9000A005000010104
+expect data_rc 0
+data_write 0xB711F 9CFF6400028C01010005001D000A000040000600140000150F070006000000
+expect data_rc 0
+data_write 0xB713E 000000120100780001000108020064000B000004150001000400030001001E
+expect data_rc 0
+data_write 0xB715D 0001000001000300040032001E001E0000
+expect data_rc 0
+reboot
+wait 100
+expect slot 1
+expect buf 0
+expect n 4
+expect v00 201
+expect k00 2
+expect e00 195
+expect d00 50
+expect f00 1
+expect v30 6
+expect k30 2
+expect e30 -5
+expect d30 50
+expect v32 0
+expect k32 1
+expect e32 120
+expect d32 17
+expect k31 0
+expect e31 0
+expect d31 10
+expect y3 3
+expect o3 1
+turn PRESET 1
+expect v01 11
+expect k01 1
+expect e01 10
+expect d01 17
+turn PRESET -1
+expect patchkeep 0
+tap SAVE
+tap SAVE
+wait 100
+expect data.0xBA004 7
+reboot
+wait 100
+expect patchchanged 0
+expect slot 1
+expect buf 0
+expect n 4
+expect v00 201
+expect k00 2
+expect e00 195
+expect d00 50
+expect f00 1
+expect v30 6
+expect k30 2
+expect e30 -5
+expect d30 50
+expect v32 0
+expect k32 1
+expect e32 120
+expect d32 17
+expect k31 0
+expect e31 0
+expect d31 10
+expect y3 3
+expect o3 1
+turn PRESET 1
+expect v01 11
+expect k01 1
+expect e01 10
+expect d01 17
+turn PRESET -1
+# (played: as it was, at the end of its way; back in a second)
+tap FX
+key b1 down
+wait 40
+expect x30 1
+key b1 up
+wait 500
+expect m30 1
+wait 700
+expect m30 0
+expect x30 6
+expect fine 1

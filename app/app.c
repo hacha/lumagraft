@@ -26,15 +26,15 @@
  *                (kept as distances from the knob: turning that moves both). With SEL held FROM and TO go apart evenly
  *                around the knob. ALGORITHM another knob
  *   HOME         back to the node's knobs
- *   ENV          the same knob's free key: A, B or C (the first three black keys), pressed there. While it is held the knob
- *                goes to TO (K4), let go it comes back to what its list and LFO make of it. K1: the key too; OCT-: none.
+ *   ENV          the same knob's free key: OP1, OP2 or OP3 (the first three black keys), pressed there. While it is held
+ *                the knob is as far from where its list and LFO have it as TO says (K4), let go it comes back in DECAY
+ *                (K2). K1: the key too; OCT-: none.
  *                ALGORITHM another knob, after the last one the node itself: on only while its key is held
  *   ARP          the focused node off and on (not a source); one that takes a branch, all of that with it. Held longer: only
  *                as long as it is held
- *   FX           the page to play: A, B and C, and after them effects on what goes out to the camera, whatever chain it is
+ *   FX           the page to play: OP1, OP2, OP3, and after them effects on what goes out to the camera, whatever chain it is
  *                (the screen shows it meanwhile, also when another buffer is worked on), on while the key is held.
- *                K1, K2: the one pressed last (A, B, C: how fast it gets there, and back); ALGORITHM: them for another.
- *                FX again or HOME: back
+ *                K1, K2: the one pressed last; ALGORITHM: them for another. FX again or HOME: back
  *   EDIT         undo, each buffer its own: the chain as it was before its last change (the knobs stay as they are)
  *   PLAY         tapped in time: the tempo (it counts when let go); one tap: the beat starts here. Held: SELECT turns the
  *                tempo by 0.1, ALGORITHM by 1
@@ -72,9 +72,9 @@ typedef struct {
     uint8_t len[LG_NP];                      /* each knob's list: its steps (0 none), how they go */
     uint8_t fast[LG_NP], smooth[LG_NP], ease[LG_NP], offset[LG_NP];
     int16_t step[LG_NP][NSTEP];              /* how far from the knob: turning it moves the whole list */
-    int16_t to[LG_NP];                       /* where a knob goes while its key is held (a value of its own: turning the
-                                              * knob leaves it), TO_NONE: not chosen yet */
-    uint8_t ky;                              /* the knobs' keys, two bits each: 0 none, 1..3 A, B, C */
+    int16_t to[LG_NP];                       /* how far from there a knob goes while its key is held (0: not chosen yet) */
+    uint8_t decay[LG_NP];                    /* and how long it takes back, let go (DECAY_S) */
+    uint8_t ky;                              /* the knobs' keys, two bits each: 0 none, 1..3 OP1, OP2, OP3 */
     uint8_t oky;                             /* the node's: while it is held, the node is the other way from `off` */
     float cur[LG_NP];                        /* the knobs' glide */
     float ph[2];                             /* the engine's: its movement so far */
@@ -111,13 +111,12 @@ enum { EA_LINEAR, EA_SIN, EA_IN, EA_OUT, EA_INOUT, EA_N };
 static const char *const EASE_NAME[EA_N] = {"linear", "sin", "in", "out", "inOut"};
 #define HUNDREDTH 100u                       /* smooth and offset go by hundredths */
 
-/* The three free keys, A, B, C (the first black ones, on the FX and ENV pages): what each moves is in the nodes; how fast
- * it gets there and back, here (attack, release: hundredths of a second), in the patch too */
+/* The three free keys, OP1, OP2, OP3 (the first black ones, on the FX and ENV pages): what each moves is in the nodes */
 #define NKEY 3u
-#define KEY_LONGEST 400u
-#define KEY_BACK 20u                         /* the release at first */
-#define TO_NONE (-32768)
-static uint16_t key_time[NKEY][2];
+static const char *const KEY_NAME[NKEY + 1u] = {"OFF", "OP1", "OP2", "OP3"};
+#define DECAY_S 0.02f                        /* a unit of theirs, seconds */
+#define DECAY_MAX 200u
+#define DECAY_FIRST 10u
 static uint32_t knob_key(const node_t *n, uint32_t k) { return (uint32_t)n->ky >> (2u * k) & 3u; }
 
 static node_t *node_at(uint32_t i) { return &nodes[ch[ed].ix[i]]; }
@@ -186,7 +185,8 @@ static uint32_t node_new(uint32_t type)      /* its knobs where that kind starts
         d->le[0][i] = d->le[1][i] = 0;
         d->len[i] = d->smooth[i] = d->ease[i] = d->offset[i] = 0;
         d->fast[i] = FAST_1;
-        d->to[i] = TO_NONE;
+        d->to[i] = 0;
+        d->decay[i] = DECAY_FIRST;
         for (k = 0; k < NSTEP; k++)
             d->step[i][k] = 0;
     }
@@ -234,7 +234,7 @@ static void block(const chain_t *c, uint32_t i, uint32_t *a, uint32_t *b)   /* w
     }
 }
 
-#define NODE_MAX (6u + 2u * LG_NP + 6u * LG_NP + (5u + 2u * NSTEP) * LG_NP + 2u * LG_NP)   /* a node packed (patch_pack), at its longest */
+#define NODE_MAX (6u + 2u * LG_NP + 6u * LG_NP + (5u + 2u * NSTEP) * LG_NP + 3u * LG_NP)   /* a node packed (patch_pack), at its longest */
 #define PATCH_MAX 12032u                     /* a whole patch, as much as a slot takes: more than 96 nodes with all their
                                               * LFOs and some 200 full lists. One with more is not packed at all */
 static struct {                              /* the patch as it was before a slot was loaded: EDIT's, until a change */
@@ -387,10 +387,6 @@ static void chains_first(void)               /* o0: bent waves. The others: some
         ch[ed].focus = 0;
         nfresh = 0;
     }
-    for (ed = 0; ed < NKEY; ed++) {
-        key_time[ed][0] = 0;
-        key_time[ed][1] = KEY_BACK;
-    }
     ed = 0;
     chain_add(ND_MODULATE);
     ch[0].focus = 0;
@@ -525,14 +521,15 @@ static float list_at(const node_t *n, uint32_t k, uint32_t *at)
 }
 
 /* ------------------------------------------------------------------- slots --- */
-/* A patch in bytes: the buffer worked on, the one sent out, the tempo (tenths, low byte first), the free keys' attacks
- * and releases (two bytes each), then each chain: its length, its focus, its nodes: kind, a byte of bits (0: off, 1..2: its
+/* A patch in bytes: the buffer worked on, the one sent out, the tempo (tenths, low byte first), then each chain:
+ * its length, its focus, its nodes: kind, a byte of bits (0: off, 1..2: its
  * key, 3: its knobs have keys), id (low byte first), the knobs it has (two bytes each, in units), a byte of
  * bits (0..3: that knob has an LFO, 4..7: a list), then those: form, rate, FROM, TO (two bytes each); length, fast,
  * smooth, ease, offset and the steps (a byte up to 63 units from the knob, else two); the knobs' keys (a byte, as in the
- * node) and those knobs' TO (two bytes each). The kinds' numbers, the knobs'
+ * node) and those knobs' TO (two bytes, how far) and DECAY (a byte). The kinds' numbers, the knobs'
  * units and the orders of the forms, rates, fasts and eases are in the slots: new ones go at an end, or SLOT_VER goes
- * up. Version 5 had no keys, version 4 had one kind more (kind_now), version 3 smooth and offset in twentieths too, version 2 some knobs in
+ * up. Version 6 had an attack and a release for each key (after the tempo, hundredths of a second, two bytes each) and
+ * no DECAY, and TO was the value itself. Version 5 had no keys, version 4 had one kind more (kind_now), version 3 smooth and offset in twentieths too, version 2 some knobs in
  * other units. Version 1 had places 0..127: all four knobs a byte each, depth for FROM and TO, a byte a step */
 static uint8_t *put16(uint8_t *p, int32_t v)
 {
@@ -550,8 +547,6 @@ static uint32_t patch_pack(uint8_t *o)       /* 0: too much for a slot */
     *p++ = (uint8_t)sent;
     *p++ = (uint8_t)bpm10;
     *p++ = (uint8_t)(bpm10 >> 8);
-    for (k = 0; k < 2u * NKEY; k++)
-        p = put16(p, key_time[k / 2u][k & 1u]);
     for (b = 0; b < LG_BUFS; b++) {
         *p++ = ch[b].n;
         *p++ = ch[b].focus;
@@ -599,8 +594,10 @@ static uint32_t patch_pack(uint8_t *o)       /* 0: too much for a slot */
             if (n->ky)
                 *p++ = n->ky;
             for (k = 0; k < LG_NP; k++)
-                if (knob_key(n, k))
+                if (knob_key(n, k)) {
                     p = put16(p, n->to[k]);
+                    *p++ = n->decay[k];
+                }
         }
     }
     return (uint32_t)(p - o);
@@ -662,22 +659,22 @@ static int patch_unpack(const uint8_t *s, uint32_t len, uint32_t ver)   /* into 
 {
     const uint8_t *e = s + len;
     uint32_t b, i, k, j, at = 0;
+    int32_t v6[NKEY] = {0};                  /* (the keys' releases) */
     if (len < 4u || s[0] >= LG_BUFS || s[1] >= LG_BUFS)
         return 0;
     ed = s[0];
     sent = s[1];
     s += 4;
-    if (ver >= 6u && e - s < (int32_t)(4u * NKEY))
-        return 0;
-    for (k = 0; k < 2u * NKEY; k++) {
-        int32_t v = k & 1u ? (int32_t)KEY_BACK : 0;
-        if (ver >= 6u) {
-            v = get16(s);
-            s += 2;
-        }
-        if (v < 0 || v > (int32_t)KEY_LONGEST)
+    if (ver == 6u) {
+        if (e - s < (int32_t)(4u * NKEY))
             return 0;
-        key_time[k / 2u][k & 1u] = (uint16_t)v;
+        for (k = 0; k < 2u * NKEY; k++, s += 2) {
+            int32_t v = get16(s);
+            if (v < 0 || v > 400)
+                return 0;
+            if (k & 1u)
+                v6[k / 2u] = v;
+        }
     }
     nfresh = 0;
     grab.moved = 0;
@@ -810,15 +807,27 @@ static int patch_unpack(const uint8_t *s, uint32_t len, uint32_t ver)   /* into 
                 n->ky = *s++;
             }
             for (k = 0; k < LG_NP; k++) {
-                n->to[k] = TO_NONE;
+                const lg_param_t *q = &d->p[k];
+                int32_t far, w = q->hi - q->lo;
+                n->to[k] = 0;
+                n->decay[k] = DECAY_FIRST;
                 if (!knob_key(n, k))
                     continue;
-                if (d->p[k].kind == PK_NONE || e - s < 2)
+                if (q->kind == PK_NONE || e - s < (ver == 6u ? 2 : 3))
                     return 0;
-                n->to[k] = (int16_t)get16(s);
+                far = get16(s);
                 s += 2;
-                if (n->to[k] < d->p[k].lo || n->to[k] > d->p[k].hi)
+                if (ver == 6u) {
+                    if (far < q->lo || far > q->hi)
+                        return 0;
+                    far -= n->p[k];
+                    n->decay[k] = (uint8_t)((v6[knob_key(n, k) - 1u] + 1) / 2);
+                } else {
+                    n->decay[k] = *s++;
+                }
+                if (far < -w || far > w || n->decay[k] > DECAY_MAX)
                     return 0;
+                n->to[k] = (int16_t)far;
             }
             if (aspect)
                 aspect_now(n);
@@ -846,7 +855,7 @@ static int patch_unpack(const uint8_t *s, uint32_t len, uint32_t ver)   /* into 
 #define SHOW_MARK 0xE0u                      /* the journal's other bytes: what the screen shows (show.on, 3 bits) */
 #define SLOT_MAGIC 0x3150474Cu               /* "LGP1" */
 #define JOURNAL_MAGIC 0x314A474Cu            /* "LGJ1" */
-#define SLOT_VER 6u                          /* (1 to 5 are read too) */
+#define SLOT_VER 7u                          /* (1 to 6 are read too) */
 #define SLOT_TAGS 12u
 #define SECTOR 4096u
 _Static_assert(SLOT_BODY + PATCH_MAX == SLOT_SPAN, "a slot's copy holds any patch");
@@ -1356,7 +1365,7 @@ static void slots_delete(void)               /* the page's second OCT-: the page
 
 /* ----------------------------------------------------------------- effects --- */
 /* The FX page: the black keys, in their groups on the keyboard (3 2 3 2 1): three free ones; light; time; time in pieces;
- * GLITCH. The free ones, A, B, C, move knobs of the chains, and have nodes on, as the ENV page gave them to them. The others
+ * GLITCH. The free ones, OP1, OP2, OP3, move knobs of the chains, and have nodes on, as the ENV page gave them to them. The others
  * are what a chain cannot do itself, on what goes out, whatever chain that is, while the key is held.
  *
  * BLACK, STROBE, GLITCH: as the picture is read, for the screen and for the camera (engine/out.c), so that a chain that
@@ -1382,19 +1391,17 @@ static const struct {
         uint16_t lo, hi, def;
         const char *const *names;
         const char *before, *after;          /* round the number */
-        uint8_t cents;                       /* 1: in hundredths */
     } k[FX_NK];
 } FX[FX_N] = {
-#define KEY(name) {name, {{"ATTACK", 0, KEY_LONGEST, 0, 0, "", " S", 1}, {"RELEASE", 0, KEY_LONGEST, 0, 0, "", " S", 1}}}
-    KEY("A"), KEY("B"), KEY("C"),
-    {"BLACK", {{"AMOUNT", 10, 100, 100, 0, "", "%", 0}, {0}}},
-    {"STROBE", {{"RATE", 1, 4, 3, GRID_NAME, "", "", 0}, {"COLOR", 0, 1, 0, STROBE_NAME, "", "", 0}}},
+    {"OP1", {{0}}}, {"OP2", {{0}}}, {"OP3", {{0}}},   /* (theirs are on the ENV page) */
+    {"BLACK", {{"AMOUNT", 10, 100, 100, 0, "", "%"}, {0}}},
+    {"STROBE", {{"RATE", 1, 4, 3, GRID_NAME, "", ""}, {"COLOR", 0, 1, 0, STROBE_NAME, "", ""}}},
     {"FREEZE", {{0}}},
-    {"REVERSE", {{"SPEED", 0, 3, 1, BACK_NAME, "x", "", 0}, {0}}},
-    {"RUSH", {{"SPEED", 2, 8, 4, 0, "x", "", 0}, {0}}},
-    {"ROLL", {{"LENGTH", 0, 3, 2, GRID_NAME, "", "", 0}, {0}}},
-    {"STUTTER", {{"RATE", 1, 4, 2, GRID_NAME, "", "", 0}, {0}}},
-    {"GLITCH", {{"AMOUNT", 1, 100, 60, 0, "", "%", 0}, {0}}},
+    {"REVERSE", {{"SPEED", 0, 3, 1, BACK_NAME, "x", ""}, {0}}},
+    {"RUSH", {{"SPEED", 2, 8, 4, 0, "x", ""}, {0}}},
+    {"ROLL", {{"LENGTH", 0, 3, 2, GRID_NAME, "", ""}, {0}}},
+    {"STUTTER", {{"RATE", 1, 4, 2, GRID_NAME, "", ""}, {0}}},
+    {"GLITCH", {{"AMOUNT", 1, 100, 60, 0, "", "%"}, {0}}},
 };
 #define PICT_NONE 0xFFu
 static struct {
@@ -1402,8 +1409,8 @@ static struct {
     uint32_t down;                           /* keys down since a page that has them */
     uint32_t due;                            /* pressed since the last picture: in the next one, let go or not */
     uint32_t sel;                            /* the knobs': the one pressed last */
-    uint16_t v[FX_N][FX_NK];                 /* their knobs (the free keys': key_time) */
-    float level[NKEY];                       /* the free keys: how far their knobs are on the way there, 0..1 */
+    uint16_t v[FX_N][FX_NK];                 /* their knobs */
+    float since[NKEY];                       /* the free keys: seconds since they were let go */
     uint8_t still;                           /* FREEZE, STUTTER: that picture (of pict), or PICT_NONE */
     uint8_t roll, stutter;                   /* they go on */
     uint32_t roll_line, stutter_line;        /* the last line of their grids */
@@ -1425,6 +1432,7 @@ static uint32_t key_hits;                    /* pictures that were the first wit
 
 static uint32_t shown(void) { return ui.face == FACE_FX ? sent : ed; }   /* the buffer on the screen */
 
+#define LONG_AGO 60.0f
 static void fx_reset(void)
 {
     uint32_t i, k;
@@ -1434,7 +1442,7 @@ static void fx_reset(void)
     fx.roll = fx.stutter = 0;
     fx.off = 0.0f;
     for (i = 0; i < NKEY; i++)
-        fx.level[i] = 0.0f;
+        fx.since[i] = LONG_AGO;
     for (i = 0; i < FX_N; i++)
         for (k = 0; k < FX_NK; k++)
             fx.v[i][k] = FX[i].k[k].def;
@@ -1442,26 +1450,34 @@ static void fx_reset(void)
     fx_cam.on = fx_lcd.on = 0;
 }
 
-static uint16_t *fx_knob(uint32_t i, uint32_t k) { return i < NKEY ? &key_time[i][k] : &fx.v[i][k]; }
-
 static int node_off(const node_t *n)         /* now: its key held, and ARP, each have it the other way */
 {
     return (n->off ^ (n->oky && fx.on >> (n->oky - 1u) & 1u)) != flipped(n);
 }
 
-static void fx_levels(float dt)
+static void keys_step(float dt)              /* a picture's time */
 {
     uint32_t i;
-    for (i = 0; i < NKEY; i++) {
-        int on = fx.on >> i & 1u;
 #ifdef PLAT_HOST
-        static uint32_t was;
-        key_hits += on && !(was >> i & 1u);
-        was = (was & ~(1u << i)) | (uint32_t)on << i;
+    static uint32_t was;
+    for (i = 0; i < NKEY; i++)
+        key_hits += (fx.on & ~was) >> i & 1u;
+    was = fx.on;
 #endif
-        float t = 0.01f * (float)key_time[i][!on], d = t > dt ? dt / t : 1.0f;
-        fx.level[i] = on ? fm_minf(1.0f, fx.level[i] + d) : fx.level[i] > d ? fx.level[i] - d : 0.0f;
-    }
+    for (i = 0; i < NKEY; i++)
+        fx.since[i] = fx.on >> i & 1u ? 0.0f : fm_minf(fx.since[i] + dt, LONG_AGO);
+}
+
+static float key_level(const node_t *n, uint32_t k)   /* how much of knob k's way to TO it has now, 0..1: all of it at once
+                                              * and while the key is held, then less until its DECAY is over */
+{
+    uint32_t key = knob_key(n, k);
+    float t = DECAY_S * (float)n->decay[k];
+    if (!key)
+        return 0.0f;
+    if (fx.on >> (key - 1u) & 1u)
+        return 1.0f;
+    return fx.since[key - 1u] < t ? 1.0f - fx.since[key - 1u] / t : 0.0f;
 }
 
 static void fx_press(uint32_t i)
@@ -1621,10 +1637,10 @@ static float frame_dt(void)                  /* seconds since the last frame (th
 }
 
 static float knob_at(const node_t *n, uint32_t k, const lg_param_t *q)   /* knob k now, in units: its list, its LFO on top;
-                                              * from there towards TO, as far as its key has it */
+                                              * its key on top of both */
 {
     float lo = (float)q->lo, hi = (float)q->hi, v = n->cur[k], a, b;
-    uint32_t at, key = knob_key(n, k);
+    uint32_t at;
     if (n->len[k])
         v += list_at(n, k, &at);
     v = fm_clampf(v, lo, hi);
@@ -1633,8 +1649,9 @@ static float knob_at(const node_t *n, uint32_t k, const lg_param_t *q)   /* knob
         b = fm_clampf(v + (float)n->le[1][k], lo, hi);
         v = a + (b - a) * (0.5f + 0.5f * lfo_wave(n->lf[k], (beat + beat_off) / RATE_BEATS[n->lr[k]], n->id * 4u + k));
     }
-    if (key)
-        v += ((float)n->to[k] - v) * fx.level[key - 1u];
+    a = key_level(n, k);
+    if (a > 0.0f)                            /* (as far as the knob goes; back from there) */
+        v += (fm_clampf(v + (float)n->to[k], lo, hi) - v) * a;
     return v;
 }
 
@@ -1776,7 +1793,7 @@ static void make_frame(void)                 /* every buffer in use, once */
         fx.off -= 32768.0f;
     stutter = fx_stutter();
     fx_still(ice || stutter);
-    fx_levels(dt);
+    keys_step(dt);
     for (b = 0; b < LG_BUFS; b++)
         if (m >> b & 1u && !(b == sent && ice)) {
             beat_off = out >> b & 1u ? fx.off : 0.0f;
@@ -2364,7 +2381,7 @@ static void draw_head(void)                  /* y 135..152: the buffer, the page
         } else if (ui.face == FACE_SEQ && !ui.tempo) {
             hint = n->len[ui.target] ? "[OCT+] [OCT-] LENGTH" : "HOLD A [KEY]: A STEP";
         } else if (ui.face == FACE_ENV && !ui.tempo) {
-            hint = (ui.whole ? n->oky : knob_key(n, ui.target)) ? "[OCT-] REMOVE" : "PRESS [A], [B] OR [C]";
+            hint = (ui.whole ? n->oky : knob_key(n, ui.target)) ? "[OCT-] REMOVE" : "PRESS [OP1] [OP2] OR [OP3]";
         }
     }
     if (name) {                              /* (too long with what follows: its short name) */
@@ -2500,7 +2517,7 @@ static void draw_bars(int32_t y)
 {
     const node_t *n = node_at(ch[ed].focus);
     uint32_t k, i, nk = nknobs(n->type);
-    if (ui.face == FACE_ENV) {               /* the knob, TO, and where it is now between them */
+    if (ui.face == FACE_ENV) {               /* the way to TO, and where it is now */
         const lg_param_t *q = &lg_def(n->type)->p[ui.target];
         int32_t a, b;
         k = ui.whole ? n->oky : knob_key(n, ui.target);
@@ -2508,8 +2525,10 @@ static void draw_bars(int32_t y)
         cv_rect(4, y + 1, (int32_t)(k * 52u / NKEY), 2, C_HI);
         if (ui.whole || !k)
             return;
+        cv_rect(64, y + 1, 52, 2, C_LINE);
+        cv_rect(64, y + 1, (int32_t)(n->decay[ui.target] * 52u / DECAY_MAX), 2, C_HI);
         a = bar_px(q, (float)n->p[ui.target], 112);
-        b = bar_px(q, (float)n->to[ui.target], 112);
+        b = bar_px(q, (float)knob_near(n, ui.target, n->to[ui.target]), 112);
         cv_rect(124, y + 1, 112, 2, C_LINE);
         cv_rect(124 + (a < b ? a : b), y + 1, (a < b ? b - a : a - b) + 1, 2, C_HI);
         cv_rect(124 + bar_px(q, knob_at(n, ui.target, q), 109), y, 3, 4, C_WHITE);
@@ -2665,26 +2684,31 @@ static void draw_fx(void)                    /* the effects as their black keys 
             cv_rect(x - 2, y, text_w(&FONT_T, name) + 4, 12, C_HI);
         cv_text(x, y, &FONT_T, name, on ? C_BLACK : i == g ? C_WHITE : i < NKEY && !key_moves(i + 1u, 0, t) ? C_DIM : C_GRAY);
     }
-    cv_text(124, 26, &FONT_XS, FX[g].name, C_HI);
-    if (g < NKEY) {
+    if (g < NKEY) {                          /* what it moves, in two columns */
+        cv_text(4, 26, &FONT_XS, FX[g].name, C_HI);
         n = key_moves(g + 1u, 0, t);
-        cv_hint(124, 40, &FONT_T, n ? t : "NOTHING YET", C_WHITE);
-        if (n == 2u)
-            key_moves(g + 1u, 1, t);
-        if (n > 2u) {
-            p = t;
-            put_str(&p, "AND ");
-            put_uint(&p, n - 1u);
-            put_str(&p, " MORE");
-            *p = 0;
+        if (!n) {
+            cv_text(44, 27, &FONT_T, "NOTHING YET", C_WHITE);
+            cv_hint(44, 39, &FONT_T, "[ENV] GIVES IT A KNOB", C_GRAY);
         }
-        if (n != 1u)
-            cv_hint(124, 51, &FONT_T, n ? t : "[ENV] GIVES IT A KNOB", n ? C_WHITE : C_GRAY);
+        for (i = 0; i < n && i < 6u; i++) {
+            key_moves(g + 1u, i, t);
+            if (i == 5u && n > 6u) {
+                p = t;
+                put_str(&p, "AND ");
+                put_uint(&p, n - 5u);
+                put_str(&p, " MORE");
+                *p = 0;
+            }
+            cv_text(44 + (int32_t)(i & 1u) * 98, 27 + (int32_t)(i / 2u) * 12, &FONT_T, t, C_WHITE);
+        }
+        return;
     }
+    cv_text(124, 26, &FONT_XS, FX[g].name, C_HI);
     if (!FX[g].k[0].name)
         cv_text(4, 28, &FONT_T, "NO KNOBS", C_GRAY);
     for (i = 0; i < FX_NK; i++) {
-        uint32_t v = *fx_knob(g, i), lo = FX[g].k[i].lo, hi = FX[g].k[i].hi;
+        uint32_t v = fx.v[g][i], lo = FX[g].k[i].lo, hi = FX[g].k[i].hi;
         if (!FX[g].k[i].name)
             continue;
         x = 4 + (int32_t)i * 60;
@@ -2693,11 +2717,6 @@ static void draw_fx(void)                    /* the effects as their black keys 
         put_str(&p, FX[g].k[i].before);
         if (FX[g].k[i].names) {
             put_str(&p, FX[g].k[i].names[v]);
-        } else if (FX[g].k[i].cents) {
-            put_uint(&p, v / 100u);
-            *p++ = '.';
-            put_uint(&p, v / 10u % 10u);
-            put_uint(&p, v % 10u);
         } else {
             put_uint(&p, v);
         }
@@ -2842,7 +2861,15 @@ static void draw_seq(void)                   /* the target knob's list, its step
     }
 }
 
-static const char *const KEY_NAME[NKEY + 1u] = {"OFF", "A", "B", "C"};
+static void put_far(char **p, const lg_param_t *q, int32_t far)   /* +0.40, -12 */
+{
+    *(*p)++ = far < 0 ? '-' : '+';
+    if (q->kind == PK_ENUM)                  /* (its values have names, a distance not) */
+        put_uint(p, (uint32_t)(far < 0 ? -far : far));
+    else
+        put_value(p, q, far < 0 ? -far : far);
+}
+
 static void draw_env(void)                   /* the target's free key, and where the key has it */
 {
     const node_t *n = node_at(ch[ed].focus);
@@ -2860,16 +2887,28 @@ static void draw_env(void)                   /* the target's free key, and where
     if (x + 9 + hint_w(&FONT_T, more) < 240)
         cv_hint(x + 9, 1, &FONT_T, more, C_GRAY);
     knob_cell(0, "KEY", KEY_NAME[key]);
-    if (key) {
+    if (key && ui.whole) {
+        knob_cell(3, "TO", n->off ? "ON" : "OFF");
+    } else if (key) {
+        uint32_t c = 2u * n->decay[ui.target];   /* hundredths of a second */
         p = t;
-        if (ui.whole)
-            put_str(&p, n->off ? "ON" : "OFF");
-        else
-            put_value(&p, q, n->to[ui.target]);
+        put_uint(&p, c / 100u);
+        *p++ = '.';
+        put_uint(&p, c / 10u % 10u);
+        put_uint(&p, c % 10u);
+        put_str(&p, " S");
+        *p = 0;
+        knob_cell(1, "DECAY", t);
+        p = t;
+        put_value(&p, q, knob_near(n, ui.target, n->to[ui.target]));
         *p = 0;
         knob_cell(3, "TO", t);
+        p = t;
+        put_far(&p, q, n->to[ui.target]);
+        *p = 0;
+        cv_text(236 - text_w(&FONT_T, t), 14, &FONT_T, t, C_GRAY);
     } else {
-        cv_hint(64, 20, &FONT_T, "[A] [B] [C]: THE FIRST BLACK KEYS.", C_GRAY);
+        cv_hint(64, 20, &FONT_T, "[OP1] [OP2] [OP3]: BLACK KEYS 1 TO 3.", C_GRAY);
         cv_hint(64, 33, &FONT_T, "PLAYED HERE, AND ON THE [FX] PAGE", C_GRAY);
     }
     draw_bars(BARS_Y);
@@ -2938,16 +2977,20 @@ static void draw_knobs(void)                 /* y 177..239: the node's knobs, or
             put_value(&p, q, n->p[k]);
             *p = 0;
             knob_cell(k, q->name, t);
-            p = t;
-            if (n->lf[k])                    /* an LFO moves it; a key */
-                *p++ = '~';
-            if (knob_key(n, k))
-                put_str(&p, KEY_NAME[knob_key(n, k)]);
-            *p = 0;
-            if (text_w(&FONT_XS, q->name) + 3 + text_w(&FONT_XS, t) <= 58)
-                cv_text(x + text_w(&FONT_XS, q->name) + 3, 13, &FONT_XS, t, C_HI);
-            else                             /* (a long name: by the value) */
-                cv_text(x + 57 - text_w(&FONT_XS, t), 32, &FONT_XS, t, C_HI);
+            {                                /* an LFO moves it; a key: after the name, a long one: by the value */
+                const char *key = knob_key(n, k) ? KEY_NAME[knob_key(n, k)] : "";
+                int32_t w = n->lf[k] ? text_w(&FONT_XS, "~") : 0, room = 53 - text_w(&FONT_XS, q->name) - w, y = 13;
+                int big = text_w(&FONT_XS, key) <= room;
+                x += 56 - room - w;
+                if (text_w(&FONT_T, key) > room) {
+                    x += room - text_w(&FONT_T, key) - 1;
+                    y = 30;
+                }
+                if (w)
+                    x = cv_text(x, y, &FONT_XS, "~", C_HI);
+                cv_text(x, big ? y : y + 1, big ? &FONT_XS : &FONT_T, key, C_HI);
+                x = (int32_t)k * 60 + 4;
+            }
             if (n->len[k])                   /* a list: its steps in the bar's place (draw_bars) */
                 cv_rect(x, 47, 52, 16, C_BLACK);
         }
@@ -3591,9 +3634,9 @@ static void env_set(uint32_t key)            /* the ENV page's target has that k
         n->oky = (uint8_t)key;
     } else {
         const lg_param_t *q = &lg_def(n->type)->p[g];
-        if (key && n->to[g] == TO_NONE) {    /* well away from where it is */
+        if (key && !knob_key(n, g) && !n->to[g]) {   /* well away from where it is */
             int32_t by = 2 * lfo_reach(q, n->p[g]);
-            n->to[g] = (int16_t)clamp(n->p[g] + by <= q->hi ? n->p[g] + by : n->p[g] - by, q->lo, q->hi);
+            n->to[g] = (int16_t)(knob_near(n, g, n->p[g] + by <= q->hi ? by : -by) - n->p[g]);
         }
         n->ky = (uint8_t)((n->ky & ~(3u << (2u * g))) | key << (2u * g));
     }
@@ -3606,11 +3649,15 @@ static void env_turn(node_t *n, uint32_t k, int32_t d, int32_t pace)   /* the EN
     uint32_t g = ui.target, key = ui.whole ? n->oky : knob_key(n, g);
     if (!k) {
         env_set((uint32_t)clamp((int32_t)key + d, 0, (int32_t)NKEY));
+    } else if (k == 1u && key && !ui.whole) {
+        n->decay[g] = (uint8_t)clamp((int32_t)n->decay[g] + d * PACE[0][pace], 0, (int32_t)DECAY_MAX);
+        touched();
+        scr.ui_dirty |= UI_KNOBS;
     } else if (k == 3u && key) {
         if (ui.whole)
             n->off = d > 0;                  /* (TO: the other way) */
-        else
-            n->to[g] = turned(&lg_def(n->type)->p[g], n->to[g], d, pace);
+        else                                 /* from the value shown */
+            n->to[g] = (int16_t)(turned(&lg_def(n->type)->p[g], knob_near(n, g, n->to[g]), d, pace) - n->p[g]);
         touched();
         scr.ui_dirty |= ui.whole ? UI_ALL : UI_KNOBS;
     }
@@ -3623,11 +3670,9 @@ static void knob_turn(uint32_t k, int32_t d, uint32_t keys, int sel)   /* sel: S
     uint32_t g = ui.target, i, steps = 0;
     int32_t pace = knob_pace(k, d);
     if (ui.face == FACE_FX && k < FX_NK && FX[fx.sel].k[k].name) {
-        uint16_t *v = fx_knob(fx.sel, k);
+        uint16_t *v = &fx.v[fx.sel][k];
         i = FX[fx.sel].k[k].hi;
         *v = (uint16_t)clamp(*v + d * (i >= 100u ? PACE[0][pace] : 1), FX[fx.sel].k[k].lo, (int32_t)i);
-        if (fx.sel < NKEY)
-            touched();                       /* (in the patch) */
         scr.ui_dirty |= UI_KNOBS;
     }
     if (pick.mode || ui.gap || AWAY(ui.face))   /* (no knobs on the panel) */
@@ -4451,8 +4496,9 @@ static int chains_fine(void)                 /* every chain a chain, every node 
                 return 0;
             for (k = 0; k < LG_NP; k++)
                 if (n->p[k] < lg_def(n->type)->p[k].lo || n->p[k] > lg_def(n->type)->p[k].hi || n->len[k] > NSTEP
-                    || (knob_key(n, k) && (lg_def(n->type)->p[k].kind == PK_NONE || n->to[k] < lg_def(n->type)->p[k].lo
-                                           || n->to[k] > lg_def(n->type)->p[k].hi)))
+                    || n->decay[k] > DECAY_MAX || (knob_key(n, k) && lg_def(n->type)->p[k].kind == PK_NONE)
+                    || n->to[k] > lg_def(n->type)->p[k].hi - lg_def(n->type)->p[k].lo
+                    || n->to[k] < lg_def(n->type)->p[k].lo - lg_def(n->type)->p[k].hi)
                     return 0;
             if (n->off > 1u || n->oky > NKEY || (n->oky && LG_GROUP(n->type) == GR_SOURCE))
                 return 0;
@@ -4474,7 +4520,7 @@ int app_expect(const char *what, int *got)
     static uint32_t patch_kept, out_kept;
     uint32_t hi;
     const chain_t *c = &ch[ed];
-    if (what[0] && what[1] >= '0' && what[1] <= '9' && strchr("tovfrablqxshpkeycm", what[0])) {
+    if (what[0] && what[1] >= '0' && what[1] <= '9' && strchr("tovfrablqxshpkeycmd", what[0])) {
         uint32_t v = (uint32_t)atoi(what + 1), i, k;
         const node_t *n;
         const char *a = strchr("topyc", what[0]);
@@ -4498,8 +4544,9 @@ int app_expect(const char *what, int *got)
         case 'v': *got = n->p[k]; break;
         case 'k': *got = (int)knob_key(n, k); break;
         case 'e': *got = n->to[k]; break;
+        case 'd': *got = n->decay[k]; break;
         case 'm': {
-            float l = knob_key(n, k) ? fx.level[knob_key(n, k) - 1u] : 0.0f;
+            float l = key_level(n, k);
             *got = l > 0.0f ? l < 1.0f ? 1 : 2 : 0;
             break;
         }
@@ -4540,9 +4587,9 @@ int app_expect(const char *what, int *got)
     else if (!strcmp(what, "fxsel"))
         *got = (int)fx.sel;
     else if (!strcmp(what, "fxval"))         /* K1 of that one, K2 */
-        *got = *fx_knob(fx.sel, 0);
+        *got = fx.v[fx.sel][0];
     else if (!strcmp(what, "fxval2"))
-        *got = *fx_knob(fx.sel, 1);
+        *got = fx.v[fx.sel][1];
     else if (!strcmp(what, "keyhits"))
         *got = (int)key_hits;
     else if (!strcmp(what, "fxbeat"))        /* tenths of a beat what goes out is away from the true one */

@@ -35,12 +35,13 @@ void app_say(const char *a, const char *b);   /* a short message on the screen *
  * slot (in use, 1..4; 0 none), slotsel (chosen on the page; 5: NEW), slotask (1: OCT- again deletes it), slots (bit s: slot s + 1 has a patch), back (1: EDIT goes
  * back to the patch before the load), patchkeep (0; remembers the whole patch), patchchanged (1: it is another now);
  * tI node I's kind (engine/lg.h: group * 16 + place), oI (1: it is off; with a key of its own, while
- * that is not held), yI that key (1..3 A, B, C), cI the place of the node that has it out now (-1: none), pI how far it has
+ * that is not held), yI that key (1..3 OP1, OP2, OP3), cI the place of the node that has it out now (-1: none), pI how far it has
  * moved (tenths of its cycle), vIK its knob K (e.g. v21, v120; in its
  * units, engine/chain.c: freq 60.0 is 600), lIK that knob's list's length, sIK and hIK its smooth and
  * offset (hundredths), qIKSS its step SS from 01 (q0003: node 0,
  * knob 0, step 3), xIK where the knob is this moment (list and LFO in), fIK its LFO's form, rIK rate, aIK and bIK its
- * FROM and TO, kIK its free key, eIK where that takes it, mIK how far it has (0 not at all, 1 on the way, 2 there);
+ * FROM and TO, kIK its free key, eIK its TO (how far, in units), dIK its DECAY (fiftieths of a
+ * second), mIK how far it is there (0 not at all, 1 on the way back, 2 there);
  * contrast (its picture's brightest less its darkest, 0..255), flat (1: under 60), brightest, gray (1: no colour), keep
  * (0; remembers the picture), changed (1: it is not the kept one any more);
  * fine (1: every chain is one), fails (chains the engine could not take); pics (pictures made), splash (1: the start's wordmark goes on), show (what goes over the picture: 2 fps + 4
