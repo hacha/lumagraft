@@ -1590,10 +1590,31 @@ static int c1_wait(void)                     /* plat_cpu2_wait, counted */
     return r;
 }
 static volatile uint32_t c1_ticks[2];        /* the second core's time in jobs: drawing, the JPEG */
-static uint32_t job_step, cpu2_dropped;
-#define JOB_US 1500u                         /* a job about this long at most (its limit is 8 ms) */
+static uint32_t cpu2_dropped;
 
-static void job(uint32_t a)                  /* the second core: its half of a round */
+/* A picture's rows, from both ends: the first core from the top, the second from the bottom, a row at a time until they
+ * meet, so neither waits for the other but at the end, and the second goes on while the first feeds the screen. Each
+ * says which row it is at before it draws it, and only it writes that word. Where they meet both may draw the same row:
+ * the same bytes. The first goes on until it is at the second's row, so a second core that stops early leaves no gap */
+static volatile uint32_t row_top, row_low;   /* the first core's row; the second's */
+
+static void job(uint32_t rows)               /* the second core */
+{
+    uint32_t t0 = plat_ticks24(), y;
+    for (y = rows; y-- > 0u && y > row_top;) {
+        row_low = y;
+        plat_cpu2_sync();
+        lg_rows(y, y + 1u, 1, 1);
+        plat_cpu2_sync();
+    }
+    c1_ticks[0] += plat_ticks24() - t0;
+}
+
+/* The same in rounds, every other row of each: while the start's wordmark goes out, whose bands take both cores in
+ * between (scr_feed, intro_band) */
+#define JOB_US 1500u                         /* a job about this long at most */
+static uint32_t job_step;
+static void job_round(uint32_t a)
 {
     uint32_t t0 = plat_ticks24(), b = a + job_step;
     lg_rows(a, b < FB_H ? b : FB_H, 1, 2);
@@ -1629,14 +1650,13 @@ static void spare_free(void)                 /* before anything is drawn into th
 #endif
 }
 
-static void draw_rows(void)                  /* the picture in rounds, the second core every other row of each: a row a
-                                              * core first (the chain may just have become a heavy one), then up to 3,
-                                              * as long as the last round took */
+static void draw_rounds(void)                /* a row a core first (the chain may just have become a heavy one), then up to
+                                              * 3, as long as the last round took */
 {
     uint32_t a, b, t;
     job_step = 2u;
     for (a = 0; a < FB_H; a = b) {
-        int two = plat_cpu2_on() && plat_cpu2_run(job, a);
+        int two = plat_cpu2_on() && plat_cpu2_run(job_round, a);
         b = a + job_step < FB_H ? a + job_step : FB_H;
         t = plat_ticks24();
         lg_rows(a, b, 0, two ? 2 : 1);
@@ -1647,6 +1667,30 @@ static void draw_rows(void)                  /* the picture in rounds, the secon
         t = (plat_ticks24() - t) / PLAT_TICKS_PER_US / (two ? job_step / 2u : job_step);   /* a row */
         job_step = 2u * (uint32_t)clamp((int32_t)(JOB_US / (t + 1u)), 1, 3);
         scr_feed();
+    }
+}
+
+static void draw_rows(void)                  /* the picture lg_prepare has set up; nothing of it is left to do after */
+{
+    uint32_t y;
+    int two;
+    if (intro.on) {
+        draw_rounds();
+        return;
+    }
+    row_top = 0;
+    row_low = FB_H;
+    two = plat_cpu2_on() && plat_cpu2_run(job, FB_H);
+    for (y = 0; y < (two ? row_low : FB_H); y++) {
+        row_top = y;
+        plat_cpu2_sync();
+        lg_rows(y, y + 1u, 0, 1);
+        scr_feed();
+        plat_cpu2_sync();
+    }
+    if (two && c1_wait() != 0) {             /* given up: what it had, done or not */
+        cpu2_dropped++;
+        lg_rows(y, FB_H, 0, 1);
     }
 }
 
