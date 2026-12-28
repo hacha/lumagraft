@@ -3385,7 +3385,7 @@ static void video_step(void)
 }
 
 /* --------------------------------------------------------------- the start --- */
-/* LUMAGRAFT, moving (engine/logo.h): a second and a half from when the platform is up, onto the first screen. Until then
+/* LUMAGRAFT, moving (engine/logo.h): 1.6 s from when the platform is up, onto the first screen. Until then
  * the screen has its first frame, a line of light (app_splash). The letters show a chain of their own, as the first o0's:
  * a patch in a slot may be a dark one. The buffers' own pictures from LOGO_GO on.
  *

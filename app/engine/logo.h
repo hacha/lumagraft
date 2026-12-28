@@ -11,8 +11,8 @@
 #include <stdint.h>
 
 #define LOGO_HIT 5.0f
-#define LOGO_GO 31.0f
-#define LOGO_END 45.0f
+#define LOGO_GO 34.0f
+#define LOGO_END 48.0f
 #define LOGO_PIC 90u                 /* the letters' own picture: the middle of one of the engine's */
 #define LOGO_PIC_X 34u               /* (from this column) */
 #define LOGO_LIVE_H 135u             /* the first screen's rows of the picture; the panel's are under them */

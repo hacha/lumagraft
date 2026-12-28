@@ -1,11 +1,11 @@
-# The start's wordmark (engine/logo.c; app.c, the start): a second and a half, then the first screen; whatever is touched
+# The start's wordmark (engine/logo.c; app.c, the start): 1.6 s, then the first screen; whatever is touched
 # ends it, and does what it does
 cam 0
 wait 300
 expect splash 0
 splash 1
 expect splash 1
-wait 1400
+wait 1500
 expect splash 1
 expect n 3
 wait 150
@@ -60,12 +60,12 @@ expect flat 0
 refresh 1
 slowlcd 3
 splash 1
-wait 1600
+wait 1700
 expect splash 0
 expect met 0
 slowlcd 40
 splash 1
-wait 1900
+wait 2000
 expect splash 0
 slowlcd 0
 refresh 0
@@ -91,7 +91,7 @@ expect slot 1
 reboot
 expect slot 1
 expect splash 1
-wait 1200
+wait 1300
 expect splash 1
 wait 500
 expect splash 0
@@ -100,7 +100,7 @@ expect fails 0
 # the camera, open already: from its end on
 cam 1
 splash 1
-wait 1700
+wait 1800
 expect splash 0
 expect vframes 1
 expect vover 0

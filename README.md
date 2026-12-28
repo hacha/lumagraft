@@ -31,7 +31,7 @@ can use any buffer's picture as a source. A whole patch is kept in one of four s
 | ARP | tapped: the focused node off, or on again (not a source; one that takes a branch: the whole branch with it). Held longer than 0.4 s: the other way only while it is held. On the home, LFO, SEQ and ENV pages |
 | MASTER | nothing yet |
 
-At power-on the FM-1's screen (not the camera) shows a 1.5 s animation of the name; touching anything but MASTER ends it
+At power-on the FM-1's screen (not the camera) shows a 1.6 s animation of the name; touching anything but MASTER ends it
 at once, and still does what it always does.
 
 The nodes, by group, as the screen names them:
