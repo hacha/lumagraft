@@ -430,6 +430,7 @@ static struct {
 #define CK_GAP(b10) (600.0f * 1e6f * (float)PLAT_TICKS_PER_US / 24.0f / (b10))   /* ticks between two, at that tempo (in
                                               * tenths) */
 #define CK_LOST 500u                         /* ms without one: no more come */
+#define CK_SHOW 96u                          /* the tempo shown is the line's mean over so many of them */
 static struct {
     uint8_t on;                              /* they come */
     uint8_t port;                            /* from there: another port's are left out meanwhile */
@@ -442,6 +443,8 @@ static struct {
     float gap;                               /* the same, as it is used (the line's, once it has a few) */
     uint32_t ms;                             /* when the last one was taken */
     uint32_t beat_t;                         /* when `beat` was set, in ticks */
+    float off;                               /* the line's tempo less the one shown, added up over `noff` of `mean` */
+    uint8_t noff, mean;
 } ck;
 
 static uint32_t ck_now(void)                 /* (the host: its simulated time) */
@@ -515,6 +518,26 @@ static int ck_line(uint32_t t)               /* one that came at t: the line; 1 
     return ck.n >= 24u;
 }
 
+static int ck_show(void)                     /* the line's tempo into the one shown (bpm10): -> 1 it is another. The line
+                                              * wanders by a tenth when they come early and late: so by its mean, over a beat
+                                              * at first, then longer; half a BPM off and more: at once */
+{
+    float d = CK_GAP(1.0f) / ck.per - (float)bpm10;
+    int far = d > 5.0f || d < -5.0f;
+    ck.off += d;
+    if (++ck.noff < ck.mean && !far)
+        return 0;
+    if (!far)
+        d = ck.off / (float)ck.noff;
+    ck.mean = far ? 24u : ck.mean < CK_SHOW ? (uint8_t)(2u * ck.mean) : (uint8_t)CK_SHOW;
+    ck.off = 0.0f;
+    ck.noff = 0;
+    if (d <= 0.7f && d >= -0.7f)             /* (not to and fro between two) */
+        return 0;
+    bpm10 = (uint32_t)((float)bpm10 + d + 0.5f);
+    return 1;
+}
+
 static uint32_t ck_poll(void)                /* what came in by MIDI: -> 1 the tempo is another, 2 the clock came or went */
 {
     uint32_t pkt, did = 0, st, t;
@@ -537,6 +560,9 @@ static uint32_t ck_poll(void)                /* what came in by MIDI: -> 1 the t
             ck.port = (uint8_t)port;
             ck.n = ck.snap = 0;
             ck.per = ck.gap = CK_GAP((float)bpm10);
+            ck.off = 0.0f;
+            ck.noff = 0;
+            ck.mean = 24u;
             ck.pos = (uint32_t)(beat_now() * 24.0f + 0.5f) % CK_WRAP;
             did |= 2u;
         } else {
@@ -551,13 +577,8 @@ static uint32_t ck_poll(void)                /* what came in by MIDI: -> 1 the t
         ck.start = 0;
         ck.came = t;
         ck.ms = plat_ms();
-        if (ck_line(t)) {
-            float b = CK_GAP(1.0f) / ck.per, d = b - (float)bpm10;
-            if (d > 0.7f || d < -0.7f) {     /* (not to and fro between two) */
-                bpm10 = (uint32_t)(b + 0.5f);
-                did |= 1u;
-            }
-        }
+        if (ck_line(t) && ck_show())
+            did |= 1u;
     }
     if (ck.on && plat_ms() - ck.ms > CK_LOST) {
         ck.on = 0;
