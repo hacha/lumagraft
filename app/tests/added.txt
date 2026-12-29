@@ -1,0 +1,259 @@
+# The values some nodes start with, and a branch's own source (noise scale 3.0, osc freq 40.0) against the same one
+# put in by itself (10.0, 60.0). First one plain osc: the startup chain's branch out, another source, then a new osc
+wait 300
+turn SELECT 2
+tap OCT-
+expect n 1
+tapkey 1
+tapkey 2
+expect v00 100
+tapkey 0
+expect t0 0
+expect v00 600
+expect v02 0
+# the blends that bring an osc: the branch's at 40.0 (from the start, with no glide: x), the picture's own as it was
+tapkey 8
+# blend
+tapkey 0
+expect x10 400
+wait 100
+expect t2 48
+expect t1 0
+expect v10 400
+expect x10 400
+expect v00 600
+tap EDIT
+expect n 1
+# add
+tapkey 4
+expect x10 400
+wait 100
+expect t2 50
+expect t1 0
+expect v10 400
+expect x10 400
+expect v00 600
+tap EDIT
+expect n 1
+# sub
+tapkey 6
+expect x10 400
+wait 100
+expect t2 51
+expect t1 0
+expect v10 400
+expect x10 400
+expect v00 600
+tap EDIT
+expect n 1
+# mult
+tapkey 7
+expect x10 400
+wait 100
+expect t2 52
+expect t1 0
+expect v10 400
+expect x10 400
+expect v00 600
+tap EDIT
+expect n 1
+# diff
+tapkey 9
+expect x10 400
+wait 100
+expect t2 53
+expect t1 0
+expect v10 400
+expect x10 400
+expect v00 600
+tap EDIT
+expect n 1
+# screen
+tapkey 11
+expect x10 400
+wait 100
+expect t2 54
+expect t1 0
+expect v10 400
+expect x10 400
+expect v00 600
+tap EDIT
+expect n 1
+# mask and layer: the shape as it is
+tapkey 12
+wait 100
+expect t2 55
+expect v11 30
+tap EDIT
+expect n 1
+tapkey 2
+wait 100
+expect t3 49
+expect v11 30
+tap EDIT
+expect n 1
+# the modulates: noise at 3.0 in the branch
+tapkey 10
+# modulate
+tapkey 0
+expect x10 30
+wait 100
+expect t2 64
+expect t1 1
+expect v10 30
+expect v20 20
+expect v00 600
+tap EDIT
+expect n 1
+# modulateRotate
+tapkey 2
+expect x10 30
+wait 100
+expect t2 65
+expect v10 30
+expect v20 100
+expect v21 0
+tap EDIT
+expect n 1
+# modulateScale
+tapkey 4
+expect x10 30
+wait 100
+expect t2 66
+expect v10 30
+expect v20 50
+expect v21 100
+tap EDIT
+expect n 1
+# solid: red
+tapkey 1
+tapkey 11
+wait 100
+expect t0 6
+expect v00 100
+expect v01 0
+expect v02 0
+expect v03 100
+# Why the branch's osc is another one: the two still move, and at the same freq sub, diff and blend would leave one flat
+# colour or not by when the key went down. A new plain osc, then each pressed six times, every time 175 ms later in the
+# osc's 1.05 s turn (tapkey 90 ms, wait 400, tap 80, wait 655)
+tapkey 0
+wait 300
+expect t0 0
+expect v00 600
+expect flat 0
+tapkey 8
+# sub
+tapkey 6
+wait 400
+expect n 3
+expect flat 0
+tap EDIT
+wait 655
+tapkey 6
+wait 400
+expect n 3
+expect flat 0
+tap EDIT
+wait 655
+tapkey 6
+wait 400
+expect n 3
+expect flat 0
+tap EDIT
+wait 655
+tapkey 6
+wait 400
+expect n 3
+expect flat 0
+tap EDIT
+wait 655
+tapkey 6
+wait 400
+expect n 3
+expect flat 0
+tap EDIT
+wait 655
+tapkey 6
+wait 400
+expect n 3
+expect flat 0
+tap EDIT
+wait 655
+# diff
+tapkey 9
+wait 400
+expect n 3
+expect flat 0
+tap EDIT
+wait 655
+tapkey 9
+wait 400
+expect n 3
+expect flat 0
+tap EDIT
+wait 655
+tapkey 9
+wait 400
+expect n 3
+expect flat 0
+tap EDIT
+wait 655
+tapkey 9
+wait 400
+expect n 3
+expect flat 0
+tap EDIT
+wait 655
+tapkey 9
+wait 400
+expect n 3
+expect flat 0
+tap EDIT
+wait 655
+tapkey 9
+wait 400
+expect n 3
+expect flat 0
+tap EDIT
+wait 655
+# blend
+tapkey 0
+wait 400
+expect n 3
+expect flat 0
+tap EDIT
+wait 655
+tapkey 0
+wait 400
+expect n 3
+expect flat 0
+tap EDIT
+wait 655
+tapkey 0
+wait 400
+expect n 3
+expect flat 0
+tap EDIT
+wait 655
+tapkey 0
+wait 400
+expect n 3
+expect flat 0
+tap EDIT
+wait 655
+tapkey 0
+wait 400
+expect n 3
+expect flat 0
+tap EDIT
+wait 655
+tapkey 0
+wait 400
+expect n 3
+expect flat 0
+tap EDIT
+wait 655
+expect n 1
+expect fine 1
+expect fails 0

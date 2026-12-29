@@ -315,6 +315,11 @@ static int chain_add(uint32_t type)          /* a key's node, at the focus (the 
         return ADD_DEEP;
     undo_push();
     a = node_new(g == GR_MODULATE ? ND_NOISE : type == ND_LAYER || type == ND_MASK ? ND_SHAPE : ND_OSC);
+    if (nodes[a].type != ND_SHAPE) {         /* in a branch both start coarser than by themselves: noise at 10 breaks the
+                                                picture up, an osc at 60 is the same stripes again and can cancel out */
+        nodes[a].p[0] = nodes[a].type == ND_NOISE ? 30 : 400;   /* scale 3.0, freq 40.0 */
+        nodes[a].cur[0] = (float)nodes[a].p[0];
+    }
     if (type == ND_LAYER)                    /* a layer needs something to see through */
         l = node_new(ND_LUMA);
     b = node_new(type);

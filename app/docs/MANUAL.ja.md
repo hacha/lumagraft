@@ -348,10 +348,12 @@ BLEND か MODULATE のノードを足すと、枝が一緒にできます。や�
 
 | 足すノード | 枝のはじめの中身 |
 | --- | --- |
-| mod、modRot、modSca | noi |
+| mod、modRot、modSca | noi（scale 3） |
 | mask | sha |
 | lay | sha と lu |
-| ble、add、sub、mul、diff、screen | osc |
+| ble、add、sub、mul、diff、screen | osc（freq 40） |
+
+枝の `noi` と `osc` は、単独で足したとき（scale 10、freq 60）より低い値で始まります。曲がり方がなめらかになり、元の `osc` と重なって打ち消し合わないようにするためです。
 
 枝の中も、ふつうの鎖と同じように組めます。
 
@@ -377,7 +379,7 @@ BLEND か MODULATE のノードを足すと、枝が一緒にできます。や�
 | 4 | `vor`（voronoi） | 明るさの違うセル模様。scale でセルが多く小さく、speed で動きが速く、blending で各セルの中心から離れるほど暗くなる | K1 scale 0〜40（5）、K2 speed 0〜3（0.3）、K3 blending 0〜1.27（0.3） |
 | 5 | `sha`（shape） | 黒地に白い図形。sides は辺の数、radius は大きさ、smoothing は縁のぼかし | K1 sides 2〜12、100（3）、K2 radius 0〜1.27（0.3）、K3 smoothing 0〜2（0.01） |
 | 6 | `grad`（gradient） | 右へ行くほど赤、上へ行くほど緑。speed を上げると青が現れたり消えたりする（0 にすると、そのときの青のまま止まる） | K1 speed 0〜8（0） |
-| 7 | `sol`（solid） | 1 色の塗りつぶし。r、g、b で色、a は不透明度（lay の枝のときに効く） | K1 r 0〜1.27（0）、K2 g 0〜1.27（0）、K3 b 0〜1.27（0）、K4 a 0〜1.27（1） |
+| 7 | `sol`（solid） | 1 色の塗りつぶし。r、g、b で色、a は不透明度（lay の枝のときに効く） | K1 r 0〜1.27（1）、K2 g 0〜1.27（0）、K3 b 0〜1.27（0）、K4 a 0〜1.27（1） |
 | 8 | `o0`（o0） | バッファー o0 の映像 | なし |
 | 9 | `o1`（o1） | バッファー o1 の映像 | なし |
 | 10 | `o2`（o2） | バッファー o2 の映像 | なし |
@@ -443,9 +445,9 @@ GEOMETRY のノードは、その映像の中の、それより前のすべて�
 
 | 鍵 | 名前 | 働き | ノブ: 範囲（最初の値） |
 | --- | --- | --- | --- |
-| 1 | `mod`（modulate） | 映像を押してずらす | K1 amount -2.5〜2.5（0.1） |
+| 1 | `mod`（modulate） | 映像を押してずらす | K1 amount -2.5〜2.5（0.2） |
 | 2 | `modRot`（modulateRotate） | 映像を回す。回す角度（ラジアン）は、枝の明るさ（色のある枝では赤） × multiple ＋ offset | K1 multiple -6.3〜6.3（1）、K2 offset -3.15〜3.15（0） |
-| 3 | `modSca`（modulateScale） | 拡大・縮小する。倍率は、枝の明るさ × multiple ＋ offset | K1 multiple -6.3〜6.3（1）、K2 offset -6.3〜6.3（1） |
+| 3 | `modSca`（modulateScale） | 拡大・縮小する。倍率は、枝の明るさ × multiple ＋ offset | K1 multiple -6.3〜6.3（0.5）、K2 offset -6.3〜6.3（1） |
 
 ---
 

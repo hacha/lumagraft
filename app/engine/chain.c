@@ -41,7 +41,7 @@ static const lg_def_t SOURCE[] = {
     {"shape", "sha", {{"sides", PK_ENUM, 1, 0, 11, 1, 1, 0.0f, SIDES_N}, UNIT("radius", 30),
                       RISING("smoothing", 100, 1, 200, 1000, 1.99124f), NOP}},
     {"gradient", "grad", {RISING("speed", 100, 0, 800, 1000, 8.0f), NOP, NOP, NOP}},
-    {"solid", "sol", {UNIT("r", 0), UNIT("g", 0), UNIT("b", 0), UNIT("a", 100)}},
+    {"solid", "sol", {UNIT("r", 100), UNIT("g", 0), UNIT("b", 0), UNIT("a", 100)}},
     {"o0", "o0", {NOP, NOP, NOP, NOP}},
     {"o1", "o1", {NOP, NOP, NOP, NOP}},
     {"o2", "o2", {NOP, NOP, NOP, NOP}},
@@ -85,9 +85,9 @@ static const lg_def_t BLEND[] = {
     {"mask", "mask", {UNIT("amount", 100), NOP, NOP, NOP}},
 };
 static const lg_def_t MODULATE[] = {
-    {"modulate", "mod", {SPEED("amount", 10, 250, 2.025f), NOP, NOP, NOP}},
+    {"modulate", "mod", {SPEED("amount", 20, 250, 2.025f), NOP, NOP, NOP}},
     {"modulateRotate", "modRot", {SIGNED("multiple", 100, 630), SIGNED("offset", 0, 315), NOP, NOP}},
-    {"modulateScale", "modSca", {SIGNED("multiple", 100, 630), SIGNED("offset", 100, 630), NOP, NOP}},
+    {"modulateScale", "modSca", {SIGNED("multiple", 50, 630), SIGNED("offset", 100, 630), NOP, NOP}},
 };
 static const lg_def_t *const GROUP[GR_N] = {SOURCE, GEOMETRY, COLOR, BLEND, MODULATE};
 #define COUNT(a) (sizeof(a) / sizeof(a)[0])
