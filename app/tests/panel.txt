@@ -1,0 +1,32 @@
+# The panel shows what is so (panel_check in app.c: what is on the screen, and what a whole new one would be)
+wait 300
+# a group's kinds, closed by a knob the node does not have
+tapkey b0
+wait 60
+expect face 3
+turn K4 1
+wait 60
+expect face 0
+expect stale 0
+# and by one it has
+tapkey b0
+wait 60
+turn K1 1
+wait 60
+expect face 0
+expect stale 0
+# EDIT held right after NEW: OCT- goes back to the patch before; a knob turned meanwhile, and it undoes again
+tap GLO
+turn SELECT 9
+tap OCT+
+wait 1500
+press EDIT
+wait 60
+expect back 1
+turn K1 1
+wait 60
+expect back 0
+expect stale 0
+release EDIT
+wait 60
+expect stale 0

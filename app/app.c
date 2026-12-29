@@ -2281,10 +2281,16 @@ static void pic_band(uint32_t b)             /* band b of the picture going out,
 static void ui_draw(uint32_t part);
 
 static uint16_t *ui_copy;                    /* set: the panel's parts go there (240 x 105), not to the screen */
+#ifdef PLAT_HOST
+static uint16_t ui_shown[240u * (240u - PIC_H)];   /* the panel as it was sent, for panel_check */
+#endif
 static void ui_blit(uint32_t y)              /* the canvas, one of them, at row y of the panel */
 {
     uint32_t i;
     if (!ui_copy) {
+#ifdef PLAT_HOST
+        memcpy(&ui_shown[y * 240u], cv_px, 2u * cv_w * cv_h);
+#endif
         cv_blit(0, PIC_H + y);
         return;
     }
@@ -2300,6 +2306,7 @@ static struct {
     uint8_t unfree;                          /* a pass of the main loop ended in something (ld_to not put back) */
     uint8_t nocam;                           /* `cam 0`: no app has the camera open */
     uint32_t slips, idle;                    /* undo_check's */
+    uint32_t stale, look;                    /* panel_check's; when it looked last */
     uint32_t shot, mixed;                    /* the picture whose first band went; bands of another one after it (or
                                               * with other effects) */
     uint32_t shot_fx;
@@ -4234,8 +4241,10 @@ static void knob_turn(uint32_t k, int32_t d, uint32_t keys, int sel)   /* sel: S
     }
     if (pick.mode || ui.gap || AWAY(ui.face))   /* (no knobs on the panel) */
         return;
-    if (ui.face == FACE_KINDS)
+    if (ui.face == FACE_KINDS) {
         ui.face = FACE_KNOBS;
+        scr.ui_dirty |= UI_ALL;              /* (a knob that is none here closes the list too) */
+    }
     if (ui.face == FACE_LFO) {
         touched();
         lfo_turn(n, k, d, pace, sel);
@@ -4768,14 +4777,16 @@ static void input(void)
             intro_end();
             knob_turn(k, e, keys, held >> B_SEL & 1u);
         }
-    {                                        /* the screen says what goes with SEL, with EDIT while it is held */
-        static uint32_t was;
+    {                                        /* the screen says what goes with SEL, with EDIT while it is held (that: also
+                                              * whether it goes back to the patch before) */
+        static uint32_t was, was_back;
         uint32_t now = held & (1u << B_SEL | 1u << B_EDIT);
         if (now != was && ui.face == FACE_KNOBS)
             scr.ui_dirty |= UI_KNOBS;
-        if ((now ^ was) >> B_EDIT & 1u)
+        if ((now ^ was) >> B_EDIT & 1u || (now >> B_EDIT & 1u && back.ok != was_back))
             scr.ui_dirty |= UI_HEAD;
         was = now;
+        was_back = back.ok;
     }
     if (ui.face != FACE_SEQ || pick.mode)
         step_tap = 0;
@@ -4874,6 +4885,29 @@ static void undo_check(void)
         was[b] = shape_of(b);
     was_ed = ed;
     tally.steps = 0;
+}
+/* With nothing left to send: the panel on the screen is what a whole new one would be. `stale`: how often not. The strip
+ * of the bars is left out (an LFO moves it, 15 times a second) */
+static void panel_check(void)
+{
+    static uint16_t now[240u * (240u - PIC_H)];
+    uint32_t y, x, bars = HEAD_H + CHAIN_H + BARS_Y;
+    if (intro.on || sl.job || scr.left || scr.ui_dirty & UI_ALL || !lcd_free() || plat_ms() - sim.look < 30u)
+        return;
+    sim.look = plat_ms();
+    ui_copy = now;
+    ui_draw(UI_HEAD);
+    ui_draw(UI_CHAIN);
+    ui_draw(UI_KNOBS);
+    ui_copy = 0;
+    for (y = 0; y < 240u - PIC_H; y++)
+        for (x = 0; x < 240u; x++)
+            if (now[y * 240u + x] != ui_shown[y * 240u + x] && !(y >= bars && y < bars + 4u)) {
+                sim.stale++;
+                printf("  panel_check: row %u, column %u (face %d) at %u ms\n", (unsigned)y, (unsigned)x, ui.face, (unsigned)plat_ms());
+                memcpy(ui_shown, now, sizeof now);   /* (told once) */
+                return;
+            }
 }
 #endif
 
@@ -5018,6 +5052,9 @@ static void run(void)                        /* every pass of the main loop: the
             vid.held = -1;
     }
     scr_feed();
+#ifdef PLAT_HOST
+    panel_check();
+#endif
     scr_second();
     out_flush();
 }
@@ -5312,6 +5349,8 @@ int app_expect(const char *what, int *got)
         *got = (int)sim.slips;
     else if (!strcmp(what, "idle"))          /* its steps that change nothing */
         *got = (int)sim.idle;
+    else if (!strcmp(what, "stale"))         /* the panel was not what a whole new one would be (panel_check) */
+        *got = (int)sim.stale;
     else if (!strcmp(what, "bpm"))
         *got = (int)bpm10;
     else if (!strcmp(what, "clock"))         /* 1: a MIDI clock carries the beat */
