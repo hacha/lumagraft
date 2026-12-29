@@ -520,7 +520,7 @@ static void tone(const op_t *o, float *const c[4], uint32_t n, uint32_t fl)
     case ND_POSTERIZE:
         for (k = 0; k < nch; k++)
             for (x = 0, q = c[k]; x < n; x++)
-                q[x] = lut[(uint32_t)(unit(q[x]) * 255.0f + 0.5f)];
+                q[x] = lut[(uint32_t)(unit(q[x]) * 255.0f + 0.005f)];   /* (the last one only for all of 1) */
         break;
     case ND_SATURATE:                        /* (only where there is colour) */
         for (x = 0; x < n; x++) {
@@ -726,8 +726,9 @@ static void source(const lg_node_t *n, uv_t *c, leaf_t *l)
         }
         for (k = 0; k < (l->fl ? 3u : 1u); k++) {
             for (i = 0; l->t[k] && i < TAB; i++)
-                l->t[k][i] = 0.5f + 0.5f * fm_sin_turns(wrap((float)i * (1.0f / 256.0f)
-                                                             + (l->fl ? ((float)k - 1.0f) * w : 0.0f), 1.0f));
+                l->t[k][i] = fm_minf(0.5f + 0.5f * fm_sin_turns(wrap((float)i * (1.0f / 256.0f)
+                                                                     + (l->fl ? ((float)k - 1.0f) * w : 0.0f), 1.0f)),
+                                     0.99996f);  /* (not quite 1: posterize has a step for just 1) */
         }
         break;
     case ND_NOISE:
