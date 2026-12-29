@@ -2830,13 +2830,13 @@ static void draw_chain(void)                 /* y 153..176: the chain, the focus
         if (p == at && !pick.mode && !fxs && !ui.gap)
             cv_rect(off + x[p] + 1, TILE_Y + TILE_H / 2, x[p + 1u] - x[p] - 2 - TILE_GAP, 1, C_HI);
     }
-    for (i = 0; i < c->n; i++) {             /* what moves in it, over it, a third each: a key, an LFO, a list */
+    for (i = 0; i < c->n; i++) {             /* what moves in it, over it, each its place from the left: a key,
+                                              * an LFO, a list (the three as wide as the narrowest box) */
         static const uint16_t MARK[2][3] = {{C_ENV, C_LFO, C_SEQ}, {RGB(88, 66, 128), RGB(36, 112, 56), RGB(128, 48, 88)}};
         uint32_t p = i + (ins && i >= at), has = movers(NODE_AT(i));
-        w = x[p + 1u] - x[p] - TILE_GAP + 1;
         for (k = 0; k < 3u; k++)
             if (has >> k & 1u && !(pick.mode && p == at))
-                cv_rect(off + x[p] + (int32_t)k * w / 3, 0, (int32_t)(k + 1u) * w / 3 - (int32_t)k * w / 3 - 1, 3, MARK[by[i] != LG_MAX][k]);
+                cv_rect(off + x[p] + (int32_t)k * 5, 0, 4, 3, MARK[by[i] != LG_MAX][k]);
     }
     for (i = 1; i < c->n; i++) {             /* the branches */
         uint32_t deep = LG_BINARY(NODE_AT(i)->type) ? stack_at(c, i, 0) : 0u, p, q;

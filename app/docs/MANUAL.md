@@ -147,13 +147,13 @@ While a message shows, and while you are on the slots page, the tempo is hidden.
 
 When the chain is longer than the screen, it slides sideways so that you can see the focus.
 
-Each mark has its own colour and place. From left to right they are ENV, LFO and SEQ, in the order of the buttons on the FM-1.
+Each mark has its own colour and place. From the left end of the box they are ENV, LFO and SEQ, in the order of the buttons on the FM-1. The place of one that is not attached stays empty.
 
 | Colour | Place | Meaning | Page |
 | --- | --- | --- | --- |
-| Violet | Left | A key OP1 to OP3 is attached (10. Trigger keys OP1 to OP3 (ENV)) | ENV |
-| Green | Middle | An LFO is attached (9. LFO) | LFO |
-| Pink | Right | There is a list of steps, knob values in order (8. SEQ) | SEQ |
+| Violet | Left end | A key OP1 to OP3 is attached (10. Trigger keys OP1 to OP3 (ENV)) | ENV |
+| Green | Second | An LFO is attached (9. LFO) | LFO |
+| Pink | Third | There is a list of steps, knob values in order (8. SEQ) | SEQ |
 
 A mark shows when any knob of the node has it (violet also when the on/off of the node has a key: that is what it means when no knob shows a key's name). On a node that is off, the marks are darker. The knobs, the page tags and the pictures and bars on each page use the same colours.
 
@@ -494,7 +494,7 @@ Change the number of stripes (freq) of `osc` in the first chain with steps.
 
 ![The SEQ page before any value is set. The header has the pink SEQ tag. The top row shows freq, sync and offset with freq in amber, and below it are empty step lines, fast 1, smooth 0.00, ease linear with a grey slanted line, and offset 0.00. The header reads HOLD A KEY: A STEP](img/screen-seq-empty.png "A list just opened")
 
-![The SEQ page with a list of 4 steps. The header has the pink SEQ tag. There is a pink dot to the left of freq, and below are 4 pink bars of different heights. The header reads OCT+ OCT- LENGTH. osc in the chain has a pink mark at its top right too](img/screen-seq.png "A list of 4 steps")
+![The SEQ page with a list of 4 steps. The header has the pink SEQ tag. There is a pink dot to the left of freq, and below are 4 pink bars of different heights. The header reads OCT+ OCT- LENGTH. osc in the chain has a pink mark above it too](img/screen-seq.png "A list of 4 steps")
 
 ![The SEQ page with the 3rd step held. The header has the pink SEQ tag. The top row reads STEP 3, the 3rd of the pink bars is white, and in the bottom row freq 40.1 is white while sync 0.10 and offset 0.80 are grey](img/screen-seq-step.png "Hold a step, and the bottom row changes to the values K1 to K4 can write")
 
@@ -553,7 +553,7 @@ The picture is drawn at most 30 times a second. At 120 BPM, a beat is 15 frames,
 
 The move is split in half, one half on each side of the switching point. So with in, the move looks late against the beat, and with out it looks early. If that bothers you, adjust it with offset.
 
-A node with a list has a pink mark above the right side of its box in the chain (4. The screen).
+A node with a list has a pink mark above its box in the chain, in the third place from the left (4. The screen).
 
 ---
 
@@ -637,7 +637,7 @@ K3, the white keys and the other black keys do nothing on this page. With no key
 - Key assignments, TO and DECAY are saved in slots (14. Slots).
 - A knob has only one key. A key can have any number of knobs and nodes, including ones from other buffers.
 - The first time you attach a key, TO is set away from the current value.
-- A knob with a key shows like a violet `OP1` next to its name on home. A knob with an LFO too shows `~OP1`. The node in the chain also gets a violet mark above the left side of its box.
+- A knob with a key shows like a violet `OP1` next to its name on home. A knob with an LFO too shows `~OP1`. The node in the chain also gets a violet mark above the left end of its box.
 - The bar at the lower right shows the span between the knob value and the target. The white mark is where it is now.
 
 ### The target (TO)
