@@ -2869,13 +2869,13 @@ static int bars_move(void)                   /* 1: the strip is on the screen, a
 }
 
 /* A name that rises to the right from (x, y), the foot of its first letter: `rise` 16ths of a row a column, the letters
- * upright. On `bg` (black: none) two rows over the letters and two under them, three columns at each side. It is written
+ * upright. On `bg` (black: none) a row or two over the letters, two under them, three columns at each side. It is written
  * level first, in the canvas's top right corner, which the page leaves empty. */
 #define RISE_X 180
 #define RISE_H 19
 static void cv_rise(int32_t x, int32_t y, const felucca_font_t *f, const char *s, uint16_t c, uint16_t bg, int32_t rise)
 {
-    int32_t w = text_w(f, s) - 1, foot = f == &FONT_T ? 11 : 13, top = f == &FONT_T ? -9 : -10, under = 2, i, j;
+    int32_t w = text_w(f, s) - 1, foot = f == &FONT_T ? 11 : 13, top = f == &FONT_T ? -8 : -10, under = 2, i, j;
     const char *q;
     for (q = s; *q; q++)
         if (*q == 'g' || *q == 'p' || *q == 'y')
@@ -2897,24 +2897,25 @@ static void draw_kinds(void)                 /* the groups, and the chosen one's
                                               * ones over white ones, its name rising from it. The chosen two last, over
                                               * their neighbours */
 {
-    static const uint8_t AT[GR_N] = {1, 2, 3, 5, 6};   /* white keys to the left of the group's */
+    static const uint8_t AT[GR_N] = {19, 44, 69, 105, 130};   /* over the gaps between the white ones, the outer ones of a
+                                              * bunch a little further out: so they lie, and the names have more room */
     uint32_t g = pick.mode ? pick.group : ui.group, k, n = lg_group_n(g), last;
     for (last = 0; last < 2u; last++) {
         for (k = 0; k < GR_N; k++) {
-            int32_t x = 2 + AT[k] * KEY_W;
+            int32_t x = AT[k];
             uint16_t c = pick.mode == PICK_CHANGE && fits(k) != fits(g) ? C_DIM : RGB(176, 176, 184);
             if ((k == g) != last)
                 continue;
-            cv_rect(x - 5, 36, 10, 2, last ? C_HI : RGB(112, 112, 120));
-            cv_rise(x, 32, &FONT_T, LG_GROUP_NAME[k], last ? C_BLACK : c, last ? C_HI : C_BLACK, 8);
+            cv_rect(x - 5, 31, 10, 1, last ? C_HI : RGB(60, 60, 68));
+            cv_rise(x, 27, &FONT_T, LG_GROUP_NAME[k], last ? C_BLACK : c, last ? C_HI : C_BLACK, 7);
         }
         for (k = 0; k < 11u; k++) {
             int32_t x = 3 + (int32_t)k * KEY_W;
             if ((pick.mode && k == pick.k) != last)
                 continue;
-            cv_rect(x, 61, KEY_W - 2, 2, last ? C_HI : k < n ? C_GRAY : C_LINE);
+            cv_rect(x, 62, KEY_W - 2, 1, last ? C_HI : k < n ? C_DIM : RGB(26, 26, 30));
             if (k < n)
-                cv_rise(x + 2, 57, &FONT_XS, lg_def(g << 4 | k)->tag, last ? C_BLACK : C_AMB, last ? C_HI : C_BLACK, 10);
+                cv_rise(x + 2, 58, &FONT_XS, lg_def(g << 4 | k)->tag, last ? C_BLACK : C_AMB, last ? C_HI : C_BLACK, 10);
         }
     }
 }
