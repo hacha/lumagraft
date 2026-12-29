@@ -1,40 +1,40 @@
 # Lumagraft
 
-A generative video synthesizer for the M-VAVE FM-1. It sends its picture to a computer as a USB camera (UVC).
+Lumagraft is a video synthesizer for the M-VAVE FM-1. You build a picture live from a chain of small nodes and play it
+with the knobs and keys. The picture goes to a computer as a USB camera. Lumagraft makes no sound.
 
-Status: a second prototype. A picture is a chain of small nodes: a source, then nodes that move it, colour it, or blend
-it and bend it with a branch (a source of its own). Four buffers, o0..o3, each a chain of up to 24 nodes, and any chain
-can use any buffer's picture as a source. A whole patch is kept in one of four slots. There is no sound yet.
+It is a prototype, and the controls may still change.
 
-## Playing it
+![The FM-1 screen while playing: a kaleidoscope of blue and orange waves above the chain osc, kaleid, noi, mod and three knobs of kaleid](app/docs/img/screen-playing.png)
 
-| Control | What it does |
-|---|---|
-| SELECT | moves the focus along the chain. With SEL held: moves the focused node (a blend or modulate node with its branch). One past the last node is an empty place, "+". On the FX and slot pages: chooses, as ALGORITHM does |
-| Black keys 1..5 | choose a group: SOURCE, GEOMETRY, COLOR, BLEND, MODULATE. It stays chosen. On the ENV and FX pages the first three are the keys OP1, OP2, OP3 |
-| White keys | put the group's node in after the focus at once. A source replaces the source of the focused picture; a blend or modulate node brings a branch |
-| ALGORITHM | another kind for the focused node: OCT+ takes it, OCT- or SELECT leaves it as it was. At "+": picks a new node to add there. On the SEQ, LFO and ENV pages: another knob (on ENV, after the last one: on/off, the node itself). On the FX and slot pages: chooses among what is listed |
-| OCT+ | an empty place, "+", after the focus. There ALGORITHM picks a new node (OCT+ takes it, OCT- closes the place) and a white key puts its kind in at once. Held while ALGORITHM turns: let go, it is taken |
-| OCT- | takes the focused node out (a branch's source or the node that takes it: the whole branch) |
-| K1..K4 | the focused node's knobs: a click moves the last figure shown by one, wherever the value is; turned faster, further |
-| SEQ | the knob touched last as a list of up to 16 values: hold a white key (a step) and turn a knob. With no key held, K1..K4: fast, smooth, ease, offset. OCT+ / OCT-: a step more / less. ALGORITHM: another knob |
-| LFO | the same knob's LFO, on top of its list: FORM, RATE, and the two values it goes between, FROM and TO (the knob moves both). With SEL held, FROM or TO sets both evenly around the knob. ALGORITHM: another knob |
-| HOME | back to the node's knobs |
-| ENV | the free keys OP1, OP2, OP3 (the first three black keys): a page for the knob touched last. Press one there to give it to that knob (K1: KEY, chooses without playing). While the key is held the knob is at TO (K4), there at once; let go, it comes back in DECAY (K2, 0 to 4 s, each knob its own). TO is kept as a distance from the knob, so turning the knob moves it too; lists and LFOs go on under it. A knob has one key, a key any number of knobs, in any buffer. After the last knob (ALGORITHM): on/off, the node itself, on only while the key is held (TO OFF: off while held; no DECAY). OCT- takes the key off |
-| FX | a page to play, on while a black key is held, several at once. From the left: OP1, OP2, OP3 (the screen lists what the one pressed last moves), then effects on what goes out to the camera, whatever chain it is (the screen shows that picture meanwhile): BLACK, STROBE (white or black), FREEZE (at once, or slower and slower: STOP IN, 0 to 4 s), REVERSE, RUSH, ROLL (beat repeat), STUTTER, GLITCH. K1, K2: the knobs of the effect pressed last (none for OP1..OP3); ALGORITHM or SELECT: of another, without playing it. FX again or HOME goes back. STROBE flashes fast: warn viewers who may be photosensitive |
-| EDIT | undo, each buffer its own: the chain goes back, the knobs stay as they are. After a load: back to the patch before it, until something is changed |
-| PLAY | tapped in time: the tempo. One tap: the beat starts here. Held: SELECT turns the tempo by 0.1, ALGORITHM by 1. A MIDI clock from USB or the TRS jack is followed by itself (small MIDI in front of the tempo): the tempo and the beat are its own, and a tap only says where the beat starts |
-| GLO | the four slots for a whole patch (the four chains, the buffer sent out, the tempo, and OP1, OP2, OP3 with their TO and DECAY): ALGORITHM, SELECT or white keys 1..4 choose, OCT+ loads, OCT- twice deletes (any other button in between: no), HOME closes. Under them NEW (or white key 5): OCT+ starts over from the first chains, in no slot; so it does on an empty slot. A load and NEW leave the tempo as it is, and EDIT right after goes back; the FM-1 starts with the slot used last, and its tempo. GLO again shows a second page: FPS and LOAD, what goes over the picture on the FM-1's screen (never the camera's), both off at first, on K1 and K2, and MASTER on K4, off at first (on: the MASTER knob sets the brightness of what goes out). Right: on, left: off; kept over power-off (not part of a patch); GLO once more goes back to the slots |
-| SAVE | opens the same page; SAVE again saves to the chosen slot (at first the one in use) |
-| PRESETS | the buffer worked on |
-| REC | sends that buffer out to the camera |
-| ARP | tapped: the focused node off, or on again (not a source; one that takes a branch: the whole branch with it). Held longer than 0.4 s: the other way only while it is held. On the home, LFO, SEQ and ENV pages |
-| MASTER | nothing at first. Switched on (GLO's second page, K4): the brightness of what goes out, effects and all: as it is at the right end, black at the left. It is the camera's picture and, while the FM-1's screen shows the buffer sent out, that one; another buffer on the screen stays bright. Not part of a patch |
+- [Manual](app/docs/MANUAL.md)
+- [日本語マニュアル](app/docs/MANUAL.ja.md) (Japanese manual)
 
-At power-on the FM-1's screen (not the camera) shows a 1.6 s animation of the name; touching anything but MASTER ends it
-at once, and still does what it always does.
+## What it can do
 
-The nodes, by group, as the screen names them:
+- Chains of up to 24 nodes, with 41 kinds of node in five groups.
+- Four buffers, o0 to o3. A chain can use another buffer's picture, or its own last frame for feedback.
+- A list of steps (SEQ) and an LFO on any knob.
+- Three trigger keys, OP1 to OP3, that move the knobs you give them. You play them on the ENV and FX pages.
+- Effects on the black keys of the FX page, such as strobe, freeze and glitch.
+- Tempo tapped with PLAY, or taken from a MIDI clock on USB or the TRS jack.
+- Four slots that each keep a whole patch.
+
+## First steps
+
+These steps start from power-on with empty slots. If a slot holds a patch, the FM-1 starts with that patch instead.
+
+1. Turn the FM-1 on. The focus is on `osc`, the first node of the chain `osc noi mod`.
+2. Connect the FM-1 to a computer with USB. In an app that uses a webcam, choose the camera **Lumagraft FM-1**.
+3. Turn K1 to change the stripes.
+4. Turn SELECT to the right to move the focus to `noi`, then `mod`. On `mod`, turn K1 to change the bending.
+5. Turn SELECT all the way to the left, back to `osc`.
+6. Press the 2nd black key (GEOMETRY), then the 6th white key. A `kaleid` node goes in after `osc`. Turn K1 to change
+   its number of sides.
+
+## The nodes
+
+By group, with the names the screen shows:
 
 - SOURCE: osc, noi, noi1, vor, sha, grad, sol, o0, o1, o2, o3
 - GEOMETRY: rot, sca, pix, rep, mrep, kaleid, scr, mirror
@@ -42,14 +42,39 @@ The nodes, by group, as the screen names them:
 - BLEND: ble, lay, add, sub, mul, diff, screen, mask
 - MODULATE: mod, modRot, modSca
 
-The slots are in the flash at 0xB7000..0xCFFFF. Another firmware may keep data of its own there: a save here can
-overwrite it, and it can overwrite the slots. Lumagraft cannot back its slots up yet.
+## Before you use it
 
-## Build
+**Flashing light.** Lumagraft can make pictures that flash fast. This can affect people with photosensitive epilepsy.
+Warn your audience and use it with care. Take care with the STROBE effect, and with anything that changes the brightness
+fast: a fast SEQ list, a SQUARE or RANDOM LFO, fast trigger keys, or `inv` in feedback.
+
+**Flash memory.** The slots are in the FM-1's flash at 0xB7000..0xCFFFF. Another firmware may keep data of its own
+there. A save in Lumagraft can overwrite it, and the other firmware can overwrite your slots. Lumagraft cannot back up
+its slots yet.
+
+**Your own risk.** You install Lumagraft at your own risk. To go back to the stock firmware, see
+"15. Troubleshooting" in the [manual](app/docs/MANUAL.md). This has not been tried yet on an FM-1 with
+Lumagraft.
+
+## Build and install
+
+To build for the FM-1 you need:
+
+- The JieLi Linux toolchain (default `~/.jieli/toolchain`, or set `JIELI_TOOLCHAIN`)
+- The AC79 SDK (default `~/fw-AC79_AIoT_SDK`, or set `AC79_SDK`)
+- Python with Pillow, for every build (set `PYTHON` to choose which Python)
+- Docker on macOS, to run the toolchain
+
+To install, that Python also needs mido and python-rtmidi. The browser version needs Emscripten in your PATH.
+
+Before you install over an earlier Lumagraft, save your work to a slot. The FM-1 restarts, and unsaved work is lost.
+Do not unplug the cable while it writes.
+
+Run these in the repository's folder:
 
 ```sh
 git submodule update --init --recursive
-./build.sh --host                     # host simulator (a C compiler is enough)
+./build.sh --host                     # host simulator (needs a C compiler)
 ./test.sh                             # the host simulator, every script in app/tests
 ./build.sh --web                      # browser emulator (Emscripten)
 ./serve.sh                            # the emulator on http://localhost:8000/
@@ -58,8 +83,14 @@ git submodule update --init --recursive
 ./install.sh --info                   # the connected FM-1's identity only
 ```
 
-## Licence
+## Licence and credits
 
-GPL-3.0-only (see LICENSE). Built on [fm1-base](https://github.com/charlesvestal/fm1-base) (MPL-2.0) and
-felucca-bsp. Files taken from fm1-base's template keep their MPL-2.0 notices. The JPEG encoder (app/engine/vjpeg.c) is
-from [Synthesthetic](https://github.com/michaeljsmalley/synthesthetic) (GPL-3.0-only).
+Lumagraft is GPL-3.0-only (see [LICENSE](LICENSE)).
+
+- It is built on [fm1-base](https://github.com/charlesvestal/fm1-base) (MPL-2.0) and felucca-bsp, which come from
+  Felucca by Leo Kuroshita (Hügelton Instruments).
+- It started from fm1-base's template by Charles Vestal. Files taken from that template keep their MPL-2.0 notices.
+- The JPEG encoder (`app/engine/vjpeg.c`) and the USB camera are from
+  [Synthesthetic](https://github.com/michaeljsmalley/synthesthetic) (GPL-3.0-only).
+
+M-VAVE and FM-1 are trademarks of their owners. Lumagraft is not affiliated with M-VAVE.

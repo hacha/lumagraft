@@ -34,4 +34,4 @@ s = s.replace("</style>", dark + "</style>", 1)
 open(p, "w").write(s)
 EOF
 done
-echo "$PWD/$out/MANUAL.ja.html"
+ls "$PWD/$out/"*.html
