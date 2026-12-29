@@ -2952,7 +2952,6 @@ static void put_cents(char **p, uint32_t v)  /* 1.25 */
     put_uint(p, v % 10u);
 }
 
-#define FX_ROW 13
 static uint32_t key_moves(uint32_t key, uint32_t at, char *t)   /* how many knobs and nodes free key 1..3 has, the ones of
                                               * the buffer sent out first; t (32): the at-th's name */
 {
@@ -2978,48 +2977,63 @@ static uint32_t key_moves(uint32_t key, uint32_t at, char *t)   /* how many knob
     return n;
 }
 
-static void draw_fx(void)                    /* the effects as their black keys lie, an octave a row; under them the knobs
-                                              * of the one pressed last, each in its column, and what a free key moves */
+#define FXK_W 14                             /* a black key's box: as wide, as high (STUTTER is 43); a row of text under them */
+#define FXK_H 47
+_Static_assert(FXK_W <= KNOB_H - FXK_H, "room under them to write a name in, before it is turned");
+static void fx_key(uint32_t i, uint16_t bg, uint16_t c, int frame)   /* black key i's box, where the key is on the keyboard
+                                              * (a white one: 15 wide), the effect's name in it, upwards */
+{
+    static const uint8_t AT[FX_N] = {1, 2, 3, 5, 6, 8, 9, 10, 12, 13, 15};   /* white keys to its left */
+    int32_t x0 = AT[i] * 15 - FXK_W / 2, x, y;
+    cv_rect(0, FXK_H, FXK_H, FXK_W, frame ? C_WHITE : bg);   /* lying, in the rows under them; then turned, to its place */
+    if (frame)
+        cv_rect(1, FXK_H + 1, FXK_H - 2, FXK_W - 2, bg);
+    cv_text(3, FXK_H, &FONT_XS, FX[i].name, c);
+    for (y = 0; y < FXK_W; y++)
+        for (x = 0; x < FXK_H; x++)
+            cv_px[(FXK_H - 1 - x) * 240 + x0 + y] = cv_px[(FXK_H + y) * 240 + x];
+    cv_rect(0, FXK_H, FXK_H, FXK_W + 1, C_BLACK);
+}
+
+static void draw_fx(void)                    /* the effects as their black keys lie; under them the knobs of the one pressed
+                                              * last, or what a free key moves */
 {
     uint32_t i, g = fx.sel, n;
-    char t[32], *p;
-    int32_t x, y;
+    char t[32], m[8], *p;
+    int32_t x;
     for (i = 0; i < FX_N; i++) {
-        const char *name = FX[i].name;
         int on = (fx.on >> i & 1u) != 0;
-        x = 2 + (int32_t)(i % 5u + (i == FX_GLITCH) * 5u) * 40;
-        y = i < 5u ? 0 : FX_ROW;
-        if (on)
-            cv_rect(x - 2, y, text_w(&FONT_T, name) + 4, 12, C_HI);
-        cv_text(x, y, &FONT_T, name, on ? C_BLACK : i == g ? C_WHITE : i < NKEY && !key_moves(i + 1u, 0, t) ? C_DIM : C_GRAY);
+        uint32_t c = i < NKEY && !key_moves(i + 1u, 0, t) ? RGB(112, 112, 120) : RGB(196, 196, 204);   /* (one that moves
+                                              * nothing yet) */
+        fx_key(i, on ? C_HI : C_LINE, (uint16_t)(on ? C_BLACK : i == g ? C_WHITE : c), i == g && !on);
     }
-    if (g < NKEY) {                          /* what it moves, in two columns */
-        cv_text(4, 26, &FONT_XS, FX[g].name, C_HI);
+    if (g < NKEY) {                          /* what it moves: as many as there is room for, and how many more */
+        x = cv_text(4, FXK_H, &FONT_XS, FX[g].name, C_HI) + 10;
         n = key_moves(g + 1u, 0, t);
         if (!n) {
-            cv_text(44, 27, &FONT_T, "NOTHING YET", C_WHITE);
-            cv_hint(44, 39, &FONT_T, "[ENV] GIVES IT A KNOB", C_GRAY);
+            x = cv_text(x, FXK_H + 1, &FONT_T, "NOTHING YET", C_WHITE);
+            cv_hint(x + 10, FXK_H + 1, &FONT_T, "[ENV] GIVES IT A KNOB", C_GRAY);
         }
-        for (i = 0; i < n && i < 6u; i++) {
+        for (i = 0; i < n; i++) {
             key_moves(g + 1u, i, t);
-            if (i == 5u && n > 6u) {
-                p = t;
-                put_str(&p, "AND ");
-                put_uint(&p, n - 5u);
-                put_str(&p, " MORE");
-                *p = 0;
+            p = m;
+            *p++ = '+';
+            put_uint(&p, n - i);
+            *p = 0;
+            if (x + text_w(&FONT_T, t) > (i + 1u < n ? 236 - 10 - text_w(&FONT_T, m) : 236)) {
+                cv_text(x, FXK_H + 1, &FONT_T, m, C_GRAY);
+                break;
             }
-            cv_text(44 + (int32_t)(i & 1u) * 98, 27 + (int32_t)(i / 2u) * 12, &FONT_T, t, C_WHITE);
+            x = cv_text(x, FXK_H + 1, &FONT_T, t, C_WHITE) + 10;
         }
         return;
     }
-    cv_text(124, 26, &FONT_XS, FX[g].name, C_HI);
+    cv_text(236 - text_w(&FONT_XS, FX[g].name), FXK_H, &FONT_XS, FX[g].name, C_HI);
     for (i = 0; i < FX_NK; i++) {
         uint32_t v = fx.v[g][i], lo = FX[g].k[i].lo, hi = FX[g].k[i].hi;
         if (!FX[g].k[i].name)
             continue;
         x = 4 + (int32_t)i * 60;
-        cv_text(x, 26, &FONT_XS, FX[g].k[i].name, C_GRAY);
         p = t;
         put_str(&p, FX[g].k[i].before);
         if (FX[g].k[i].names) {
@@ -3031,9 +3045,9 @@ static void draw_fx(void)                    /* the effects as their black keys 
         }
         put_str(&p, FX[g].k[i].after);
         *p = 0;
-        cv_text(x, 40, &FONT_XS, t, C_WHITE);
-        cv_rect(x, BARS_Y + 1, 52, 2, C_LINE);
-        cv_rect(x, BARS_Y + 1, (int32_t)(52u * (v - lo) / (hi - lo)), 2, C_HI);
+        cv_text(cv_text(x, FXK_H + 1, &FONT_T, FX[g].k[i].name, C_GRAY) + 4, FXK_H, &FONT_XS, t, C_WHITE);
+        cv_rect(x, KNOB_H - 2, 52, 2, C_LINE);
+        cv_rect(x, KNOB_H - 2, (int32_t)(52u * (v - lo) / (hi - lo)), 2, C_HI);
     }
 }
 
