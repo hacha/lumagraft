@@ -3492,10 +3492,17 @@ static void draw_knobs(void)                 /* y 177..239: the node's knobs, or
         }
         draw_bars(BARS_Y);
     } else {
-        cv_hint(4, 0, &FONT_T, plat_buttons() >> B_EDIT & 1u ? ""   /* (the header says) */
-                               : plat_buttons() >> B_SEL & 1u ? "[SEL] +   [SELECT] MOVE THE NODE"
-                               : n->off ? "[OCT+] ADD  [OCT-] CUT  [SEL] MOVE  [ARP] ON  [EDIT] UNDO"
-                                        : "[OCT+] ADD  [OCT-] CUT  [SEL] MOVE  [ARP] OFF  [EDIT] UNDO", C_GRAY);
+        if (plat_buttons() >> B_SEL & 1u && !(plat_buttons() >> B_EDIT & 1u)) {
+            cv_hint(4, 0, &FONT_T, "[SEL] +   [SELECT] MOVE THE NODE", C_GRAY);
+        } else if (!(plat_buttons() >> B_EDIT & 1u)) {   /* (with it the header says). Dark: not with this node (the
+                                              * chain's source stays, a branch's is on or off with what takes it) */
+            int32_t x = cv_hint(4, 0, &FONT_T, "[OCT+] ADD  ", C_GRAY);
+            x = ch[ed].focus ? cv_hint(x, 0, &FONT_T, "[OCT-] CUT  [SEL] MOVE  ", C_GRAY)
+                             : cv_text(x, 0, &FONT_T, "OCT- CUT  SEL MOVE  ", C_DIM);
+            x = LG_GROUP(n->type) == GR_SOURCE ? cv_text(x, 0, &FONT_T, "ARP OFF  ", C_DIM)
+                                               : cv_hint(x, 0, &FONT_T, n->off ? "[ARP] ON  " : "[ARP] OFF  ", C_GRAY);
+            cv_hint(x, 0, &FONT_T, "[EDIT] UNDO", C_GRAY);
+        }
         if (!nknobs(n->type)) {              /* o0..o3 */
             uint32_t b = n->type - ND_O0;
             if (b != ed)
