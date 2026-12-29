@@ -1,0 +1,349 @@
+# Undo takes back the last thing done: what moves a node, put there or taken away, is a step like the chain's own. What a
+# knob is turned to is none
+wait 300
+# as it was found: a node moved, an LFO taken away; undo brings the LFO back, and only the next one the node
+turn SELECT 9
+tapkey b1
+tapkey w0
+tapkey w1
+expect n 5
+turn K1 1
+tap LFO
+turn K1 2
+expect f40 2
+tap LFO
+press SEL
+turn SELECT -1
+release SEL
+wait 50
+expect focus 3
+expect t3 17
+expect undos 4
+tap LFO
+tap OCT-
+expect f30 0
+expect undos 5
+press EDIT
+tap OCT-
+release EDIT
+expect f30 2
+expect t3 17
+expect focus 3
+expect face 1
+expect undos 4
+expect redos 1
+shot undo-lfo.png
+press EDIT
+tap OCT-
+release EDIT
+expect t3 16
+expect t4 17
+expect f40 2
+press EDIT
+tap OCT+
+release EDIT
+press EDIT
+tap OCT+
+release EDIT
+expect t3 17
+expect f30 0
+expect redos 0
+press EDIT
+tap OCT-
+release EDIT
+expect f30 2
+# undone from elsewhere: the focus goes there, to that knob
+tap OCT-
+expect f30 0
+tap HOME
+turn SELECT -9
+expect focus 0
+turn K3 1
+expect target 2
+press EDIT
+tap OCT-
+release EDIT
+expect f30 2
+expect focus 3
+expect target 0
+expect v02 >0
+# its rate, turned since, stays; K1 to OFF is taking it away too, and K1 from OFF putting it there
+tap LFO
+turn K2 1
+expect r30 5
+turn K1 -2
+expect f30 0
+press EDIT
+tap OCT-
+release EDIT
+expect f30 1
+expect r30 5
+expect undos 4
+press EDIT
+tap OCT-
+release EDIT
+expect t3 16
+expect t4 17
+expect r40 5
+press EDIT
+tap OCT+
+release EDIT
+expect t3 17
+expect f30 1
+tap OCT-
+expect redos 0
+turn K1 1
+expect f30 1
+press EDIT
+tap OCT-
+release EDIT
+expect f30 0
+press EDIT
+tap OCT-
+release EDIT
+expect f30 1
+tap LFO
+# a key: put there, another one, away
+tap ENV
+tapkey b0
+expect k30 1
+expect undos 5
+tapkey b0
+expect undos 5
+tapkey b1
+expect k30 2
+tap OCT-
+expect k30 0
+expect undos 7
+press EDIT
+tap OCT-
+release EDIT
+expect k30 2
+press EDIT
+tap OCT-
+release EDIT
+expect k30 1
+expect face 7
+shot undo-env.png
+press EDIT
+tap OCT-
+release EDIT
+expect k30 0
+press EDIT
+tap OCT+
+release EDIT
+press EDIT
+tap OCT+
+release EDIT
+expect k30 2
+# the node's own: on or off with it, as it was
+turn ALGO 9
+expect target 4
+expect o3 0
+tapkey b2
+expect y3 3
+expect o3 1
+press EDIT
+tap OCT-
+release EDIT
+expect y3 0
+expect o3 0
+press EDIT
+tap OCT+
+release EDIT
+expect y3 3
+expect o3 1
+tap OCT-
+expect y3 0
+expect o3 0
+press EDIT
+tap OCT-
+release EDIT
+expect y3 3
+expect o3 1
+expect target 4
+press EDIT
+tap OCT-
+release EDIT
+expect y3 0
+tap ENV
+# a list: each step more or less is one, what was in it too
+turn PRESET 1
+turn SELECT -9
+turn K1 1
+tap SEQ
+expect undos 0
+key w3 down
+wait 50
+turn K1 5
+key w3 up
+wait 50
+expect l00 4
+expect undos 1
+expect redos 0
+key w2 down
+wait 50
+turn K1 3
+key w2 up
+wait 50
+expect undos 1
+expect patchkeep 0
+tap OCT-
+tap OCT-
+expect l00 2
+tap OCT+
+tap OCT+
+expect l00 4
+expect undos 5
+expect patchchanged 1
+press EDIT
+tap OCT-
+release EDIT
+press EDIT
+tap OCT-
+release EDIT
+expect l00 2
+press EDIT
+tap OCT-
+release EDIT
+press EDIT
+tap OCT-
+release EDIT
+expect l00 4
+expect patchchanged 0
+press EDIT
+tap OCT-
+release EDIT
+expect l00 0
+expect undos 0
+press EDIT
+tap OCT+
+release EDIT
+expect l00 4
+expect patchchanged 0
+press EDIT
+tap OCT+
+release EDIT
+press EDIT
+tap OCT+
+release EDIT
+press EDIT
+tap OCT+
+release EDIT
+press EDIT
+tap OCT+
+release EDIT
+expect l00 4
+expect patchchanged 1
+expect redos 0
+# a key only tapped: the list as long as that at once
+press EDIT
+tap OCT-
+release EDIT
+press EDIT
+tap OCT-
+release EDIT
+press EDIT
+tap OCT-
+release EDIT
+press EDIT
+tap OCT-
+release EDIT
+tapkey w7
+wait 50
+expect l00 8
+expect undos 2
+press EDIT
+tap OCT-
+release EDIT
+expect l00 4
+expect patchchanged 0
+# none less than none, none more than sixteen: no step
+tap OCT-
+tap OCT-
+tap OCT-
+tap OCT-
+expect l00 0
+expect undos 5
+tap OCT-
+expect undos 5
+tapkey w15
+wait 50
+expect undos 6
+tap OCT+
+expect l00 16
+expect undos 6
+# another knob's, with a step held
+key w1 down
+key w2 down
+wait 50
+turn K2 2
+key w1 up
+key w2 up
+wait 50
+expect l01 3
+expect undos 7
+press EDIT
+tap OCT-
+release EDIT
+expect l01 0
+expect l00 16
+expect target 1
+tap SEQ
+# mixed: all the way back and on again, the same patch
+turn PRESET 1
+tapkey b1
+tapkey w0
+turn K1 1
+tap LFO
+turn K1 1
+tap ENV
+tapkey b0
+tap SEQ
+tapkey w1
+wait 50
+tap SEQ
+tapkey w2
+press SEL
+turn SELECT -1
+release SEL
+wait 50
+tap ENV
+tapkey b1
+tap ENV
+tapkey w3
+turn SELECT -9
+turn SELECT 1
+tap SEQ
+tap SEQ
+expect undos 8
+expect patchkeep 0
+press EDIT
+tap OCT-
+tap OCT-
+tap OCT-
+tap OCT-
+tap OCT-
+tap OCT-
+tap OCT-
+tap OCT-
+release EDIT
+expect undos 0
+expect redos 8
+expect fine 1
+expect patchchanged 1
+press EDIT
+tap OCT+
+tap OCT+
+tap OCT+
+tap OCT+
+tap OCT+
+tap OCT+
+tap OCT+
+tap OCT+
+release EDIT
+expect undos 8
+expect patchchanged 0
+wait 100
+expect fine 1
+expect fails 0

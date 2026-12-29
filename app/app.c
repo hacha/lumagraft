@@ -35,7 +35,8 @@
  *   FX           the page to play: OP1, OP2, OP3, and after them effects on what goes out to the camera, whatever chain it is
  *                (the screen shows it meanwhile, also when another buffer is worked on), on while the key is held.
  *                K1, K2: the one pressed last; ALGORITHM: them for another. FX again or HOME: back
- *   EDIT held    OCT-: undo, each buffer its own: the chain as it was before its last change (the knobs stay as they are);
+ *   EDIT held    OCT-: undo, each buffer its own: the chain as it was before its last change, and what moves a knob (an LFO,
+ *                a key, a list's steps) put there or taken away; the knobs stay as they are, and ARP is played like one.
  *                OCT+: redo, until another change. By itself EDIT does nothing, but for saying so
  *   PLAY         tapped in time: the tempo (it counts when let go); one tap: the beat starts here. Held: SELECT turns the
  *                tempo by 0.1, ALGORITHM by 1
@@ -98,7 +99,14 @@ static chain_t ch[LG_BUFS];
 static uint32_t ed, sent;                    /* the buffer worked on; the one sent out */
 static uint16_t next_id;
 #define UNDO_N 12u
-static chain_t undo[LG_BUFS][UNDO_N];
+enum { ST_CHAIN, ST_LFO, ST_KEY, ST_LESS, ST_MORE };
+typedef struct {
+    chain_t c;                               /* as it was */
+    uint8_t what, at, k, v;                  /* not the chain, but what moves knob k (LG_NP: the whole) of nodes[at], as it was:
+                                              * the LFO's form; the key (the whole's: and `off` << 2); a list had a step more, */
+    int16_t s;                               /* this one; or it was v long, and got longer */
+} undo_t;
+static undo_t undo[LG_BUFS][UNDO_N];
 static uint32_t undo_w[LG_BUFS], undo_n[LG_BUFS], redo_n[LG_BUFS];   /* round undo[b]: the undo_n before place undo_w are
                                               * the steps back, the redo_n from there on those undone */
 static uint8_t fresh[4];                     /* nodes made, not in a chain yet */
@@ -177,7 +185,7 @@ static uint32_t node_new(uint32_t type)      /* its knobs where that kind starts
             for (i = 0; i < ch[b].n; i++)
                 used[ch[b].ix[i]] = 1;
             for (u = 0; u < undo_n[b] + redo_n[b]; u++) {
-                const chain_t *c = &undo[b][(undo_w[b] + UNDO_N - undo_n[b] + u) % UNDO_N];
+                const chain_t *c = &undo[b][(undo_w[b] + UNDO_N - undo_n[b] + u) % UNDO_N].c;
                 for (i = 0; i < c->n; i++)
                     used[c->ix[i]] = 1;
             }
@@ -282,41 +290,82 @@ static void undo_push(void)
 {
     grab.moved = 0;
     touched();
-    chain_copy(&undo[ed][undo_w[ed]], &ch[ed]);
+    chain_copy(&undo[ed][undo_w[ed]].c, &ch[ed]);
+    undo[ed][undo_w[ed]].what = ST_CHAIN;
     undo_w[ed] = (undo_w[ed] + 1u) % UNDO_N;
     if (undo_n[ed] < UNDO_N)
         undo_n[ed]++;
     redo_n[ed] = 0;
+}
+static void undo_mark(uint32_t what, uint32_t k, uint32_t v, int32_t was)   /* before a change to what moves knob k of the
+                                              * focus's node (undo_t) */
+{
+    undo_t *u = &undo[ed][undo_w[ed]];
+    undo_push();
+    u->what = (uint8_t)what;
+    u->at = ch[ed].ix[ch[ed].focus];
+    u->k = (uint8_t)k;
+    u->v = (uint8_t)v;
+    u->s = (int16_t)was;
 }
 static void undo_drop(void)                  /* the last step was none */
 {
     undo_n[ed]--;
     undo_w[ed] = (undo_w[ed] + UNDO_N - 1u) % UNDO_N;
 }
-static void undo_swap(void)                  /* the chain and the step at undo_w: each where the other was */
+static uint32_t undo_swap(int older)         /* what the step at undo_w has, and how that is now: each where the other was.
+                                              * -> what it is about */
 {
+    undo_t *u = &undo[ed][undo_w[ed]];
+    node_t *n = &nodes[u->at];
+    uint32_t k = u->k, v = u->v;
     chain_t t;
     chain_copy(&t, &ch[ed]);
-    chain_copy(&ch[ed], &undo[ed][undo_w[ed]]);
-    chain_copy(&undo[ed][undo_w[ed]], &t);
+    chain_copy(&ch[ed], &u->c);
+    chain_copy(&u->c, &t);
+    if (u->what == ST_CHAIN)
+        return ST_CHAIN;
+    for (ch[ed].focus = 0; ch[ed].focus + 1u < ch[ed].n && ch[ed].ix[ch[ed].focus] != u->at; ch[ed].focus++)
+        ;                                    /* (it is there: the chain is as it was then) */
+    if (u->what == ST_LFO) {
+        u->v = n->lf[k];
+        n->lf[k] = (uint8_t)v;
+    } else if (u->what == ST_KEY && k == LG_NP) {
+        u->v = (uint8_t)(n->oky | n->off << 2);
+        n->oky = v & 3u;
+        n->off = (uint8_t)(v >> 2);
+    } else if (u->what == ST_KEY) {
+        u->v = (uint8_t)knob_key(n, k);
+        n->ky = (uint8_t)((n->ky & ~(3u << (2u * k))) | v << (2u * k));
+    } else if (u->what == ST_MORE) {
+        u->v = n->len[k];
+        n->len[k] = (uint8_t)v;
+    } else {
+        uint32_t i = older ? n->len[k]++ : --n->len[k];
+        int16_t was = n->step[k][i];
+        n->step[k][i] = u->s;
+        u->s = was;
+    }
+    return u->what;
 }
-static int undo_step(int older)              /* the chain as it was, or (0) as it was before that went back; its
-                                              * nodes' knobs as they are now. -> 0: no such step */
+static uint32_t undo_step(int older)         /* the last change back, or (0) the one that went back last on again; the nodes'
+                                              * knobs stay as they are now. -> what it was about, + 1; 0: no such step */
 {
+    uint32_t what;
     grab.moved = 0;                          /* (SEL still held: its next move is a step of its own) */
     if (older ? !undo_n[ed] : !redo_n[ed])
         return 0;
     if (older) {
         undo_drop();
-        undo_swap();
+        what = undo_swap(1);
         redo_n[ed]++;
     } else {
-        undo_swap();
+        what = undo_swap(0);
         undo_w[ed] = (undo_w[ed] + 1u) % UNDO_N;
         undo_n[ed]++;
         redo_n[ed]--;
     }
-    return 1;
+    return what + 1u;
 }
 
 static void chain_put(uint32_t at, uint32_t ix)   /* (room for it: the caller looked) */
@@ -4052,8 +4101,11 @@ static int16_t turned(const lg_param_t *q, int32_t u, int32_t d, int32_t pace)  
     return (int16_t)clamp(v, q->lo, q->hi);
 }
 
-static void list_long(node_t *n, uint32_t k, uint32_t len)   /* at least len steps: the new ones where the knob is */
+static void list_long(node_t *n, uint32_t k, uint32_t len)   /* (the focus's node) at least len steps: the new ones where
+                                              * the knob is */
 {
+    if (n->len[k] < len)
+        undo_mark(ST_MORE, k, n->len[k], 0);
     while (n->len[k] < len && n->len[k] < NSTEP)
         n->step[k][n->len[k]++] = 0;
 }
@@ -4076,11 +4128,14 @@ static void lfo_turn(node_t *n, uint32_t k, int32_t d, int32_t pace, int both)  
     uint32_t g = ui.target;
     const lg_param_t *q = &lg_def(n->type)->p[g];
     if (k == 0u) {
+        uint32_t to = (uint32_t)clamp((int32_t)n->lf[g] + d, 0, (int32_t)LF_N - 1);
+        if (!to != !n->lf[g])                /* put there, or away: as with a button */
+            undo_mark(ST_LFO, g, n->lf[g], 0);
         if (!n->lf[g] && d > 0 && !n->le[0][g] && !n->le[1][g]) {
             n->le[1][g] = lfo_reach(q, n->p[g]);
             n->le[0][g] = (int16_t)-n->le[1][g];
         }
-        n->lf[g] = (uint8_t)clamp((int32_t)n->lf[g] + d, 0, (int32_t)LF_N - 1);
+        n->lf[g] = (uint8_t)to;
         scr.ui_dirty |= UI_CHAIN;
     } else if (k == 1u) {
         n->lr[g] = RATE_ORDER[clamp((int32_t)order_at(RATE_ORDER, n->lr[g]) + d, 0, (int32_t)NRATE - 1)];
@@ -4099,6 +4154,7 @@ static void env_set(uint32_t key)            /* the ENV page's target has that k
     uint32_t g = ui.target;
     if (key == (ui.whole ? n->oky : knob_key(n, g)))
         return;                              /* (played, not changed) */
+    undo_mark(ST_KEY, ui.whole ? LG_NP : g, ui.whole ? n->oky | (uint32_t)n->off << 2 : knob_key(n, g), 0);
     if (ui.whole) {
         if (key && !n->oky)
             n->off = 1;                      /* (on only while it is held) */
@@ -4113,7 +4169,6 @@ static void env_set(uint32_t key)            /* the ENV page's target has that k
         }
         n->ky = (uint8_t)((n->ky & ~(3u << (2u * g))) | key << (2u * g));
     }
-    touched();
     scr.ui_dirty |= UI_ALL;
 }
 
@@ -4196,11 +4251,12 @@ static void knob_turn(uint32_t k, int32_t d, uint32_t keys, int sel)   /* sel: S
         step_tap = 0;
         ui.target = (uint8_t)k;
         ui.whole = 0;
+        for (i = NSTEP; !(steps >> (i - 1u) & 1u); i--)
+            ;
+        list_long(n, k, i);                  /* (one change, to the last of those held) */
         for (i = 0; i < NSTEP; i++)
-            if (steps >> i & 1u) {
-                list_long(n, k, i + 1u);
+            if (steps >> i & 1u)
                 n->step[k][i] = (int16_t)(turned(q, step_at(n, k, i), d, pace) - n->p[k]);
-            }
         scr.ui_dirty |= UI_KNOBS | UI_CHAIN;
         return;
     }
@@ -4494,7 +4550,7 @@ static void input(void)
         sel = 0;
     }
     if (!(held >> B_SEL & 1u) && grab.moved) {
-        const chain_t *u = &undo[ed][(undo_w[ed] + UNDO_N - 1u) % UNDO_N];
+        const chain_t *u = &undo[ed][(undo_w[ed] + UNDO_N - 1u) % UNDO_N].c;
         for (k = 0; undo_n[ed] && u->n == ch[ed].n && k < u->n && u->ix[k] == ch[ed].ix[k]; k++)
             ;
         if (undo_n[ed] && k == ch[ed].n)     /* back where it was: nothing to undo */
@@ -4524,10 +4580,10 @@ static void input(void)
             node_t *n = node_at(ch[ed].focus);
             k = n->len[ui.target];
             if (k < NSTEP) {
+                undo_mark(ST_MORE, ui.target, k, 0);
                 n->step[ui.target][k] = k ? n->step[ui.target][k - 1u] : 0;
                 n->len[ui.target]++;
             }
-            touched();
             scr.ui_dirty |= UI_KNOBS | UI_CHAIN;
         } else if (ch[ed].n >= LG_MAX) {
             say("FULL: 24 NODES");
@@ -4547,15 +4603,17 @@ static void input(void)
             gap_close();
         } else if (ui.face == FACE_SEQ) {    /* a step less; none left: no list */
             node_t *n = node_at(ch[ed].focus);
-            if (n->len[ui.target])
+            k = n->len[ui.target];
+            if (k) {
+                undo_mark(ST_LESS, ui.target, 0, n->step[ui.target][k - 1u]);
                 n->len[ui.target]--;
-            touched();
+            }
             scr.ui_dirty |= UI_KNOBS | UI_CHAIN;
         } else if (ui.face == FACE_LFO) {    /* (as on the ENV page: never the node, a press too many would cut it) */
             node_t *n = node_at(ch[ed].focus);
             if (n->lf[ui.target]) {
+                undo_mark(ST_LFO, ui.target, n->lf[ui.target], 0);
                 n->lf[ui.target] = LF_OFF;
-                touched();
                 scr.ui_dirty |= UI_KNOBS | UI_CHAIN;
             } else {
                 say("NO LFO HERE");
@@ -4594,9 +4652,17 @@ static void input(void)
         if (older && back.ok) {
             slots_back();
         } else {
-            int did = undo_step(older);
-            say(older ? did ? "UNDO" : "NOTHING TO UNDO" : did ? "REDO" : "NOTHING TO REDO");
+            static const char *const WORD[2][6] = {{"NOTHING TO REDO", "REDO", "REDO LFO", "REDO ENV", "REDO SEQ", "REDO SEQ"},
+                                                   {"NOTHING TO UNDO", "UNDO", "UNDO LFO", "UNDO ENV", "UNDO SEQ", "UNDO SEQ"}};
+            uint32_t did = undo_step(older);
+            say(WORD[older][did]);
             ui.gap = GAP_NONE;
+            if (did > ST_CHAIN + 1u) {       /* (that knob) */
+                k = undo[ed][(undo_w[ed] + (older ? 0u : UNDO_N - 1u)) % UNDO_N].k;
+                ui.whole = k == LG_NP && ui.face == FACE_ENV;
+                if (k < LG_NP)
+                    ui.target = (uint8_t)k;
+            }
             focus_new();
         }
     }

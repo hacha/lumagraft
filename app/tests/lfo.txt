@@ -39,10 +39,11 @@ expect n 3
 expect face 1
 wait 200
 expect x11 11
+expect undos 4
 tap OCT-
 expect f11 0
 expect n 3
-expect undos 0
+expect undos 4
 shot lfo-none.png
 wait 1300
 turn K1 1
