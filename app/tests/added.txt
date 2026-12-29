@@ -23,7 +23,9 @@ expect t1 0
 expect v10 400
 expect x10 400
 expect v00 600
-tap EDIT
+press EDIT
+tap OCT-
+release EDIT
 expect n 1
 # add
 tapkey 4
@@ -34,7 +36,9 @@ expect t1 0
 expect v10 400
 expect x10 400
 expect v00 600
-tap EDIT
+press EDIT
+tap OCT-
+release EDIT
 expect n 1
 # sub
 tapkey 6
@@ -45,7 +49,9 @@ expect t1 0
 expect v10 400
 expect x10 400
 expect v00 600
-tap EDIT
+press EDIT
+tap OCT-
+release EDIT
 expect n 1
 # mult
 tapkey 7
@@ -56,7 +62,9 @@ expect t1 0
 expect v10 400
 expect x10 400
 expect v00 600
-tap EDIT
+press EDIT
+tap OCT-
+release EDIT
 expect n 1
 # diff
 tapkey 9
@@ -67,7 +75,9 @@ expect t1 0
 expect v10 400
 expect x10 400
 expect v00 600
-tap EDIT
+press EDIT
+tap OCT-
+release EDIT
 expect n 1
 # screen
 tapkey 11
@@ -78,20 +88,26 @@ expect t1 0
 expect v10 400
 expect x10 400
 expect v00 600
-tap EDIT
+press EDIT
+tap OCT-
+release EDIT
 expect n 1
 # mask and layer: the shape as it is
 tapkey 12
 wait 100
 expect t2 55
 expect v11 30
-tap EDIT
+press EDIT
+tap OCT-
+release EDIT
 expect n 1
 tapkey 2
 wait 100
 expect t3 49
 expect v11 30
-tap EDIT
+press EDIT
+tap OCT-
+release EDIT
 expect n 1
 # the modulates: noise at 3.0 in the branch
 tapkey 10
@@ -104,7 +120,9 @@ expect t1 1
 expect v10 30
 expect v20 20
 expect v00 600
-tap EDIT
+press EDIT
+tap OCT-
+release EDIT
 expect n 1
 # modulateRotate
 tapkey 2
@@ -114,7 +132,9 @@ expect t2 65
 expect v10 30
 expect v20 100
 expect v21 0
-tap EDIT
+press EDIT
+tap OCT-
+release EDIT
 expect n 1
 # modulateScale
 tapkey 4
@@ -124,7 +144,9 @@ expect t2 66
 expect v10 30
 expect v20 50
 expect v21 100
-tap EDIT
+press EDIT
+tap OCT-
+release EDIT
 expect n 1
 # solid: red
 tapkey 1
@@ -143,7 +165,9 @@ tapkey 0
 wait 100
 expect t1 32
 expect v10 20
-tap EDIT
+press EDIT
+tap OCT-
+release EDIT
 tapkey 3
 tapkey 11
 wait 100
@@ -161,7 +185,9 @@ wait 2000
 expect keep 0
 wait 500
 expect changed 1
-tap EDIT
+press EDIT
+tap OCT-
+release EDIT
 expect n 1
 # the group back to SOURCE
 tapkey 1
@@ -179,112 +205,148 @@ tapkey 6
 wait 400
 expect n 3
 expect flat 0
-tap EDIT
-wait 655
+press EDIT
+tap OCT-
+release EDIT
+wait 651
 tapkey 6
 wait 400
 expect n 3
 expect flat 0
-tap EDIT
-wait 655
+press EDIT
+tap OCT-
+release EDIT
+wait 651
 tapkey 6
 wait 400
 expect n 3
 expect flat 0
-tap EDIT
-wait 655
+press EDIT
+tap OCT-
+release EDIT
+wait 651
 tapkey 6
 wait 400
 expect n 3
 expect flat 0
-tap EDIT
-wait 655
+press EDIT
+tap OCT-
+release EDIT
+wait 651
 tapkey 6
 wait 400
 expect n 3
 expect flat 0
-tap EDIT
-wait 655
+press EDIT
+tap OCT-
+release EDIT
+wait 651
 tapkey 6
 wait 400
 expect n 3
 expect flat 0
-tap EDIT
-wait 655
+press EDIT
+tap OCT-
+release EDIT
+wait 651
 # diff
 tapkey 9
 wait 400
 expect n 3
 expect flat 0
-tap EDIT
-wait 655
+press EDIT
+tap OCT-
+release EDIT
+wait 651
 tapkey 9
 wait 400
 expect n 3
 expect flat 0
-tap EDIT
-wait 655
+press EDIT
+tap OCT-
+release EDIT
+wait 651
 tapkey 9
 wait 400
 expect n 3
 expect flat 0
-tap EDIT
-wait 655
+press EDIT
+tap OCT-
+release EDIT
+wait 651
 tapkey 9
 wait 400
 expect n 3
 expect flat 0
-tap EDIT
-wait 655
+press EDIT
+tap OCT-
+release EDIT
+wait 651
 tapkey 9
 wait 400
 expect n 3
 expect flat 0
-tap EDIT
-wait 655
+press EDIT
+tap OCT-
+release EDIT
+wait 651
 tapkey 9
 wait 400
 expect n 3
 expect flat 0
-tap EDIT
-wait 655
+press EDIT
+tap OCT-
+release EDIT
+wait 651
 # blend
 tapkey 0
 wait 400
 expect n 3
 expect flat 0
-tap EDIT
-wait 655
+press EDIT
+tap OCT-
+release EDIT
+wait 651
 tapkey 0
 wait 400
 expect n 3
 expect flat 0
-tap EDIT
-wait 655
+press EDIT
+tap OCT-
+release EDIT
+wait 651
 tapkey 0
 wait 400
 expect n 3
 expect flat 0
-tap EDIT
-wait 655
+press EDIT
+tap OCT-
+release EDIT
+wait 651
 tapkey 0
 wait 400
 expect n 3
 expect flat 0
-tap EDIT
-wait 655
+press EDIT
+tap OCT-
+release EDIT
+wait 651
 tapkey 0
 wait 400
 expect n 3
 expect flat 0
-tap EDIT
-wait 655
+press EDIT
+tap OCT-
+release EDIT
+wait 651
 tapkey 0
 wait 400
 expect n 3
 expect flat 0
-tap EDIT
-wait 655
+press EDIT
+tap OCT-
+release EDIT
+wait 651
 expect n 1
 expect fine 1
 expect fails 0

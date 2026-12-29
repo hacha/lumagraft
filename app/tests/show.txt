@@ -70,7 +70,7 @@ expect n 3
 expect pick 0
 expect face 5
 expect patchchanged 0
-# SAVE: the slots, and nothing saved yet; HOME, EDIT close
+# SAVE: the slots, and nothing saved yet; HOME closes, EDIT does nothing, nor with OCT+ and OCT-
 tap SAVE
 expect face 4
 expect slots 0
@@ -80,6 +80,14 @@ expect face 0
 tap GLO
 tap GLO
 tap EDIT
+press EDIT
+tap OCT-
+release EDIT
+press EDIT
+tap OCT+
+release EDIT
+expect face 5
+tap HOME
 expect face 0
 expect undos 0
 tap GLO

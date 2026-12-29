@@ -15,7 +15,7 @@ wait 50
 expect l01 5
 expect l00 0
 tap SEQ
-# EDIT while SEL is held: the next move is a step of its own
+# undo while SEL is held: the next move is a step of its own
 turn PRESET -2
 wait 100
 expect buf 0
@@ -26,19 +26,27 @@ turn SELECT -5
 turn SELECT 1
 press SEL
 turn SELECT 1
-tap EDIT
+press EDIT
+tap OCT-
+release EDIT
 expect undos 2
 turn SELECT 1
 expect undos 3
 release SEL
 wait 50
-tap EDIT
+press EDIT
+tap OCT-
+release EDIT
 expect undos 2
 expect t1 16
 expect t2 32
 # another edit while SEL is held: the moves before and after it are steps of their own
-tap EDIT
-tap EDIT
+press EDIT
+tap OCT-
+release EDIT
+press EDIT
+tap OCT-
+release EDIT
 expect undos 0
 expect n 3
 tapkey 0
@@ -49,9 +57,15 @@ turn SELECT -1
 expect undos 4
 release SEL
 wait 50
-tap EDIT
-tap EDIT
-tap EDIT
+press EDIT
+tap OCT-
+release EDIT
+press EDIT
+tap OCT-
+release EDIT
+press EDIT
+tap OCT-
+release EDIT
 expect undos 1
 expect n 4
 expect focus 1
@@ -65,7 +79,9 @@ release SEL
 wait 50
 expect undos 2
 expect focus 2
-tap EDIT
+press EDIT
+tap OCT-
+release EDIT
 expect undos 1
 expect n 4
 expect fine 1

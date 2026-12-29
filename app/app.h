@@ -31,8 +31,8 @@ void app_say(const char *a, const char *b);   /* a short message on the screen *
  * place open after the focus: 1 the end's, 2 OCT+'s), end (1: that place is the chain's end), buf, out (the buffer sent
  * out), used (bit b: buffer b is drawn), group (the white keys'), pick (0 not picking, 1 adding, 2 changing), cand (the
  * kind picked now), face (0 the knobs, 1 LFO, 2 SEQ, 3 a group's kinds, 4 the slots, 5 what the screen shows, 6 the
- * effects, 7 ENV), target (the knob the LFO, SEQ and ENV pages are about; 4: the ENV page is about the node itself), undos, bpm (tenths);
- * slot (in use, 1..4; 0 none), slotsel (chosen on the page; 5: NEW), slotask (1: OCT- again deletes it), slots (bit s: slot s + 1 has a patch), back (1: EDIT goes
+ * effects, 7 ENV), target (the knob the LFO, SEQ and ENV pages are about; 4: the ENV page is about the node itself), undos, redos, bpm (tenths);
+ * slot (in use, 1..4; 0 none), slotsel (chosen on the page; 5: NEW), slotask (1: OCT- again deletes it), slots (bit s: slot s + 1 has a patch), back (1: undo goes
  * back to the patch before the load), patchkeep (0; remembers the whole patch), patchchanged (1: it is another now);
  * tI node I's kind (engine/lg.h: group * 16 + place), oI (1: it is off; with a key of its own, while
  * that is not held), yI that key (1..3 OP1, OP2, OP3), cI the place of the node that has it out now (-1: none), pI how far it has

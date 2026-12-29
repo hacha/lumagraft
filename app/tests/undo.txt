@@ -1,11 +1,13 @@
-# EDIT: each buffer its own 12 steps back; the knobs stay as they are now
+# EDIT held: OCT- undoes, each buffer its own 12 steps back, OCT+ redoes; the knobs stay as they are now
 wait 300
 turn PRESET 1
 tapkey 0
 expect undos 1
 turn PRESET -1
 expect undos 0
-tap EDIT
+press EDIT
+tap OCT-
+release EDIT
 expect n 3
 # a knob turned after the change is kept through the undo
 turn SELECT 1
@@ -14,7 +16,9 @@ expect n 4
 turn SELECT -1
 turn K1 5
 expect v10 34
-tap EDIT
+press EDIT
+tap OCT-
+release EDIT
 expect n 3
 expect v10 34
 expect undos 0
@@ -28,7 +32,9 @@ expect b10 44
 tap LFO
 tap OCT-
 expect n 1
-tap EDIT
+press EDIT
+tap OCT-
+release EDIT
 expect n 3
 expect t1 1
 expect v10 34
@@ -40,7 +46,9 @@ turn ALGO 1
 tap OCT+
 expect t1 2
 expect v10 100
-tap EDIT
+press EDIT
+tap OCT-
+release EDIT
 expect t1 1
 expect v10 34
 # off and on is played, not a step
@@ -67,28 +75,220 @@ tapkey 0
 tapkey 0
 expect n 17
 expect undos 12
-tap EDIT
-tap EDIT
-tap EDIT
-tap EDIT
-tap EDIT
-tap EDIT
-tap EDIT
-tap EDIT
-tap EDIT
-tap EDIT
-tap EDIT
-tap EDIT
+press EDIT
+tap OCT-
+release EDIT
+press EDIT
+tap OCT-
+release EDIT
+press EDIT
+tap OCT-
+release EDIT
+press EDIT
+tap OCT-
+release EDIT
+press EDIT
+tap OCT-
+release EDIT
+press EDIT
+tap OCT-
+release EDIT
+press EDIT
+tap OCT-
+release EDIT
+press EDIT
+tap OCT-
+release EDIT
+press EDIT
+tap OCT-
+release EDIT
+press EDIT
+tap OCT-
+release EDIT
+press EDIT
+tap OCT-
+release EDIT
+press EDIT
+tap OCT-
+release EDIT
 expect n 5
 expect undos 0
-tap EDIT
+expect redos 12
+press EDIT
+tap OCT-
+release EDIT
 expect n 5
+expect redos 12
+# and all of them on again
+press EDIT
+tap OCT+
+release EDIT
+press EDIT
+tap OCT+
+release EDIT
+press EDIT
+tap OCT+
+release EDIT
+press EDIT
+tap OCT+
+release EDIT
+press EDIT
+tap OCT+
+release EDIT
+press EDIT
+tap OCT+
+release EDIT
+press EDIT
+tap OCT+
+release EDIT
+press EDIT
+tap OCT+
+release EDIT
+press EDIT
+tap OCT+
+release EDIT
+press EDIT
+tap OCT+
+release EDIT
+press EDIT
+tap OCT+
+release EDIT
+press EDIT
+tap OCT+
+release EDIT
+expect n 17
+expect undos 12
+expect redos 0
+press EDIT
+tap OCT+
+release EDIT
+expect n 17
 # the other buffer still has its own
 turn PRESET 1
 expect n 2
 expect undos 1
-tap EDIT
+press EDIT
+tap OCT-
+release EDIT
 expect n 1
+expect redos 1
+turn PRESET -1
+expect n 17
+turn PRESET 1
+press EDIT
+tap OCT+
+release EDIT
+expect n 2
+expect undos 1
+expect redos 0
+# EDIT by itself is nothing; OCT- and OCT+ without it cut and add as ever; the header says what they do while it is held
+tap EDIT
+expect n 2
+expect undos 1
+tap OCT-
+expect n 1
+expect undos 2
+tap OCT+
+expect gap 2
+press EDIT
+tap OCT-
+release EDIT
+expect gap 0
+expect n 2
+press EDIT
+wait 1300
+shot undo-held.png
+release EDIT
+# a node cut, back, and cut again; its knob turned in between stays
+turn K1 5
+expect undos 1
+expect redos 1
+expect v10 >0
+press EDIT
+tap OCT+
+release EDIT
+expect n 1
+press EDIT
+tap OCT-
+release EDIT
+expect n 2
+# another change instead: no redo
+tapkey 0
+expect n 3
+expect redos 0
+press EDIT
+tap OCT+
+release EDIT
+expect n 3
+# a node replaced: the kinds one way and the other
+turn ALGO 1
+tap OCT+
+expect undos 3
+press EDIT
+tap OCT-
+release EDIT
+press EDIT
+tap OCT-
+release EDIT
+press EDIT
+tap OCT+
+release EDIT
+press EDIT
+tap OCT+
+release EDIT
+expect undos 3
+expect n 3
+# on the SEQ page they are not the list's length
+tap SEQ
+expect face 2
+tapkey w1
+expect l20 2
+press EDIT
+tap OCT-
+release EDIT
+press EDIT
+tap OCT+
+release EDIT
+expect l20 2
+expect face 2
+tap OCT+
+expect l20 3
+tap OCT-
+expect l20 2
+tap SEQ
+# with SEL: a move back and on
+turn SELECT -9
+turn SELECT 1
+expect focus 1
+press SEL
+turn SELECT 1
+release SEL
+wait 50
+expect focus 2
+press EDIT
+tap OCT-
+release EDIT
+expect focus 1
+press EDIT
+tap OCT+
+release EDIT
+expect focus 2
+# after a load it goes back to the patch before; the header says so
+tap SAVE
+tap SAVE
+wait 300
+tap GLO
+tap OCT+
+wait 100
+expect back 1
+shot undo-loaded.png
+wait 1300
+press EDIT
+wait 60
+shot undo-back.png
+tap OCT-
+release EDIT
+expect back 0
 wait 100
 expect fine 1
 expect fails 0

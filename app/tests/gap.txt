@@ -78,7 +78,7 @@ tap OCT-
 expect gap 1
 expect n 5
 turn SELECT -9
-# HOME closes; EDIT with a kind picked closes, and undoes nothing
+# HOME closes; EDIT by itself does nothing; undo with a kind picked closes, and takes the last change back; so does redo
 tap OCT+
 tap HOME
 expect gap 0
@@ -86,6 +86,22 @@ expect undos 2
 tap OCT+
 turn ALGO 1
 tap EDIT
+expect gap 2
+expect pick 1
+expect undos 2
+press EDIT
+tap OCT-
+release EDIT
+expect gap 0
+expect pick 0
+expect n 4
+expect undos 1
+tap OCT+
+turn ALGO 1
+expect pick 1
+press EDIT
+tap OCT+
+release EDIT
 expect gap 0
 expect pick 0
 expect n 5

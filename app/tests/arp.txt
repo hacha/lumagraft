@@ -67,7 +67,9 @@ wait 40
 expect o0 0
 expect o1 0
 expect c1 -1
-tap EDIT
+press EDIT
+tap OCT-
+release EDIT
 expect n 4
 expect o2 0
 expect c2 -1
@@ -84,7 +86,9 @@ wait 40
 expect o0 0
 expect o1 0
 expect c1 -1
-tap EDIT
+press EDIT
+tap OCT-
+release EDIT
 expect n 4
 expect o2 0
 expect c2 -1
@@ -169,7 +173,7 @@ expect c2 2
 wait 500
 release ARP
 wait 40
-# (held and let go: no change; EDIT still goes back to the patch before the load)
+# (held and let go: no change; undo still goes back to the patch before the load)
 expect c2 -1
 expect back 1
 tap ARP

@@ -1,0 +1,419 @@
+# The store of nodes full: steps to undo and to redo go, the most first, the last to redo before the oldest; what is left
+# of them still gives whole chains
+wait 300
+cam 0
+tapkey 3
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+expect undos 12
+press EDIT
+tap OCT-
+tap OCT-
+tap OCT-
+tap OCT-
+tap OCT-
+tap OCT-
+tap OCT-
+tap OCT-
+tap OCT-
+tap OCT-
+tap OCT-
+tap OCT-
+release EDIT
+expect undos 0
+expect redos 12
+turn PRESET 1
+tapkey 3
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+expect undos 12
+press EDIT
+tap OCT-
+tap OCT-
+tap OCT-
+tap OCT-
+tap OCT-
+tap OCT-
+tap OCT-
+tap OCT-
+tap OCT-
+tap OCT-
+tap OCT-
+tap OCT-
+release EDIT
+expect undos 0
+expect redos 12
+turn PRESET 1
+tapkey 3
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+expect undos 12
+press EDIT
+tap OCT-
+tap OCT-
+tap OCT-
+tap OCT-
+tap OCT-
+tap OCT-
+tap OCT-
+tap OCT-
+tap OCT-
+tap OCT-
+tap OCT-
+tap OCT-
+release EDIT
+expect undos 0
+expect redos 12
+turn PRESET 1
+tapkey 3
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+expect undos 12
+press EDIT
+tap OCT-
+tap OCT-
+tap OCT-
+tap OCT-
+tap OCT-
+tap OCT-
+tap OCT-
+tap OCT-
+tap OCT-
+tap OCT-
+tap OCT-
+tap OCT-
+release EDIT
+expect undos 0
+expect redos 12
+# three of them nearly to their ends, and then twelve nodes replaced in each: what was there waits for undo
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+expect n 23
+expect redos 0
+turn ALGO 1
+tap OCT+
+turn ALGO 1
+tap OCT+
+turn ALGO 1
+tap OCT+
+turn ALGO 1
+tap OCT+
+turn ALGO 1
+tap OCT+
+turn ALGO 1
+tap OCT+
+turn ALGO 1
+tap OCT+
+turn ALGO 1
+tap OCT+
+turn ALGO 1
+tap OCT+
+turn ALGO 1
+tap OCT+
+turn ALGO 1
+tap OCT+
+turn ALGO 1
+tap OCT+
+expect fine 1
+turn PRESET -1
+expect redos 12
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+expect n 23
+expect redos 0
+turn ALGO 1
+tap OCT+
+turn ALGO 1
+tap OCT+
+turn ALGO 1
+tap OCT+
+turn ALGO 1
+tap OCT+
+turn ALGO 1
+tap OCT+
+turn ALGO 1
+tap OCT+
+turn ALGO 1
+tap OCT+
+turn ALGO 1
+tap OCT+
+turn ALGO 1
+tap OCT+
+turn ALGO 1
+tap OCT+
+turn ALGO 1
+tap OCT+
+turn ALGO 1
+tap OCT+
+expect fine 1
+turn PRESET -1
+expect redos 12
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+expect n 23
+expect redos 0
+turn ALGO 1
+tap OCT+
+turn ALGO 1
+tap OCT+
+turn ALGO 1
+tap OCT+
+turn ALGO 1
+tap OCT+
+turn ALGO 1
+tap OCT+
+turn ALGO 1
+tap OCT+
+turn ALGO 1
+tap OCT+
+turn ALGO 1
+tap OCT+
+turn ALGO 1
+tap OCT+
+turn ALGO 1
+tap OCT+
+turn ALGO 1
+tap OCT+
+turn ALGO 1
+tap OCT+
+expect fine 1
+# the first one has lost some of its own by then; the others some of theirs
+turn PRESET -1
+expect n 3
+expect redos >0
+expect redos <12
+press EDIT
+tap OCT+
+tap OCT+
+tap OCT+
+tap OCT+
+tap OCT+
+tap OCT+
+tap OCT+
+tap OCT+
+tap OCT+
+tap OCT+
+tap OCT+
+tap OCT+
+release EDIT
+expect redos 0
+expect n >3
+expect n <15
+expect fine 1
+press EDIT
+tap OCT-
+tap OCT-
+tap OCT-
+tap OCT-
+tap OCT-
+tap OCT-
+tap OCT-
+tap OCT-
+tap OCT-
+tap OCT-
+tap OCT-
+tap OCT-
+release EDIT
+expect undos 0
+expect n 3
+expect t0 0
+expect t1 1
+expect t2 64
+turn PRESET 1
+press EDIT
+tap OCT-
+tap OCT-
+tap OCT-
+tap OCT-
+tap OCT-
+tap OCT-
+tap OCT-
+tap OCT-
+tap OCT-
+tap OCT-
+tap OCT-
+tap OCT-
+expect undos 0
+expect fine 1
+tap OCT+
+tap OCT+
+tap OCT+
+tap OCT+
+tap OCT+
+tap OCT+
+tap OCT+
+tap OCT+
+tap OCT+
+tap OCT+
+tap OCT+
+tap OCT+
+release EDIT
+expect redos 0
+expect n 23
+expect fine 1
+turn PRESET 1
+press EDIT
+tap OCT-
+tap OCT-
+tap OCT-
+tap OCT-
+tap OCT-
+tap OCT-
+tap OCT-
+tap OCT-
+tap OCT-
+tap OCT-
+tap OCT-
+tap OCT-
+expect undos 0
+expect fine 1
+tap OCT+
+tap OCT+
+tap OCT+
+tap OCT+
+tap OCT+
+tap OCT+
+tap OCT+
+tap OCT+
+tap OCT+
+tap OCT+
+tap OCT+
+tap OCT+
+release EDIT
+expect redos 0
+expect n 23
+expect fine 1
+turn PRESET 1
+press EDIT
+tap OCT-
+tap OCT-
+tap OCT-
+tap OCT-
+tap OCT-
+tap OCT-
+tap OCT-
+tap OCT-
+tap OCT-
+tap OCT-
+tap OCT-
+tap OCT-
+expect undos 0
+expect fine 1
+tap OCT+
+tap OCT+
+tap OCT+
+tap OCT+
+tap OCT+
+tap OCT+
+tap OCT+
+tap OCT+
+tap OCT+
+tap OCT+
+tap OCT+
+tap OCT+
+release EDIT
+expect redos 0
+expect n 23
+expect fine 1
+wait 100
+expect fails 0

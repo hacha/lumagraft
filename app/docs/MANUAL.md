@@ -149,7 +149,7 @@ When the chain is longer than the screen, it slides sideways so that you can see
 
 ### Knobs
 
-The names, values and bars of K1 to K4 are shown. The top row is the hint `OCT+ ADD  OCT- CUT  SEL MOVE  ARP OFF  EDIT UNDO` (add, remove, move with SEL, turn off with ARP, undo). When the focused node is off, it says `ARP ON`. While you hold **SEL**, the row changes to `SEL +   SELECT MOVE THE NODE` (hold SEL and move with SELECT).
+The names, values and bars of K1 to K4 are shown. The top row is the hint `OCT+ ADD  OCT- CUT  SEL MOVE  ARP OFF  EDIT UNDO` (add, remove, move with SEL, turn off with ARP, undo with OCT− while you hold EDIT). When the focused node is off, it says `ARP ON`. While you hold **SEL**, the row changes to `SEL +   SELECT MOVE THE NODE` (hold SEL and move with SELECT). While you hold **EDIT**, the row is blank.
 
 | Look | Meaning |
 | --- | --- |
@@ -179,7 +179,7 @@ The names, values and bars of K1 to K4 are shown. The top row is the hint `OCT+ 
 | ENV | ENV page (attach keys OP1 to OP3 to knobs). Press again to go back |
 | ARP | A short press turns the focused node off or on. A press longer than 0.4 seconds switches it only while held |
 | FX | FX page (keys OP1 to OP3, and effects on the picture that goes to the camera). Press again to go back |
-| EDIT | Undoes changes to the chain |
+| EDIT | Hold it and press OCT− to undo changes to the chain, OCT+ to redo them. Does nothing alone |
 | SEQ | SEQ page. Press again to go back |
 | LFO | LFO page. Press again to go back |
 | HOME | Goes back to the knobs from any page |
@@ -297,7 +297,7 @@ Turn ALGORITHM with the focus on a node, and another kind from the same group ap
 | --- | --- |
 | OCT+ | Confirms and swaps the node |
 | White key | Swaps to the kind of that key at once |
-| OCT−, EDIT, SELECT | Cancels without a change |
+| OCT−, SELECT, HOME | Cancels without a change |
 | Black key | Goes to another group you can swap to |
 
 You can swap between GEOMETRY and COLOR, and between BLEND and MODULATE. A source can change only to a source. In the list, the names of groups that do not fit are dimmed, and pressing such a black key shows `ANOTHER KIND OF NODE`.
@@ -321,7 +321,7 @@ Press **ARP** briefly, and the focused node stops working. It stays in the chain
 
 - Hold **ARP** longer than 0.4 seconds, and it switches only while you hold it, then returns when you let go. A node that is off is on only while you hold it.
 - The switch happens at the moment you press.
-- When you hold and then return, the patch counts as unchanged. Just after you load a slot, EDIT can still go back to the patch before.
+- When you hold and then return, the patch counts as unchanged. Just after you load a slot, you can still hold EDIT and press OCT− to go back to the patch before.
 - If you move the focus while holding, the node that returns is the one you pressed on.
 - You cannot turn off a source (`THE SOURCE STAYS`). While a `+` is open, it shows `NO NODE HERE`.
 - You can use it on home and on the LFO, SEQ and ENV pages. It does nothing on FX, slots and page 2 of GLO.
@@ -330,15 +330,19 @@ When you turn off a node that takes a branch (BLEND or MODULATE), the branch no 
 
 ![In the chain osc, scr, noi, mod, sha, lu, lay, one horizontal line runs from sha to lay. The focused sha is shown in amber text with an amber line below, and the header shows o0, shape, OFF BY lay](img/screen-off.png "lay is off, and the focus is on sha inside the branch")
 
-### Undo (EDIT)
+### Undo and redo (EDIT with OCT−, OCT+)
 
-Press **EDIT** to undo changes to the chain, newest first. Each buffer keeps 12 of them.
+Hold **EDIT** and press **OCT−** to undo changes to the chain one at a time, newest first. Hold **EDIT** and press **OCT+** to redo them one at a time. Each buffer keeps 12 of them. EDIT alone does nothing.
+
+- It works on the knobs, LFO, SEQ and ENV pages, and while you choose a kind. While you hold EDIT, the header shows `OCT- UNDO   OCT+ REDO`.
+- While you choose a kind or a `+` is open, it first closes that (the kind is not taken).
+- When you change the chain in another way, the changes to redo are lost. Turning a knob does not lose them.
 
 | Undone | Not undone |
 | --- | --- |
 | Adding, removing, moving, changing the kind | Knob values, ARP off and on, lists of steps, LFOs, OP1 to OP3 assignments and TO, DECAY |
 
-There is one exception. EDIT just after you load a slot, or just after you start over with `NEW`, goes back to the patch before that (14. Slots).
+There is one exception. Just after you load a slot, or just after you start over with `NEW`, holding EDIT and pressing OCT− goes back to the whole patch from before (14. Slots). This works until you change something, and while you hold EDIT the header shows `OCT- GOES BACK`. There is no redo for this, so load the slot or use `NEW` again.
 
 ### Making a branch
 
@@ -506,6 +510,7 @@ A grey value while you hold a step means that the list of that knob does not hav
 | Tap a white key without turning a knob | The list grows to that step (it never gets shorter) |
 | OCT+ | Adds 1 step (a copy of the last one) |
 | OCT− | Removes 1 step. When all are gone, the list is gone |
+| Hold EDIT and press OCT−, OCT+ | Undoes or redoes changes to the chain (the length of the list does not change) |
 | SEQ or HOME | Goes back to the knobs page. The list keeps running |
 | Black key | Leaves the SEQ page and shows the kinds in the group |
 
@@ -566,7 +571,7 @@ Press **LFO**, and, as with SEQ, the LFO of the knob you touched last opens. ALG
 
 If you use SQUARE or RANDOM at a fast RATE on brightness, the picture flashes (see "About flashing light" in 7. The nodes).
 
-On the LFO page, unlike the SEQ page, the white keys, OCT+ and OCT− still change the chain. Press OCT−, and the focused node is gone (EDIT brings it back).
+On the LFO page, unlike the SEQ page, the white keys, OCT+ and OCT− still change the chain. Press OCT−, and the focused node is gone (hold EDIT and press OCT− to bring it back).
 
 ---
 
@@ -836,12 +841,12 @@ Press **SAVE** or **GLO** to go to the slots page.
 | OCT+ | Loads the chosen slot and closes the page |
 | OCT− twice | Deletes the chosen slot. The page stays open |
 | OCT+ on the `NEW` row (ALGORITHM, SELECT, white key 5) or on an empty slot | Starts over from the first chains |
-| HOME, EDIT | Closes without doing anything |
+| HOME | Closes without doing anything |
 | GLO | Goes to page 2 (display and MASTER settings) |
 
 ![The slots page. 1 and 2 show the contents of their chains, osc, scr, noi, mod, sha, lu, lay, 3 and 4 show empty, and NEW is below them. Row 2 is amber and has the mark of the slot in use. The header shows SLOTS, OCT+ LOAD, SAVE, OCT- DELETE, GLO DISPLAY](img/screen-slots.png "The slots page")
 
-On this page, the header shows `OCT+ LOAD   SAVE   OCT- DELETE   GLO DISPLAY` in place of the tempo. On the `NEW` row it reads `OCT+ START OVER   HOME CLOSE   GLO DISPLAY`, and on an empty slot `OCT+ START OVER   SAVE   GLO DISPLAY`. HOME closes the page from any row.
+On this page, the header shows `OCT+ LOAD   SAVE   OCT- DELETE   GLO DISPLAY` in place of the tempo. On the `NEW` row it reads `OCT+ START OVER   HOME CLOSE   GLO DISPLAY`, and on an empty slot `OCT+ START OVER   SAVE   GLO DISPLAY`. HOME closes the page from any row. On this page, holding EDIT and pressing OCT− or OCT+ does nothing (it neither loads nor deletes).
 
 Each row shows the start of the chain that goes to the camera in that slot. The small mark at the left end is the slot in use.
 
@@ -850,7 +855,7 @@ Each row shows the start of the chain that goes to the camera in that slot. The 
 - A deleted slot cannot be brought back. If you delete the slot in use, the current picture and chains stay.
 - Loading leaves the tempo as it is now.
 - After loading, the screen shows the buffer that goes to the camera.
-- **EDIT** just after loading goes back to the patch from before. This works until you change something.
+- Just after loading, hold **EDIT** and press **OCT−** to go back to the patch from before. This works until you change something.
 - At power on, the last slot you used is loaded, with its saved tempo. If you deleted it, the last used one of those that remain. If there is none, it starts with the first chains.
 - The picture stops for a moment when you save or delete.
 
@@ -858,7 +863,7 @@ Each row shows the start of the chain that goes to the camera in that slot. The 
 
 Choose the `NEW` row at the bottom, or an empty (`empty`) slot, and press **OCT+**. All 4 buffers go back to their first chains, and o0 goes to the camera. OP1 to OP3 assignments are gone, and TO and DECAY go back to their first state.
 
-- There is no check. If it was a mistake, press **EDIT** right away to go back to the patch before. This works until you change something.
+- There is no check. If it was a mistake, hold **EDIT** and press **OCT−** right away to go back to the patch before. This works until you change something.
 - The contents of the slots and the tempo do not change.
 - No slot is then in use, so the next time you press SAVE, a free slot is chosen. If you started from an empty slot, it is that slot. If none is free, 1 is chosen, so take care not to overwrite it.
 
@@ -881,10 +886,10 @@ As with the knobs on other pages, the 3 sit at the K1, K2 and K4 positions on th
 | K1, K2 | One click right goes to the next setting, one click left goes back |
 | K4 | Turn right for on, left for off (one click switches) |
 | GLO, SAVE | Goes back to the slots page (SAVE saves nothing here) |
-| HOME, EDIT | Closes |
+| HOME | Closes |
 | LFO, SEQ, ENV, FX | Goes to that page |
 
-On this page, K3, ALGORITHM, SELECT, the white keys, OCT+ and OCT− do nothing. The header reads `GLO SLOTS   HOME CLOSE`, with the tempo at the right end. The line above `FPS` and `LOAD` reads `ON THIS SCREEN ONLY`, and above `MASTER` it reads `BRIGHTNESS`.
+On this page, K3, ALGORITHM, SELECT, the white keys, EDIT, OCT+ and OCT− do nothing. The header reads `GLO SLOTS   HOME CLOSE`, with the tempo at the right end. The line above `FPS` and `LOAD` reads `ON THIS SCREEN ONLY`, and above `MASTER` it reads `BRIGHTNESS`.
 
 What you choose stays after power off. It is not kept in slots, so loading and `NEW` do not change it.
 
@@ -951,7 +956,7 @@ Reading the buttons and knobs, and USB handling, are not counted.
 | OCT+ and OCT− do not add or remove nodes | On the SEQ page they set the length of the list. On the ENV page OCT− removes a key. On the FX page they do nothing. Go back with HOME |
 | I cannot remove or move a node | The source at the head of the chain stays |
 | The whole picture changes, not just the branch | Put the focus inside the branch (on its source or a node in it) and add there |
-| EDIT does not bring back knob values | EDIT undoes only how the chain is put together |
+| Undo does not bring back knob values | Holding EDIT and pressing OCT− undoes only how the chain is put together |
 | The movement is jerky | Press GLO twice, and set `FPS` to `SMALL` to check (14. Slots). Below 30, the patch is too heavy. A red `LOAD` bar means the same. `FULL` shows what the time goes into. Remove some nodes |
 | Beat 1 is off although I follow MIDI clock | With gear that does not send Start, or with playback from the middle of a song, beat 1 is unknown. Wait 2 seconds or more, then tap PLAY once on beat 1 (12. Tempo) |
 | There is no sound | Lumagraft makes no sound |
@@ -971,9 +976,11 @@ They show in the header for about 1 second. n is the slot number.
 | `NO KEY HERE` | You pressed OCT− on the ENV page, but no key is attached |
 | `UNDO` | One change was undone |
 | `NOTHING TO UNDO` | There is no change to undo |
+| `REDO` | One change was redone |
+| `NOTHING TO REDO` | There is no change to redo |
 | `SAVED n` | Saved to slot n |
-| `LOADED n    EDIT GOES BACK` | Slot n was loaded. EDIT goes back to the patch before |
-| `NEW    EDIT GOES BACK` | Back to the first chain. EDIT goes back to the patch before |
+| `LOADED n  EDIT+OCT- GOES BACK` | Slot n was loaded. Hold EDIT and press OCT− to go back to the patch before |
+| `NEW  EDIT+OCT- GOES BACK` | Back to the first chain. Hold EDIT and press OCT− to go back to the patch before |
 | `BACK TO THE PATCH BEFORE` | Back to the patch from before loading or before NEW |
 | `CHOOSE A SLOT FIRST` | On the `NEW` row you cannot save or delete |
 | `DELETE n?   OCT- AGAIN` | Press OCT− once more to delete slot n |
@@ -984,7 +991,7 @@ They show in the header for about 1 second. n is the slot number.
 | `DAMAGED: n'S SAVE BEFORE` | The newest save was damaged, so the save before it was loaded |
 | `COULD NOT SAVE n` | It could not be saved |
 | `TOO MANY LISTS TO SAVE` | The patch is too large for a slot. Shorten the lists of steps |
-| `TOO MANY LISTS TO LEAVE` | The current patch is too large to keep for EDIT, so it did not load or do NEW. Shorten the lists of steps |
+| `TOO MANY LISTS TO LEAVE` | The current patch is too large to keep for undo, so it did not load or do NEW. Shorten the lists of steps |
 
 ### If it does not start
 

@@ -54,7 +54,9 @@ expect v10 -52
 wait 4000
 expect brightest 0
 # two buffers reading each other
-tap EDIT
+press EDIT
+tap OCT-
+release EDIT
 tapkey 1
 tapkey 14
 expect t0 8

@@ -118,6 +118,12 @@ tapkey w9
 tap OCT+
 tap OCT-
 tap EDIT
+press EDIT
+tap OCT-
+release EDIT
+press EDIT
+tap OCT+
+release EDIT
 turn K3 5
 expect n 1
 expect pick 0

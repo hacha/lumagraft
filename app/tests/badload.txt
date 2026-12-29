@@ -1,4 +1,4 @@
-# A load that fails (both copies damaged) changes nothing: the chain, and what EDIT goes back to
+# A load that fails (both copies damaged) changes nothing: the chain, and what undo goes back to
 wait 600
 tap SAVE
 tap SAVE
@@ -35,7 +35,9 @@ turn ALGO 1
 expect target 1
 tap LFO
 expect back 1
-tap EDIT
+press EDIT
+tap OCT-
+release EDIT
 wait 50
 expect v00 206
 expect slot 2

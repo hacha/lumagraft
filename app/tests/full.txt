@@ -23,12 +23,14 @@ tapkey 0
 tapkey 0
 tapkey 0
 expect n 22
-# a layer is three nodes: no room, and no undo step either (EDIT takes back the last node added)
+# a layer is three nodes: no room, and no undo step either (undo takes back the last node added)
 tapkey 8
 tapkey 2
 expect n 22
 expect focus 21
-tap EDIT
+press EDIT
+tap OCT-
+release EDIT
 expect n 21
 tapkey 3
 tapkey 0

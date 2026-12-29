@@ -31,7 +31,7 @@ expect face 0
 expect slot 2
 expect slots 2
 expect patchkeep 0
-# HOME and EDIT close the page; GLO turns it over, and back
+# HOME closes the page, EDIT does nothing (with it OCT+ loads nothing, OCT- deletes nothing); GLO turns it over, and back
 tap GLO
 tap GLO
 expect face 5
@@ -41,6 +41,25 @@ tap HOME
 expect face 0
 tap GLO
 tap EDIT
+expect face 4
+press EDIT
+tap OCT+
+release EDIT
+expect face 4
+press EDIT
+tap OCT-
+release EDIT
+expect slotask 0
+press EDIT
+tap OCT-
+release EDIT
+expect slotask 0
+tap OCT-
+expect slotask 1
+tap EDIT
+expect slotask 0
+expect slots 2
+tap HOME
 expect face 0
 expect patchchanged 0
 # change the patch and save it in slot 1 (at 130 BPM, o2 sent out)
@@ -77,8 +96,10 @@ expect buf 0
 expect n 3
 expect undos 0
 expect back 1
-# EDIT right after: the whole patch before, and its slot
-tap EDIT
+# undo right after: the whole patch before, and its slot
+press EDIT
+tap OCT-
+release EDIT
 wait 50
 expect slot 1
 expect out 2
@@ -104,7 +125,9 @@ tap OCT+
 expect back 1
 tapkey 0
 expect back 0
-tap EDIT
+press EDIT
+tap OCT-
+release EDIT
 expect n 3
 expect slot 2
 # a list

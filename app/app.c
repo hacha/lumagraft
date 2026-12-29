@@ -35,7 +35,8 @@
  *   FX           the page to play: OP1, OP2, OP3, and after them effects on what goes out to the camera, whatever chain it is
  *                (the screen shows it meanwhile, also when another buffer is worked on), on while the key is held.
  *                K1, K2: the one pressed last; ALGORITHM: them for another. FX again or HOME: back
- *   EDIT         undo, each buffer its own: the chain as it was before its last change (the knobs stay as they are)
+ *   EDIT held    OCT-: undo, each buffer its own: the chain as it was before its last change (the knobs stay as they are);
+ *                OCT+: redo, until another change. By itself EDIT does nothing, but for saying so
  *   PLAY         tapped in time: the tempo (it counts when let go); one tap: the beat starts here. Held: SELECT turns the
  *                tempo by 0.1, ALGORITHM by 1
  *                While a MIDI clock comes in (USB or the TRS jack) the beat and the tempo are its own, and the tempo has
@@ -44,8 +45,8 @@
  *                white keys 1..4 choose one (SELECT too, here and on the other pages that are not about the chain), OCT+
  *                loads it, SAVE saves there, OCT- twice deletes it (any other button in between: no), HOME closes the
  *                page. On the row under them, NEW (white key 5), and on an empty slot OCT+ starts over from the first
- *                chains, in no slot (SAVE then opens the page at the empty one). After a load or NEW EDIT goes back to
- *                the patch before it, until something is changed. The tempo stays as it is at both; the FM-1 starts with
+ *                chains, in no slot (SAVE then opens the page at the empty one). After a load or NEW EDIT with OCT-
+ *                goes back to the patch before it, until something is changed. The tempo stays as it is at both; the FM-1 starts with
  *                the slot used last, and its tempo
  *   GLO again    the second page, a knob each: what goes over the picture, on this screen alone, off, small or in full (K1
  *                the frame rate, in the corner above, or the rates along the edge; K2 the load, a bar in the corner below,
@@ -98,7 +99,8 @@ static uint32_t ed, sent;                    /* the buffer worked on; the one se
 static uint16_t next_id;
 #define UNDO_N 12u
 static chain_t undo[LG_BUFS][UNDO_N];
-static uint32_t undo_w[LG_BUFS], undo_n[LG_BUFS];
+static uint32_t undo_w[LG_BUFS], undo_n[LG_BUFS], redo_n[LG_BUFS];   /* round undo[b]: the undo_n before place undo_w are
+                                              * the steps back, the redo_n from there on those undone */
 static uint8_t fresh[4];                     /* nodes made, not in a chain yet */
 static uint32_t nfresh;
 
@@ -174,8 +176,8 @@ static uint32_t node_new(uint32_t type)      /* its knobs where that kind starts
         for (b = 0; b < LG_BUFS; b++) {
             for (i = 0; i < ch[b].n; i++)
                 used[ch[b].ix[i]] = 1;
-            for (u = 1; u <= undo_n[b]; u++) {
-                const chain_t *c = &undo[b][(undo_w[b] + UNDO_N - u) % UNDO_N];
+            for (u = 0; u < undo_n[b] + redo_n[b]; u++) {
+                const chain_t *c = &undo[b][(undo_w[b] + UNDO_N - undo_n[b] + u) % UNDO_N];
                 for (i = 0; i < c->n; i++)
                     used[c->ix[i]] = 1;
             }
@@ -186,9 +188,13 @@ static uint32_t node_new(uint32_t type)      /* its knobs where that kind starts
             ;
         if (at < NNODES)
             break;
-        for (b = 0, i = 0; i < LG_BUFS; i++)     /* full: the longest undo forgets its oldest step */
-            if (undo_n[i] > undo_n[b])
+        for (b = 0, i = 0; i < LG_BUFS; i++)     /* full: the most steps lose one, the last to redo or the oldest */
+            if (undo_n[i] + redo_n[i] > undo_n[b] + redo_n[b])
                 b = i;
+        if (redo_n[b]) {
+            redo_n[b]--;
+            continue;
+        }
         if (!undo_n[b]) {
             at = 0;                          /* (cannot be: four whole chains leave room) */
             break;
@@ -261,7 +267,7 @@ static void block(const chain_t *c, uint32_t i, uint32_t *a, uint32_t *b)   /* w
 #define NODE_MAX (6u + 2u * LG_NP + 6u * LG_NP + (5u + 2u * NSTEP) * LG_NP + 4u * LG_NP)   /* a node packed (patch_pack), at its longest */
 #define PATCH_MAX 12032u                     /* a whole patch, as much as a slot takes: more than 96 nodes with all their
                                               * LFOs and some 200 full lists. One with more is not packed at all */
-static struct {                              /* the patch as it was before a slot was loaded: EDIT's, until a change */
+static struct {                              /* the patch as it was before a slot was loaded: undo's, until a change */
     uint8_t ok;
     int8_t slot;
     uint32_t len;
@@ -271,6 +277,7 @@ static void touched(void) { back.ok = 0; }   /* (called by every change to a cha
 
 static struct { uint8_t moved; } grab;       /* SEL held and the node moved: the newest undo step is that move's */
 
+static void undo_none(uint32_t b) { undo_n[b] = undo_w[b] = redo_n[b] = 0; }
 static void undo_push(void)
 {
     grab.moved = 0;
@@ -279,15 +286,36 @@ static void undo_push(void)
     undo_w[ed] = (undo_w[ed] + 1u) % UNDO_N;
     if (undo_n[ed] < UNDO_N)
         undo_n[ed]++;
+    redo_n[ed] = 0;
 }
-static int undo_pop(void)                    /* the chain as it was; its nodes' knobs as they are now */
+static void undo_drop(void)                  /* the last step was none */
 {
-    grab.moved = 0;                          /* (SEL still held: its next move is a step of its own) */
-    if (!undo_n[ed])
-        return 0;
     undo_n[ed]--;
     undo_w[ed] = (undo_w[ed] + UNDO_N - 1u) % UNDO_N;
+}
+static void undo_swap(void)                  /* the chain and the step at undo_w: each where the other was */
+{
+    chain_t t;
+    chain_copy(&t, &ch[ed]);
     chain_copy(&ch[ed], &undo[ed][undo_w[ed]]);
+    chain_copy(&undo[ed][undo_w[ed]], &t);
+}
+static int undo_step(int older)              /* the chain as it was, or (0) as it was before that went back; its
+                                              * nodes' knobs as they are now. -> 0: no such step */
+{
+    grab.moved = 0;                          /* (SEL still held: its next move is a step of its own) */
+    if (older ? !undo_n[ed] : !redo_n[ed])
+        return 0;
+    if (older) {
+        undo_drop();
+        undo_swap();
+        redo_n[ed]++;
+    } else {
+        undo_swap();
+        undo_w[ed] = (undo_w[ed] + 1u) % UNDO_N;
+        undo_n[ed]++;
+        redo_n[ed]--;
+    }
     return 1;
 }
 
@@ -419,7 +447,7 @@ static void chains_first(void)               /* o0: bent waves. The others: some
     ed = 0;
     chain_add(ND_MODULATE);
     ch[0].focus = 0;
-    undo_n[0] = 0;
+    undo_none(0);
     node_at(0)->p[0] = 200;                  /* osc(20, 0.1, 0.8) */
     node_at(0)->p[2] = 80;
     node_at(1)->p[0] = 29;                   /* noise(2.9), modulate(0.2) */
@@ -898,7 +926,7 @@ static int patch_unpack(const uint8_t *s, uint32_t len, uint32_t ver)   /* into 
     nfresh = 0;
     grab.moved = 0;
     for (b = 0; b < LG_BUFS; b++) {
-        undo_n[b] = undo_w[b] = 0;
+        undo_none(b);
         if (e - s < 2 || !s[0] || s[0] > LG_MAX || s[1] >= s[0])
             return 0;
         ch[b].n = s[0];
@@ -1100,7 +1128,7 @@ static struct {
     uint8_t job;                             /* flash work asked for: run between two pictures */
     uint8_t ask;                             /* OCT- pressed once: again, and the chosen slot is deleted */
     uint32_t bpm10;                          /* the tempo in the patch loaded last */
-    char word[32];
+    char word[40];
 } sl;
 
 enum { JOB_NONE, JOB_SAVE, JOB_DELETE };
@@ -1275,7 +1303,7 @@ static int slot_delete(uint32_t s)           /* the older copy first: cut short,
 }
 
 enum { LOAD_NONE, LOAD_BAD, LOAD_BIG, LOAD_OLD, LOAD_OK };
-static int slot_load(uint32_t s)             /* the patch before it stays in back, for EDIT */
+static int slot_load(uint32_t s)             /* the patch before it stays in back, for undo */
 {
     slot_hdr_t h;
     const uint8_t *f = 0;
@@ -1530,7 +1558,7 @@ static void slots_load(void)                 /* the page's OCT+ */
     if (r == LOAD_OLD)
         slot_word("DAMAGED: ", sl.sel, "'S SAVE BEFORE");
     else
-        slot_word("LOADED ", sl.sel, "    [EDIT] GOES BACK");
+        slot_word("LOADED ", sl.sel, "  [EDIT]+[OCT-] GOES BACK");
 }
 
 static void slots_new(void)                  /* OCT+ on NEW, or on an empty slot: the first chains, o0 sent out, no slot
@@ -1544,7 +1572,7 @@ static void slots_new(void)                  /* OCT+ on NEW, or on an empty slot
     }
     back.slot = (int8_t)sl.slot;
     for (b = 0; b < LG_BUFS; b++)            /* (every node free) */
-        ch[b].n = undo_n[b] = undo_w[b] = 0;
+        ch[b].n = 0, undo_none(b);
     grab.moved = 0;
     next_id = 0;                             /* (so RANDOM and DRIFT go as after a start, too) */
     chains_first();
@@ -1552,10 +1580,10 @@ static void slots_new(void)                  /* OCT+ on NEW, or on an empty slot
     sl.slot = -1;
     back.ok = 1;                             /* (after the chains' changes: touched) */
     patch_new();
-    say("NEW    [EDIT] GOES BACK");
+    say("NEW  [EDIT]+[OCT-] GOES BACK");
 }
 
-static void slots_back(void)                 /* EDIT right after a load, or NEW */
+static void slots_back(void)                 /* undo right after a load, or NEW */
 {
     patch_unpack(back.im, back.len, SLOT_VER);
     sl.slot = back.slot;
@@ -2632,6 +2660,7 @@ static void draw_head(void)                  /* y 135..152: the buffer, the page
     uint32_t b = shown();
     int32_t x = 0, end;
     int wide = ui.face == FACE_SLOTS;        /* (the tempo gives way) */
+    int edit = plat_buttons() >> B_EDIT & 1u && !AWAY(ui.face);
     cv_begin(240, HEAD_H, C_BLACK);
     if (!wide)                               /* (filled: this is what goes out) */
         x = head_tag(3, BUF_NAME[b], b == sent ? C_HI : C_DIM, b == sent ? C_HI : C_BLACK, b == sent ? C_BLACK : C_GRAY);
@@ -2650,7 +2679,11 @@ static void draw_head(void)                  /* y 135..152: the buffer, the page
         cv_text(end, 2, &FONT_XS, t, C_GRAY);
         end -= 4;
     }
-    if (ui.face == FACE_SLOTS) {
+    if (edit) {
+        name = 0;
+        hint = back.ok ? "[OCT-] GOES BACK" : "[OCT-] UNDO   [OCT+] REDO";
+        f = &FONT_XS;
+    } else if (ui.face == FACE_SLOTS) {
         name = 0;
         if (sl.ask) {
             p = off;
@@ -3354,7 +3387,8 @@ static void draw_knobs(void)                 /* y 177..239: the node's knobs, or
         }
         draw_bars(BARS_Y);
     } else {
-        cv_hint(4, 0, &FONT_T, plat_buttons() >> B_SEL & 1u ? "[SEL] +   [SELECT] MOVE THE NODE"
+        cv_hint(4, 0, &FONT_T, plat_buttons() >> B_EDIT & 1u ? ""   /* (the header says) */
+                               : plat_buttons() >> B_SEL & 1u ? "[SEL] +   [SELECT] MOVE THE NODE"
                                : n->off ? "[OCT+] ADD  [OCT-] CUT  [SEL] MOVE  [ARP] ON  [EDIT] UNDO"
                                         : "[OCT+] ADD  [OCT-] CUT  [SEL] MOVE  [ARP] OFF  [EDIT] UNDO", C_GRAY);
         if (!nknobs(n->type)) {              /* o0..o3 */
@@ -4212,8 +4246,7 @@ static void lights(void)
         b |= 1u << B_ARP;
     if (pick.mode || ui.gap == GAP_OPEN)
         b |= 1u << B_OCTUP;
-    if (plat_buttons() >> B_SEL & 1u)
-        b |= 1u << B_SEL;
+    b |= plat_buttons() & (1u << B_SEL | 1u << B_EDIT);
     if (ed == sent)
         b |= 1u << B_REC;
     if (f < 0.12f)
@@ -4278,7 +4311,7 @@ static struct { uint8_t used; } tempo;       /* this hold of PLAY turned the tem
 
 static void input(void)
 {
-    uint32_t down, kdown, up, tap_ms, k, held, keys, lk = plat_lock();
+    uint32_t down, kdown, up, tap_ms, k, held, keys, edit = 0, lk = plat_lock();
     int32_t e, sel, algo;
     down = edge.btn_down;
     kdown = edge.key_down;
@@ -4293,10 +4326,14 @@ static void input(void)
     algo = plat_enc(EN_ALGO);
     if (down || kdown || sel || algo)
         intro_end();                         /* (and what it does) */
+    if (held >> B_EDIT & 1u) {               /* EDIT held: they undo and redo, and nothing else on any page */
+        edit = down & (1u << B_OCTUP | 1u << B_OCTDN);
+        down &= ~edit;
+    }
     if (flip.on && !(held >> B_ARP & 1u)) {  /* let go, on whatever page */
         node_t *n = &nodes[flip.at];
         uint32_t b, there = 0;
-        for (b = 0; b < LG_BUFS; b++)        /* (not taken out meanwhile: EDIT brings it back as it was) */
+        for (b = 0; b < LG_BUFS; b++)        /* (not taken out meanwhile: undo brings it back as it was) */
             for (k = 0; k < ch[b].n; k++)
                 there |= ch[b].ix[k] == flip.at;
         if (there && flipped(n) && plat_ms() - flip.ms < FLIP_MS) {
@@ -4363,7 +4400,7 @@ static void input(void)
                 ui.msg = 0;
                 scr.ui_dirty |= UI_HEAD | UI_KNOBS;
             }
-        } else if (down & (1u << B_HOME | 1u << B_EDIT)) {
+        } else if (down >> B_HOME & 1u) {
             ui.face = FACE_KNOBS;
             scr.ui_dirty |= UI_ALL;
         } else if (down >> B_GLO & 1u) {
@@ -4374,7 +4411,7 @@ static void input(void)
         kdown = 0;
         down &= 1u << B_LFO | 1u << B_SEQ | 1u << B_ENV | 1u << B_REC | 1u << B_FX;
     } else if (ui.face == FACE_SHOW && !(down & (1u << B_GLO | 1u << B_SAVE))) {   /* what the screen shows */
-        if (down & (1u << B_HOME | 1u << B_EDIT)) {
+        if (down >> B_HOME & 1u) {
             ui.face = FACE_KNOBS;
             scr.ui_dirty |= UI_ALL;
         }
@@ -4436,7 +4473,7 @@ static void input(void)
         for (k = 0; undo_n[ed] && u->n == ch[ed].n && k < u->n && u->ix[k] == ch[ed].ix[k]; k++)
             ;
         if (undo_n[ed] && k == ch[ed].n)     /* back where it was: nothing to undo */
-            undo_pop();
+            undo_drop();
         grab.moved = 0;
         scr.ui_dirty |= UI_CHAIN;
     }
@@ -4517,15 +4554,14 @@ static void input(void)
             say("THE SOURCE STAYS");
         }
     }
-    if (down >> B_EDIT & 1u) {
-        if (pick.mode) {
-            pick_end();
-            gap_close();
-        } else if (back.ok) {
+    if (edit && !AWAY(ui.face)) {
+        int older = (edit >> B_OCTDN & 1u) != 0;
+        pick_end();
+        if (older && back.ok) {
             slots_back();
         } else {
-            say(undo_pop() ? "UNDO" : "NOTHING TO UNDO");
-            oct.on = 0;
+            int did = undo_step(older);
+            say(older ? did ? "UNDO" : "NOTHING TO UNDO" : did ? "REDO" : "NOTHING TO REDO");
             ui.gap = GAP_NONE;
             focus_new();
         }
@@ -4613,11 +4649,13 @@ static void input(void)
             intro_end();
             knob_turn(k, e, keys, held >> B_SEL & 1u);
         }
-    {                                        /* the home screen says what goes with SEL while it is held */
+    {                                        /* the screen says what goes with SEL, with EDIT while it is held */
         static uint32_t was;
-        uint32_t now = held >> B_SEL & 1u;
+        uint32_t now = held & (1u << B_SEL | 1u << B_EDIT);
         if (now != was && ui.face == FACE_KNOBS)
             scr.ui_dirty |= UI_KNOBS;
+        if ((now ^ was) >> B_EDIT & 1u)
+            scr.ui_dirty |= UI_HEAD;
         was = now;
     }
     if (ui.face != FACE_SEQ || pick.mode)
@@ -4677,7 +4715,7 @@ void app_init(void)
     ck.beat_t = ck_now();
     tap.any = 0;
     for (i = 0; i < LG_BUFS; i++)
-        undo_n[i] = undo_w[i] = 0;
+        undo_none(i);
     sent = 0;
     chains_first();
     ui.group = GR_GEOMETRY;
@@ -5072,6 +5110,8 @@ int app_expect(const char *what, int *got)
         *got = ui.face == FACE_ENV && ui.whole ? (int)LG_NP : ui.target;
     else if (!strcmp(what, "undos"))
         *got = (int)undo_n[ed];
+    else if (!strcmp(what, "redos"))
+        *got = (int)redo_n[ed];
     else if (!strcmp(what, "bpm"))
         *got = (int)bpm10;
     else if (!strcmp(what, "clock"))         /* 1: a MIDI clock carries the beat */

@@ -349,7 +349,9 @@ tapkey w0
 tap OCT+
 wait 100
 expect k00 3
-tap EDIT
+press EDIT
+tap OCT-
+release EDIT
 wait 100
 expect k00 0
 # NEW: no keys
@@ -383,7 +385,7 @@ tap GLO
 expect face 5
 tap ENV
 expect face 7
-# (a node that goes takes its keys along; back by EDIT, it has them)
+# (a node that goes takes its keys along; back by undo, it has them)
 turn SELECT 2
 expect face 7
 expect focus 2
@@ -392,7 +394,9 @@ expect k20 2
 tap HOME
 tap OCT-
 expect n 1
-tap EDIT
+press EDIT
+tap OCT-
+release EDIT
 expect n 3
 expect k20 2
 tap ENV

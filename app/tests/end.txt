@@ -80,10 +80,12 @@ expect t6 0
 expect t7 48
 expect focus 6
 expect end 0
-# EDIT undoes and leaves the end
+# undo leaves the end
 turn SELECT 9
 expect end 1
-tap EDIT
+press EDIT
+tap OCT-
+release EDIT
 expect end 0
 expect n 6
 expect focus 5

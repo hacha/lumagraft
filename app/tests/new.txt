@@ -1,4 +1,4 @@
-# NEW, the row under the slots: the first chains again, in no slot; EDIT goes back
+# NEW, the row under the slots: the first chains again, in no slot; undo goes back
 wait 300
 expect patchkeep 0
 # the row is reached by SELECT and by white key 5; there SAVE and OCT- do nothing
@@ -76,16 +76,24 @@ expect l00 0
 expect back 1
 expect slots 3
 expect fine 1
-# EDIT: the patch before, and its slot
+# undo: the patch before, and its slot; there is no redo of that
 expect patchkeep 0
-tap EDIT
+press EDIT
+tap OCT-
+release EDIT
 wait 100
 expect slot 2
 expect buf 3
 expect out 2
 expect patchchanged 1
 expect back 0
-# NEW again, a change: EDIT is an undo as ever
+expect redos 0
+press EDIT
+tap OCT+
+release EDIT
+expect slot 2
+expect patchchanged 1
+# NEW again, a change: undo is the chain's as ever
 tap GLO
 tapkey 7
 tap OCT+
@@ -95,7 +103,9 @@ tapkey 3
 tapkey 0
 expect n 4
 expect back 0
-tap EDIT
+press EDIT
+tap OCT-
+release EDIT
 expect n 3
 expect slot 0
 # a save then goes to an empty slot, not over the last one
@@ -141,7 +151,7 @@ wait 100
 shot new-own.png
 expect fine 1
 expect fails 0
-# OCT+ on an empty slot is NEW too; the save after it goes there, EDIT goes back to the patch and its slot
+# OCT+ on an empty slot is NEW too; the save after it goes there, undo goes back to the patch and its slot
 tap GLO
 tapkey 2
 tap OCT-
@@ -170,7 +180,9 @@ expect v00 200
 expect back 1
 expect slots 5
 expect patchchanged 1
-tap EDIT
+press EDIT
+tap OCT-
+release EDIT
 wait 100
 expect slot 1
 expect patchchanged 0
