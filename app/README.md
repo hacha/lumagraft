@@ -39,6 +39,7 @@ git submodule update --init --recursive
 ./build.sh --host                     # host simulator: app/build/host/lumagraft_host (C compiler, Pillow)
 ./test.sh                             # builds the simulator, then runs every script in app/tests
 ./test.sh keys undo                   # only app/tests/keys.txt and undo.txt
+./test.sh --ub                        # the same with clang's checks: over an array's end, past an int (about a minute)
 ./build.sh --web                      # browser emulator: app/build/emu/ (Emscripten)
 ./serve.sh                            # the emulator on http://localhost:8000/
 ./build.sh                            # device package: app/build/lumagraft.fwsc

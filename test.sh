@@ -3,9 +3,15 @@
 # Copyright (C) 2026 hacha
 # Build the host simulator and run every script in app/tests (or the ones named), judged by the exit code: 0 passed,
 # 1 an expectation failed, 2 the script itself is wrong (an unknown command or name: the run stops there).
-# Usage: ./test.sh [name ...]      e.g. ./test.sh basic rec
+# Usage: ./test.sh [--ub] [name ...]      e.g. ./test.sh keys undo
+#   --ub   built with tools/cc-ub.sh: it also ends where a script goes over the end of an array or an int (ERROR)
 set -e
 cd "$(dirname "$0")"
+if [ "$1" = --ub ]; then
+    shift
+    CC="$PWD/tools/cc-ub.sh"
+    export CC
+fi
 ./build.sh --host >/dev/null
 set +e
 OUT=app/build/host
