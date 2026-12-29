@@ -2868,28 +2868,54 @@ static int bars_move(void)                   /* 1: the strip is on the screen, a
     return 0;
 }
 
-static void draw_kinds(void)                 /* the groups; the chosen one's kinds. Both as the keys lie: black ones 3
-                                              * and 2, white ones a row for each run of 4, 3 and 4 between the gaps */
+/* A name that rises to the right from (x, y), the foot of its first letter: `rise` 16ths of a row a column, the letters
+ * upright. On `bg` (black: none) two rows over the letters and two under them, three columns at each side. It is written
+ * level first, in the canvas's top right corner, which the page leaves empty. */
+#define RISE_X 180
+#define RISE_H 19
+static void cv_rise(int32_t x, int32_t y, const felucca_font_t *f, const char *s, uint16_t c, uint16_t bg, int32_t rise)
 {
-    uint32_t g = pick.mode ? pick.group : ui.group, k, n = lg_group_n(g);
-    int32_t x = 4;
-    for (k = 0; k < GR_N; k++) {
-        int32_t w = text_w(&FONT_T, LG_GROUP_NAME[k]);
-        if (k == g)
-            cv_rect(x - 2, 0, w + 4, 12, C_HI);
-        cv_text(x, 0, &FONT_T, LG_GROUP_NAME[k], k == g ? C_BLACK : pick.mode == PICK_CHANGE && fits(k) != fits(g) ? C_LINE
-                                                                                                             : C_GRAY);
-        x += w + (k == 2u ? 24 : 9);
-    }
-    for (k = 0; k < n; k++) {
-        const char *tag = lg_def(g << 4 | k)->tag;
-        uint32_t row = k < 4u ? 0u : k < 7u ? 1u : 2u, col = k - (row == 0u ? 0u : row == 1u ? 4u : 7u);
-        int32_t y = 15 + (int32_t)row * 16;
-        int on = pick.mode && k == pick.k;
-        x = 4 + (int32_t)col * 60;
-        if (on)
-            cv_rect(x - 3, y, text_w(&FONT_XS, tag) + 6, 16, C_HI);
-        cv_text(x, y, &FONT_XS, tag, on ? C_BLACK : C_AMB);
+    int32_t w = text_w(f, s) - 1, foot = f == &FONT_T ? 11 : 13, top = f == &FONT_T ? -9 : -10, under = 2, i, j;
+    const char *q;
+    for (q = s; *q; q++)
+        if (*q == 'g' || *q == 'p' || *q == 'y')
+            under = 5;                       /* the tail, and two rows */
+    cv_rect(RISE_X, 0, 240 - RISE_X, RISE_H, bg);
+    cv_text(RISE_X + 3, 2, f, s, c);
+    for (i = -3; i < w + 3; i++)
+        for (j = top; j <= under; j++) {
+            uint16_t v = cv_px[(foot + j) * 240 + RISE_X + 3 + i];
+            int32_t yy = y + j - ((i * rise + 8) >> 4), xx = x + i;
+            if ((bg != C_BLACK || v != C_BLACK) && xx >= 0 && xx < 240 && yy >= 0 && yy < (int32_t)KNOB_H)
+                cv_px[yy * 240 + xx] = v;
+        }
+    cv_rect(RISE_X, 0, 240 - RISE_X, RISE_H, C_BLACK);
+}
+
+#define KEY_W 21                             /* a white key, here */
+static void draw_kinds(void)                 /* the groups, and the chosen one's kinds, as the keys lie: a mark a key, black
+                                              * ones over white ones, its name rising from it. The chosen two last, over
+                                              * their neighbours */
+{
+    static const uint8_t AT[GR_N] = {1, 2, 3, 5, 6};   /* white keys to the left of the group's */
+    uint32_t g = pick.mode ? pick.group : ui.group, k, n = lg_group_n(g), last;
+    for (last = 0; last < 2u; last++) {
+        for (k = 0; k < GR_N; k++) {
+            int32_t x = 2 + AT[k] * KEY_W;
+            uint16_t c = pick.mode == PICK_CHANGE && fits(k) != fits(g) ? C_DIM : RGB(176, 176, 184);
+            if ((k == g) != last)
+                continue;
+            cv_rect(x - 5, 36, 10, 2, last ? C_HI : RGB(112, 112, 120));
+            cv_rise(x, 32, &FONT_T, LG_GROUP_NAME[k], last ? C_BLACK : c, last ? C_HI : C_BLACK, 8);
+        }
+        for (k = 0; k < 11u; k++) {
+            int32_t x = 3 + (int32_t)k * KEY_W;
+            if ((pick.mode && k == pick.k) != last)
+                continue;
+            cv_rect(x, 61, KEY_W - 2, 2, last ? C_HI : k < n ? C_GRAY : C_LINE);
+            if (k < n)
+                cv_rise(x + 2, 57, &FONT_XS, lg_def(g << 4 | k)->tag, last ? C_BLACK : C_AMB, last ? C_HI : C_BLACK, 10);
+        }
     }
 }
 

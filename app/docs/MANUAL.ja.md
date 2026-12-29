@@ -247,9 +247,10 @@ SEQ ページ、ENV ページ、FX ページ、GLO の 2 つのページでは�
 3. 白鍵の 6 番目を押します。`kaleid`（万華鏡）が `osc` の後ろに入り、フォーカスもそこに移ります。
 4. K1（nSides）を回してみます。
 
-![GEOMETRY の一覧。上にグループ名の行があり GEOMETRY が橙、下に rot、sca、pix、rep、mrep、kaleid、scr、mirror が黒鍵と白鍵の並びに合わせて出ている](img/screen-kinds.png "黒鍵を押すと、そのグループの一覧が出る")
+![GEOMETRY の一覧。鍵盤と同じ並びで、上に 5 つのグループ名が 3 個と 2 個に分かれ、下に rot、sca、pix、rep、mrep、kaleid、scr、mirror が 1 列に並ぶ。名前はどれも右上がりの斜めで、GEOMETRY は橙の帯に黒い文字](img/screen-kinds.png "黒鍵を押すと、そのグループの一覧が出る")
 
-- 一覧の名前は、白鍵の 1 番目から順に rot、sca、pix、rep、mrep、kaleid、scr、mirror です。画面では、鍵盤の形に合わせて 4、3、4 個ずつの行に分かれます。
+- 一覧の名前は、本体の鍵と同じ並びです。上がグループで、左から黒鍵の 1〜5 番目（3 個と 2 個のかたまり）。下がそのグループの種類で、左から白鍵の 1〜11 番目です。名前は、鍵の位置の目印から右上へ斜めに読みます。
+- GEOMETRY では、白鍵の 1 番目から順に rot、sca、pix、rep、mrep、kaleid、scr、mirror です。種類のない白鍵は、目印が暗く、名前がありません。
 - 同じ黒鍵をもう一度押すと、一覧が閉じます。選んだグループはそのまま残るので、次からは白鍵を押すだけで足せます。
 - 電源を入れた直後は、GEOMETRY が選ばれています。
 
@@ -273,7 +274,7 @@ SEQ ページ、ENV ページ、FX ページ、GLO の 2 つのページでは�
 
 ![鎖 osc、scr の後ろに橙の + が開き、そのあとに noi、mod が続く。ヘッダーは ADD HERE と ALGORITHM CHOOSE、下には GEOMETRY の一覧が出ている](img/screen-place.png "OCT+ で空きを開いたところ")
 
-![鎖 osc、scr の後ろに bri が白い枠で出て、ヘッダーは brightness と OCT+ TAKE IT。下の COLOR の一覧では bri が橙に塗られている](img/screen-pick.png "ALGORITHM で bri を選んでいる。まだ映像には入っていない")
+![鎖 osc、scr の後ろに bri が白い枠で出て、ヘッダーは brightness と OCT+ TAKE IT。下の一覧では、グループの COLOR と種類の bri が橙の斜めの帯に黒い文字になっている](img/screen-pick.png "ALGORITHM で bri を選んでいる。まだ映像には入っていない")
 
 - ALGORITHM の最初の 1 クリックは、そのグループで最後に足した種類を見せます。まだ何も足していないグループでは、先頭の種類です。
 - 何も選ばずに、開いている `+` の上で OCT+ をもう一度押すと、同じく最後に足した種類が選ばれた状態になります。
@@ -293,7 +294,7 @@ SELECT でフォーカスを最後のノードの先まで動かすと、末尾�
 | OCT−、EDIT、SELECT | 変えずにやめる |
 | 黒鍵 | 入れ替えられる別のグループに移る |
 
-入れ替えられるのは、GEOMETRY と COLOR の間、BLEND と MODULATE の間です。ソースはソースにしか変えられません。合わないグループの黒鍵を押すと `ANOTHER KIND OF NODE` と出ます。
+入れ替えられるのは、GEOMETRY と COLOR の間、BLEND と MODULATE の間です。ソースはソースにしか変えられません。一覧では、合わないグループの名前が暗くなり、その黒鍵を押すと `ANOTHER KIND OF NODE` と出ます。
 
 新しい種類のノブは、その種類の最初の値になります。付いていた段の列、LFO、OP1〜OP3 の鍵はなくなります。
 
