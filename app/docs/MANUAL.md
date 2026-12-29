@@ -115,7 +115,7 @@ In the hints, **light blue text is the name of a button or knob**, and the grey 
 | Shown | Meaning |
 | --- | --- |
 | o0 to o3 in a box (left) | The buffer you work on. A filled box means it goes to the camera. An outline only means another buffer goes there. On the FX page, the buffer that goes to the camera. Not shown on the slots page |
-| Black text on a white tag (right next to the box) | The page you are on: `LFO`, `SEQ`, `ENV`, `FX`, `SLOTS`, `DISPLAY` (page 2 of GLO). The knobs page (home) has no tag |
+| Black text on a tag (right next to the box) | The page you are on: `LFO`, `SEQ`, `ENV`, `FX`, `SLOTS`, `DISPLAY` (page 2 of GLO). The knobs page (home) has no tag. The tag is violet for `ENV`, green for `LFO`, pink for `SEQ`, and white for the others |
 | Name | The long name of the focused node. When it does not fit with the hints, the short name. Not shown on FX, slots and page 2 of GLO |
 | Message | When something happens, its words replace the name for about 1 second |
 | `OFF` | The focused node is off |
@@ -139,7 +139,7 @@ While a message shows, and while you are on the slots page, the tempo is hidden.
 | Filled with amber | Focus (for a node that is off, amber text and an amber line below) |
 | White name | Source |
 | Amber name | Any other node |
-| Small dot at the top right | The node has a list of steps (knob values in order. 8. SEQ), an LFO (9. LFO) or a key OP1 to OP3 (10. Trigger keys OP1 to OP3 (ENV)) |
+| Small marks on the right edge (up to 3) | A key, an LFO or a list of steps is attached (table below) |
 | Struck through with a horizontal line | Off. When a node that takes a branch is off, one line runs from the source of the branch to that node |
 | Line below | A branch and the node that takes it. Amber when the focus is inside, grey when it is outside |
 | Faint `+` at the end | An empty place |
@@ -147,19 +147,29 @@ While a message shows, and while you are on the slots page, the tempo is hidden.
 
 When the chain is longer than the screen, it slides sideways so that you can see the focus.
 
+Each mark has its own colour and place. From top to bottom they are ENV, LFO and SEQ, in the order of the buttons on the FM-1.
+
+| Colour | Place | Meaning | Page |
+| --- | --- | --- | --- |
+| Violet | Top | A key OP1 to OP3 is attached (10. Trigger keys OP1 to OP3 (ENV)) | ENV |
+| Green | Middle | An LFO is attached (9. LFO) | LFO |
+| Pink | Bottom | There is a list of steps, knob values in order (8. SEQ) | SEQ |
+
+A mark shows when any knob of the node has it (violet also when the on/off of the node has a key: that is what it means when no knob shows a key's name). On a node that is off, the marks are darker. On the focused node, they are on black, just right of the amber box. The knobs, the page tags and the pictures and bars on each page use the same colours.
+
 ### Knobs
 
 The names, values and bars of K1 to K4 are shown. The top row is the hint `OCT+ ADD  OCT- CUT  SEL MOVE  ARP OFF  EDIT UNDO` (add, remove, move with SEL, turn off with ARP, undo with OCT− while you hold EDIT). When the focused node is off, it says `ARP ON`. While you hold **SEL**, the row changes to `SEL +   SELECT MOVE THE NODE` (hold SEL and move with SELECT). While you hold **EDIT**, the row is blank.
 
 | Look | Meaning |
 | --- | --- |
-| `~` after the name | An LFO is moving it. The bar shows the range of movement, and the white dot is where it is now |
-| `OP1`, `OP2`, `OP3` next to the name | That key is attached (10. Trigger keys OP1 to OP3 (ENV)). With an LFO as well, `~OP1`. For a knob with a long name, it is in small letters or at the right of the value row |
-| A row of small bars instead of the bar | The knob has a list of steps |
+| Green `~` after the name | An LFO is moving it. The green part of the bar is the range of movement, and the white dot is where it is now |
+| Violet `OP1`, `OP2`, `OP3` next to the name | That key is attached (10. Trigger keys OP1 to OP3 (ENV)). With an LFO as well, `~OP1`. For a knob with a long name, it is in small letters or at the right of the value row |
+| A row of small pink bars instead of the bar | The knob has a list of steps |
 | `PICTURE OF o1 - NO KNOBS` | The source is the picture of another buffer (o1 in this example). There are no knobs |
 | `o0, ONE FRAME AGO - NO KNOBS` | The source is the picture of its own buffer (o0 in this example), one frame ago. There are no knobs |
 
-![osc in the chain has a dot. The knob freq shows 4 small steps instead of a bar, sync has an amber ~ and a bar with a white dot, and offset has an ordinary bar](img/screen-knobs.png "Knobs of a node with a list of steps and an LFO")
+![osc in the chain has a green and a pink mark at its right. The knob freq shows 4 small pink steps instead of a bar, sync has a green ~ and a bar with a white dot, and offset has an ordinary bar](img/screen-knobs.png "Knobs of a node with a list of steps and an LFO")
 
 ---
 
@@ -482,11 +492,11 @@ Change the number of stripes (freq) of `osc` in the first chain with steps.
 6. Tap **PLAY** once, and it starts from the 1st step.
 7. Press SEQ again to close the page. The list keeps running.
 
-![The SEQ page before any value is set. The header has the SEQ tag. The top row shows freq, sync and offset with freq in amber, and below it are empty step lines, fast 1, smooth 0.00, ease linear with a grey slanted line, and offset 0.00. The header reads HOLD A KEY: A STEP](img/screen-seq-empty.png "A list just opened")
+![The SEQ page before any value is set. The header has the pink SEQ tag. The top row shows freq, sync and offset with freq in amber, and below it are empty step lines, fast 1, smooth 0.00, ease linear with a grey slanted line, and offset 0.00. The header reads HOLD A KEY: A STEP](img/screen-seq-empty.png "A list just opened")
 
-![The SEQ page with a list of 4 steps. The header has the SEQ tag. There is a dot to the left of freq, and below are 4 bars of different heights. The header reads OCT+ OCT- LENGTH. osc in the chain has a dot too](img/screen-seq.png "A list of 4 steps")
+![The SEQ page with a list of 4 steps. The header has the pink SEQ tag. There is a pink dot to the left of freq, and below are 4 pink bars of different heights. The header reads OCT+ OCT- LENGTH. osc in the chain has a pink mark at its bottom right too](img/screen-seq.png "A list of 4 steps")
 
-![The SEQ page with the 3rd step held. The header has the SEQ tag. The top row reads STEP 3, the 3rd bar is white, and in the bottom row freq 40.1 is white while sync 0.10 and offset 0.80 are grey](img/screen-seq-step.png "Hold a step, and the bottom row changes to the values K1 to K4 can write")
+![The SEQ page with the 3rd step held. The header has the pink SEQ tag. The top row reads STEP 3, the 3rd of the pink bars is white, and in the bottom row freq 40.1 is white while sync 0.10 and offset 0.80 are grey](img/screen-seq-step.png "Hold a step, and the bottom row changes to the values K1 to K4 can write")
 
 ### Reading the screen
 
@@ -494,8 +504,8 @@ The bottom row always shows **what K1 to K4 change right now**.
 
 | | No white key held | A white key held |
 | --- | --- | --- |
-| Top row | The knob names of the node. Amber is the list shown as bars. A dot on the left marks a knob that has a list | `STEP` and the number of the held step |
-| Bars | The list of the amber knob | The held step is white |
+| Top row | The knob names of the node. Amber is the knob whose list is shown as bars. A pink dot on the left marks a knob that has a list | `STEP` and the number of the held step |
+| Bars (pink) | The list of the amber knob | The held step is white |
 | Bottom row | fast, smooth, ease, offset (how the list moves) | The knob names of the node, and their values at that step |
 
 A grey value while you hold a step means that the list of that knob does not have that step yet. The value is that of the knob. When you hold several keys, the values of the rightmost step are shown.
@@ -543,7 +553,7 @@ The picture is drawn at most 30 times a second. At 120 BPM, a beat is 15 frames,
 
 The move is split in half, one half on each side of the switching point. So with in, the move looks late against the beat, and with out it looks early. If that bothers you, adjust it with offset.
 
-A node with a list has a dot at the top right of its name in the chain.
+A node with a list has a pink mark at the bottom right of its name in the chain (4. The screen).
 
 ---
 
@@ -560,7 +570,7 @@ Press **LFO**, and, as with SEQ, the LFO of the knob you touched last opens. ALG
 | K3 | FROM | One end of the movement |
 | K4 | TO | The other end of the movement |
 
-- A small picture of the chosen form shows to the right of the label `FORM`. Time goes from left to right, the bottom is FROM and the top is TO. SINE, TRI, RAMP and SQUARE show one cycle. RANDOM and DRIFT show five cycles as an example (the real values differ each time). At OFF it is a flat grey line, otherwise it is amber.
+- A small picture of the chosen form shows to the right of the label `FORM`. Time goes from left to right, the bottom is FROM and the top is TO. SINE, TRI, RAMP and SQUARE show one cycle. RANDOM and DRIFT show five cycles as an example (the real values differ each time). At OFF it is a flat grey line, otherwise it is green. The bar from FROM to TO is green too.
 - The first time you turn FORM away from OFF, FROM and TO are also set around the current value of the knob.
 - Set FORM back to OFF, and you get the value of the knob itself.
 - To remove the LFO, press **OCT−** (turning K1 left to OFF does the same). RATE, FROM and TO stay, so turning FORM again brings the same movement back. While there is an LFO, the header shows `OCT- REMOVE`. With no LFO, OCT− only shows `NO LFO HERE`.
@@ -568,7 +578,7 @@ Press **LFO**, and, as with SEQ, the LFO of the knob you touched last opens. ALG
 - Hold **SEL** and turn K3 or K4, and FROM and TO move symmetrically around the value of the knob.
 - Turn that knob on the knobs page, and FROM and TO move with it.
 
-![The LFO page. The header has the LFO tag. Under sync 0.10 and the hint SEL FROM AND TO TOGETHER are FORM SINE, RATE 1 BAR, FROM 0.05 and TO 0.15. The header reads OCT- REMOVE after osc. A small picture of a sine wave is to the right of FORM](img/screen-lfo.png "sync swinging between 0.05 and 0.15")
+![The LFO page. The header has the green LFO tag, and osc in the chain has a green and a pink mark at its right. Under sync 0.10 and the hint SEL FROM AND TO TOGETHER are FORM SINE, RATE 1 BAR, FROM 0.05 and TO 0.15. The header reads OCT- REMOVE after osc. A small green picture of a sine wave is to the right of FORM, and the bar from FROM to TO is green](img/screen-lfo.png "sync swinging between 0.05 and 0.15")
 
 If you use SQUARE or RANDOM at a fast RATE on brightness, the picture flashes (see "About flashing light" in 7. The nodes).
 
@@ -594,7 +604,7 @@ Make the triangle you laid on in "Making a branch" in 6. Build a chain larger on
 6. Press **HOME** to go back to home. `OP1` shows next to the name of radius.
 7. Press **FX** and hold OP1. It works the same way on the FX page.
 
-![The ENV page. Under a white triangle that has grown are the header (o0, ENV, shape, OCT- REMOVE, 120.5) and the chain, where sha is amber with a dot at the top right. Below are radius 0.31, the hint ALGORITHM ANOTHER KNOB, KEY OP1, DECAY 0.20 S, TO 0.86 (with a small +0.55 at the top right) and their bars](img/screen-env.png "OP1 attached to the radius of sha")
+![The ENV page. Under a white triangle that has grown are the header (o0, the violet ENV tag, shape, OCT- REMOVE, 120.5) and the chain, where sha is amber with a violet mark at its top right. Below are radius 0.31, the hint ALGORITHM ANOTHER KNOB, KEY OP1, DECAY 0.20 S, TO 0.86 (with a small +0.55 at the top right) and their bars. The range up to TO is violet](img/screen-env.png "OP1 attached to the radius of sha")
 
 Another example. Add `kaleid`, set K3 (amount) to 0.00, press **ENV**, then press **OP2**, and set K4 (TO) to 1.00. It is a kaleidoscope only while you hold OP2.
 
@@ -627,7 +637,7 @@ K3, the white keys and the other black keys do nothing on this page. With no key
 - Key assignments, TO and DECAY are saved in slots (14. Slots).
 - A knob has only one key. A key can have any number of knobs and nodes, including ones from other buffers.
 - The first time you attach a key, TO is set away from the current value.
-- A knob with a key shows like `OP1` next to its name on home. A knob with an LFO too shows `~OP1`. The node in the chain also gets a small dot at the top right.
+- A knob with a key shows like a violet `OP1` next to its name on home. A knob with an LFO too shows `~OP1`. The node in the chain also gets a violet mark at its top right.
 - The bar at the lower right shows the span between the knob value and the target. The white mark is where it is now.
 
 ### The target (TO)
