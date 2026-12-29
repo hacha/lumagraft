@@ -35,7 +35,8 @@ void app_say(const char *a, const char *b);   /* a short message on the screen *
  * slot (in use, 1..4; 0 none), slotsel (chosen on the page; 5: NEW), slotask (1: OCT- again deletes it), slots (bit s: slot s + 1 has a patch), back (1: undo goes
  * back to the patch before the load), patchkeep (0; remembers the whole patch), patchchanged (1: it is another now);
  * tI node I's kind (engine/lg.h: group * 16 + place), oI (1: it is off; with a key of its own, while
- * that is not held), yI that key (1..3 OP1, OP2, OP3), cI the place of the node that has it out now (-1: none), pI how far it has
+ * that is not held), yI that key (1..3 OP1, OP2, OP3), gI its marks in the chain (1 a key
+ * + 2 an LFO + 4 a list), cI the place of the node that has it out now (-1: none), pI how far it has
  * moved (tenths of its cycle), vIK its knob K (e.g. v21, v120; in its
  * units, engine/chain.c: freq 60.0 is 600), lIK that knob's list's length, sIK and hIK its smooth and
  * offset (hundredths), qIKSS its step SS from 01 (q0003: node 0,

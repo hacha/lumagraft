@@ -2578,6 +2578,10 @@ static void put_value(char **p, const lg_param_t *q, int32_t u)   /* as hydra wo
     }
 }
 
+/* What moves a knob by itself, each its own colour wherever it shows: the marks in the chain, the knobs, the page's tag */
+#define C_ENV RGB(176, 132, 255)
+#define C_LFO RGB(72, 224, 112)
+#define C_SEQ RGB(255, 96, 176)
 #define C_KEY RGB(90, 200, 255)          /* a button's name in a hint: nothing else on the panel is blue (amber: what is
                                               * chosen, the nodes) */
 static int32_t cv_hint(int32_t x, int32_t y, const felucca_font_t *f, const char *s, uint16_t c)   /* what a button does:
@@ -2637,6 +2641,11 @@ static const char *page_name(void)           /* the page in the knobs' place; th
     }
 }
 
+static uint16_t page_c(void)                 /* its tag: the colour of what it is about */
+{
+    return ui.face == FACE_LFO ? C_LFO : ui.face == FACE_SEQ ? C_SEQ : ui.face == FACE_ENV ? C_ENV : C_WHITE;
+}
+
 static int32_t head_tag(int32_t x, const char *s, uint16_t box, uint16_t in, uint16_t c)   /* a word in a box; -> its end */
 {
     int32_t w = text_w(&FONT_XS, s) + 8;
@@ -2647,7 +2656,7 @@ static int32_t head_tag(int32_t x, const char *s, uint16_t box, uint16_t in, uin
     return x + w;
 }
 
-static void draw_head(void)                  /* y 135..152: the buffer, the page (white), what is focused, what to press
+static void draw_head(void)                  /* y 135..152: the buffer, the page (page_c), what is focused, what to press
                                               * (or a word), the tempo. The slots' and the display's pages are about no
                                               * buffer: without it */
 {
@@ -2665,7 +2674,7 @@ static void draw_head(void)                  /* y 135..152: the buffer, the page
     if (!wide)                               /* (filled: this is what goes out) */
         x = head_tag(3, BUF_NAME[b], b == sent ? C_HI : C_DIM, b == sent ? C_HI : C_BLACK, b == sent ? C_BLACK : C_GRAY);
     if (page && !(ui.msg && x + 17 + text_w(&FONT_XS, page) + hint_w(&FONT_XS, ui.msg) > 239))
-        x = head_tag(x + 3, page, C_WHITE, C_WHITE, C_BLACK);
+        x = head_tag(x + 3, page, page_c(), page_c(), C_BLACK);
     x += 6;
     if (ui.msg) {
         cv_hint(x, 2, &FONT_XS, ui.msg, C_HI);
@@ -2747,8 +2756,16 @@ static void draw_head(void)                  /* y 135..152: the buffer, the page
     ui_blit(0);
 }
 
+static uint32_t movers(const node_t *n)      /* bit 0: a key moves something in it, 1: an LFO, 2: a list */
+{
+    uint32_t k, m = ((uint32_t)n->ky | n->oky) != 0u;
+    for (k = 0; k < LG_NP; k++)
+        m |= (n->lf[k] ? 2u : 0u) | (n->len[k] ? 4u : 0u);
+    return m;
+}
+
 static void draw_chain(void)                 /* y 153..176: the chain, the focus kept in sight; a line under each branch, one
-                                              * through whatever is off (a branch: all of it) */
+                                              * through whatever is off (a branch: all of it); marks for what moves */
 {
     const chain_t *c = &ch[shown()];
     uint32_t n, at = c->focus, ins, plus = LG_MAX + 2u, i, k, s, fxs = ui.face == FACE_FX;   /* fxs: the chain the effects
@@ -2781,7 +2798,6 @@ static void draw_chain(void)                 /* y 153..176: the chain, the focus
         const char *tag = i == plus ? "+" : lg_def(cand ? pick.group << 4 | pick.k : d->type)->tag;
         int32_t a = off + x[i], h = 17;
         int dead = d && by[i - (ins && i > at)] != LG_MAX;
-        uint32_t moves = d ? (uint32_t)d->ky | d->oky : 0u;
         w = x[i + 1u] - x[i] - 4;
         if (a + w <= 0 || a >= 240)
             continue;
@@ -2797,14 +2813,10 @@ static void draw_chain(void)                 /* y 153..176: the chain, the focus
             continue;
         }
         cv_rect(a, 0, w, h, dead ? C_BLACK : on ? C_HI : C_LINE);
-        cv_text(a + 4, 2, &FONT_XS, tag, on ? dead ? C_HI : C_BLACK : dead ? C_DIM : LG_GROUP(d->type) == GR_SOURCE ? C_WHITE
+        cv_text(a + (movers(d) ? 2 : 4), 2, &FONT_XS, tag, on ? dead ? C_HI : C_BLACK : dead ? C_DIM : LG_GROUP(d->type) == GR_SOURCE ? C_WHITE
                                                                                                                  : C_AMB);
         if (dead && on)
             cv_rect(a, h, w, 1, C_HI);
-        for (k = 0; k < LG_NP; k++)
-            moves |= (uint32_t)d->lf[k] | d->len[k];
-        if (moves)                           /* a list, an LFO or a key in it */
-            cv_rect(a + w - 4, 1, 3, 3, dead ? C_DIM : on ? C_BLACK : C_HI);
     }
     for (i = 0; i < c->n; i++) {             /* off: one line through all that is out with it */
         uint32_t p = i + (ins && i >= at), more = i && by[i - 1u] == by[i];
@@ -2814,6 +2826,18 @@ static void draw_chain(void)                 /* y 153..176: the chain, the focus
         cv_rect(a, 8, off + x[p + 1u] - 6 - a, 1, C_DIM);
         if (p == at && !pick.mode && !fxs && !ui.gap)
             cv_rect(off + x[p] + 2, 8, x[p + 1u] - x[p] - 8, 1, C_HI);
+    }
+    for (i = 0; i < c->n; i++) {             /* what moves in it, down its right edge as the buttons lie: a key, an LFO, a list */
+        static const uint16_t MARK[2][3] = {{C_ENV, C_LFO, C_SEQ}, {RGB(88, 66, 128), RGB(36, 112, 56), RGB(128, 48, 88)}};
+        uint32_t p = i + (ins && i >= at), has = movers(NODE_AT(i));
+        int32_t a = off + x[p + 1u] - 9;
+        if (pick.mode && p == at)
+            continue;
+        if (has && p == at && !fxs && !ui.gap && by[i] == LG_MAX)   /* (on amber none of them would show) */
+            cv_rect(a, 0, 5, 17, C_BLACK);
+        for (k = 0; k < 3u; k++)
+            if (has >> k & 1u)
+                cv_rect(a + 1, 1 + (int32_t)k * 5, 3, 4, MARK[by[i] != LG_MAX][k]);
     }
     for (i = 1; i < c->n; i++) {             /* the branches */
         uint32_t deep = LG_BINARY(NODE_AT(i)->type) ? stack_at(c, i, 0) : 0u, p, q;
@@ -2861,7 +2885,7 @@ static void draw_bar(const node_t *n, uint32_t k, int32_t x, int32_t w, int32_t 
     }
     a = bar_px(q, (float)knob_near(n, k, n->le[0][k]), w);
     b = bar_px(q, (float)knob_near(n, k, n->le[1][k]), w);
-    cv_rect(x + (a < b ? a : b), y + 1, (a < b ? b - a : a - b) + 1, 2, C_HI);
+    cv_rect(x + (a < b ? a : b), y + 1, (a < b ? b - a : a - b) + 1, 2, C_LFO);
     a = bar_px(q, knob_at(n, k, q), w - 3);
     cv_rect(x + a, y, 3, 4, C_WHITE);
 }
@@ -2883,7 +2907,7 @@ static void draw_bars(int32_t y)
         a = bar_px(q, (float)n->p[ui.target], 112);
         b = bar_px(q, (float)knob_near(n, ui.target, n->to[ui.target]), 112);
         cv_rect(124, y + 1, 112, 2, C_LINE);
-        cv_rect(124 + (a < b ? a : b), y + 1, (a < b ? b - a : a - b) + 1, 2, C_HI);
+        cv_rect(124 + (a < b ? a : b), y + 1, (a < b ? b - a : a - b) + 1, 2, C_ENV);
         cv_rect(124 + bar_px(q, knob_at(n, ui.target, q), 109), y, 3, 4, C_WHITE);
         return;
     }
@@ -2901,7 +2925,7 @@ static void draw_bars(int32_t y)
             draw_bar(n, k, x, 52, y);
         for (i = 0; i < n->len[k]; i++) {    /* a list: its steps, up from below the strip's end (the strip: their feet) */
             int32_t a = (int32_t)(i * 52u / n->len[k]), h = 2 + bar_px(&lg_def(n->type)->p[k], (float)step_at(n, k, i), 12);
-            cv_rect(x + a, y + 5 - h, (int32_t)((i + 1u) * 52u / n->len[k]) - a - 1, h, C_HI);
+            cv_rect(x + a, y + 5 - h, (int32_t)((i + 1u) * 52u / n->len[k]) - a - 1, h, C_SEQ);
         }
     }
 }
@@ -3226,7 +3250,7 @@ static void draw_form(int32_t x, int32_t y, uint32_t form)   /* how an LFO goes,
         v = FORM_H - 1 - (int32_t)((0.5f + 0.5f * lfo_wave(form, (float)i * step, 120u)) * (float)(FORM_H - 1) + 0.5f);
         was = i ? was : v;                   /* (120: values well apart) */
         h = was < v ? v - was : was - v;
-        cv_rect(x + i, y + (was < v ? was : v), h > 3 ? 2 : 1, h + 2, form ? C_HI : C_GRAY);
+        cv_rect(x + i, y + (was < v ? was : v), h > 3 ? 2 : 1, h + 2, form ? C_LFO : C_GRAY);
         was = v;
     }
 }
@@ -3260,7 +3284,7 @@ static void draw_seq(void)                   /* the target knob's list, its step
         x = 4 + (int32_t)i * 14 + (int32_t)(i / 4u) * 3;
         cv_rect(x, 31, 12, 1, C_LINE);
         if (h)
-            cv_rect(x, 31 - h, 12, h, keys >> WK[i] & 1u ? C_WHITE : C_HI);
+            cv_rect(x, 31 - h, 12, h, keys >> WK[i] & 1u ? C_WHITE : C_SEQ);
     }
     for (i = 0; i < LG_NP; i++) {
         const lg_param_t *q = &d->p[i];
@@ -3277,7 +3301,7 @@ static void draw_seq(void)                   /* the target knob's list, its step
             if (q->kind != PK_NONE) {
                 cv_text(x, 0, &FONT_XS, q->name, i == g ? C_HI : C_GRAY);
                 if (n->len[i])               /* it has a list */
-                    cv_rect(x - 4, 6, 3, 3, C_HI);
+                    cv_rect(x - 4, 6, 3, 3, C_SEQ);
             }
             cv_text(x, 33, &FONT_XS, HOW[i], C_GRAY);
             if (i == 0u) {
@@ -3421,8 +3445,8 @@ static void draw_knobs(void)                 /* y 177..239: the node's knobs, or
                     y = 30;
                 }
                 if (w)
-                    x = cv_text(x, y, &FONT_XS, "~", C_HI);
-                cv_text(x, big ? y : y + 1, big ? &FONT_XS : &FONT_T, key, C_HI);
+                    x = cv_text(x, y, &FONT_XS, "~", C_LFO);
+                cv_text(x, big ? y : y + 1, big ? &FONT_XS : &FONT_T, key, C_ENV);
                 x = (int32_t)k * 60 + 4;
             }
             if (n->len[k])                   /* a list: its steps in the bar's place (draw_bars) */
@@ -5000,10 +5024,10 @@ int app_expect(const char *what, int *got)
     static uint32_t patch_kept, out_kept;
     uint32_t hi;
     const chain_t *c = &ch[ed];
-    if (what[0] && what[1] >= '0' && what[1] <= '9' && strchr("tovfrablqxshpkeycmdwu", what[0])) {
+    if (what[0] && what[1] >= '0' && what[1] <= '9' && strchr("tovfrablqxshpkeycmdwug", what[0])) {
         uint32_t v = (uint32_t)atoi(what + 1), i, k;
         const node_t *n;
-        const char *a = strchr("topyc", what[0]);
+        const char *a = strchr("topycg", what[0]);
         i = a ? v : what[0] == 'q' ? v / 1000u : v / 10u;
         k = a ? 0u : what[0] == 'q' ? v / 100u % 10u % LG_NP : v % 10u % LG_NP;
         *got = -1;
@@ -5015,6 +5039,7 @@ int app_expect(const char *what, int *got)
         case 'o': *got = n->off; break;
         case 'p': *got = (int)(n->ph[0] * 10.0f); break;
         case 'y': *got = n->oky; break;
+        case 'g': *got = (int)movers(n); break;
         case 'c': {
             uint8_t by[LG_MAX];
             cut_by(c, by);

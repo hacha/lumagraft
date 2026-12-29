@@ -1,0 +1,74 @@
+# What moves something in a node: its marks in the chain. gI: 1 a free key + 2 an LFO + 4 a list, on whichever knob
+wait 300
+expect g0 0
+expect g1 0
+expect g2 0
+# an LFO on one knob, a list on another, a key on the first
+turn K2 1
+tap LFO
+turn K1 1
+expect f01 1
+expect g0 2
+tap LFO
+turn K1 1
+tap SEQ
+tapkey w1
+tapkey w3
+expect g0 6
+tap SEQ
+tap ENV
+tapkey b1
+expect k00 2
+expect g0 7
+wait 1300
+shot marks-env.png
+tap ENV
+shot marks-knobs.png
+# only that node
+expect g1 0
+expect g2 0
+# each goes with what it stands for
+tap ENV
+tap OCT-
+expect g0 6
+tap SEQ
+tap OCT-
+tap OCT-
+tap OCT-
+expect l00 1
+expect g0 6
+tap OCT-
+expect l00 0
+expect g0 2
+tap HOME
+turn K2 1
+tap LFO
+expect target 1
+tap OCT-
+expect g0 0
+tap LFO
+# a key on the node itself: it is off until the key is held; the marks stay, darker
+turn SELECT 9
+turn SELECT -1
+expect focus 2
+tap ENV
+turn ALGO 9
+tapkey b0
+expect y2 1
+expect g2 1
+tap ENV
+expect o2 1
+expect g2 1
+wait 1300
+shot marks-off.png
+# the node cut and back: with them
+tap OCT-
+expect n 1
+press EDIT
+tap OCT-
+release EDIT
+expect n 3
+expect g2 1
+wait 100
+expect fine 1
+expect fails 0
