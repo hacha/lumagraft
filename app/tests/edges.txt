@@ -1,0 +1,77 @@
+# at the ends of what a node takes: pictures that are to have nothing in them that hydra's have not
+wait 300
+# a buffer through kaleid: its points along the diagonals are just on the buffer's lower edge, which is the bottom row (they
+# were the top one's: a dotted X). o1: white only along the top
+turn PRESET 1
+tapkey b0
+tapkey w5
+tapkey b2
+tapkey w4
+spin K1 -400
+spin K2 48
+spin K3 -400
+expect v10 0
+expect v11 100
+expect v12 0
+tapkey b2
+tapkey w7
+spin K1 18
+spin K2 -100
+wait 600
+expect brightest >200
+turn PRESET -1
+turn SELECT 2
+tap OCT-
+tapkey b0
+tapkey w8
+wait 300
+expect brightest >200
+tapkey b1
+tapkey w5
+wait 600
+expect t0 8
+expect t1 21
+expect n 2
+expect brightest <20
+# posterize on osc: three steps, 0, a third and two thirds of the way; the fourth, all white, is for just 1 (it was a line
+# along each crest)
+tap GLO
+tapkey w4
+tap OCT+
+wait 100
+turn SELECT 2
+tap OCT-
+spin K3 -400
+spin K1 -100
+tapkey b2
+tapkey w6
+wait 600
+expect n 2
+expect brightest <150
+expect brightest >110
+# but white stays white
+turn SELECT -9
+tapkey b0
+tapkey w4
+wait 600
+expect brightest >250
+# a wide shape with a wide edge, small: black all around it (its edge stopped short of its end: gray)
+tap GLO
+tapkey w4
+tap OCT+
+wait 100
+turn SELECT 2
+tap OCT-
+tapkey b0
+tapkey w4
+spin K2 200
+spin K3 300
+tapkey b1
+tapkey w1
+spin K1 -400
+spin K1 -400
+wait 800
+expect n 2
+expect contrast >245
+expect fine 1
+expect fails 0

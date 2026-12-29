@@ -1391,8 +1391,13 @@ static void half_row(uint32_t y, uint32_t x0, uint32_t core)
                     p += p < 0 ? (int32_t)FB_W : 0;
                 }
                 if ((uint32_t)q >= FB_H) {
-                    q %= (int32_t)FB_H;
-                    q += q < 0 ? (int32_t)FB_H : 0;
+                    if (q == (int32_t)FB_H && v[x] < 0.5001f) {   /* just on the lower one, where hydra's y is 0: the
+                                              * bottom row (a kaleid's points along its folds: the top one is a dotted X) */
+                        q--;
+                    } else {
+                        q %= (int32_t)FB_H;
+                        q += q < 0 ? (int32_t)FB_H : 0;
+                    }
                 }
                 k = (uint32_t)q * FB_W;
                 get(px + k, px + FB_N + k, (uint32_t)p, o->fl & F_RGB, c, x);
