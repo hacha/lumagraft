@@ -39,7 +39,8 @@ void app_say(const char *a, const char *b);   /* a short message on the screen *
  * moved (tenths of its cycle), vIK its knob K (e.g. v21, v120; in its
  * units, engine/chain.c: freq 60.0 is 600), lIK that knob's list's length, sIK and hIK its smooth and
  * offset (hundredths), qIKSS its step SS from 01 (q0003: node 0,
- * knob 0, step 3), xIK where the knob is this moment (list and LFO in), fIK its LFO's form, rIK rate, aIK and bIK its
+ * knob 0, step 3), xIK where the knob is this moment (list and LFO in), fIK its LFO's form, rIK rate (its number
+ * in a slot), uIK its cycle in quarters of a beat, aIK and bIK its
  * FROM and TO, kIK its free key, eIK its TO (how far, in units), dIK its DECAY (hundredths of
  * a second), mIK how far it is there (0 not at all, 1 on the way back, 2 there);
  * contrast (its picture's brightest less its darkest, 0..255), flat (1: under 60), brightest, gray (1: no colour), keep
@@ -47,7 +48,7 @@ void app_say(const char *a, const char *b);   /* a short message on the screen *
  * fine (1: every chain is one), fails (chains the engine could not take); pics (pictures made), splash (1: the start's wordmark goes on), show (GLO's second page: fps 1
  * small, 2 in full + load 8 small, 4 in full + 16 MASTER), over (how many of the picture's pixels on the screen the
  * figures over it take), fx (the effects on now, a bit each: its black key's place, 0..10),
- * fxsel (the knobs'), fxval, fxval2 (K1, K2), freeze (1: it slows down, 2: it stands still), keyhits (pictures that were the first with a free key's press), fxbeat, fxbeats (tenths of a beat, whole ones, what goes out is away
+ * fxsel (the knobs'), fxval, fxval2 (K1, K2), freeze (1: it slows down, 2: it stands still), keyhits (pictures that were the first with a free key's press), beat (whole ones), fxbeat, fxbeats (tenths of a beat, whole ones, what goes out is away
  * from the true beat: RUSH, REVERSE, ROLL), outkeep (0; remembers what goes out, the effects on it), outchanged (1: it is not that any more), outbright
  * (its brightest), unfree (1: the load's count went wrong once),  vframes (1 once a frame
  * went to the camera), vover (frames too big for it), vlost (in a row, up to now), vq (the JPEG's quality), uidirty
@@ -62,7 +63,7 @@ int app_expect(const char *what, int *got);
  * goes behind it), `splash 0|1` (1: the start's wordmark, now and at every start from here on; not at all without),
  * `figures 13400602 1033 300` (the load and the rates shown, from here on: the first core's draw, JPEG, screen, wait; the
  * second's two, 0 off; both rates in tenths),
- * `cam 0|1` (an app has the camera open or not), `through 1` (a picture goes the effects' way out without any too: it must
+ * `beat 24575.9` (the beat, now), `cam 0|1` (an app has the camera open or not), `through 1` (a picture goes the effects' way out without any too: it must
  * come out the same), `bench` (each node's time, to the console), `jpeg PATH` and `ppm PATH`
  * (the picture sent out, as the camera gets it and as it is) */
 #define APP_HOST_CMD

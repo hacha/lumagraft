@@ -1,0 +1,140 @@
+# The LFO's RATE (K2 on the LFO page): its 13 in the knob's order, the cycles of the new ones (6, 12, 24, 32 bars), and
+# slots, where a save from before the new ones keeps its own (they have the numbers after it). u: the cycle, in quarters of a
+# beat (a bar is 16)
+wait 300
+tap LFO
+expect target 0
+expect u00 16
+turn K1 3
+expect f00 3
+expect v00 200
+expect a00 100
+expect b00 300
+# the knob's order, from 1/16 to 32 bars; both ends hold
+turn K2 -20
+expect u00 1
+turn K2 1
+expect u00 2
+turn K2 1
+expect u00 4
+turn K2 1
+expect u00 8
+turn K2 1
+expect u00 16
+turn K2 1
+expect u00 32
+turn K2 1
+expect u00 64
+turn K2 1
+expect u00 96
+expect r00 9
+turn K2 1
+expect u00 128
+expect r00 7
+turn K2 1
+expect u00 192
+expect r00 10
+turn K2 1
+expect u00 256
+expect r00 8
+turn K2 1
+expect u00 384
+expect r00 11
+turn K2 1
+expect u00 512
+expect r00 12
+turn K2 1
+expect u00 512
+shot rate-32.png
+# where it is after 36 beats, a RAMP from 100 to 300 (slowly: a beat 1.5 s)
+press PLAY
+spin ALGO -90
+release PLAY
+wait 100
+expect bpm 400
+beat 36
+wait 40
+expect x00 156
+turn K2 -1
+beat 36
+wait 40
+expect u00 384
+expect x00 175
+turn K2 -2
+beat 36
+wait 40
+expect u00 192
+expect x00 250
+turn K2 -2
+beat 36
+wait 40
+expect u00 96
+expect x00 200
+# where the beat goes round, so do they all: a TRI goes through its middle there, no jump
+turn K1 -1
+expect f00 2
+beat 24575.99
+expect x00 200
+wait 100
+expect beat 0
+expect x00 >199
+expect x00 <203
+turn K2 2
+beat 24575.99
+expect x00 200
+wait 100
+expect beat 0
+expect x00 >199
+expect x00 <203
+turn K2 2
+beat 24575.99
+expect x00 200
+wait 100
+expect beat 0
+expect x00 >199
+expect x00 <203
+turn K2 1
+beat 24575.99
+expect x00 200
+wait 100
+expect beat 0
+expect x00 >199
+expect x00 <203
+# kept in a slot
+expect r00 12
+tap LFO
+tap SAVE
+tap SAVE
+wait 300
+expect slot 1
+reboot
+wait 200
+expect slot 1
+expect f00 2
+expect u00 512
+# every form's picture beside its name
+tap LFO
+turn K1 -9
+expect f00 0
+wait 60
+shot form-off.png
+turn K1 1
+wait 60
+shot form-sine.png
+turn K1 1
+wait 60
+shot form-tri.png
+turn K1 1
+wait 60
+shot form-ramp.png
+turn K1 1
+wait 60
+shot form-square.png
+turn K1 1
+wait 60
+shot form-random.png
+turn K1 1
+wait 60
+shot form-drift.png
+expect fine 1
+expect fails 0

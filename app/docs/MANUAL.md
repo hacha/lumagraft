@@ -551,17 +551,18 @@ Press **LFO**, and, as with SEQ, the LFO of the knob you touched last opens. ALG
 | Knob | Name | What it does |
 | --- | --- | --- |
 | K1 | FORM | OFF, SINE, TRI, RAMP, SQUARE, RANDOM (a new value each cycle), DRIFT (glides to each new value) |
-| K2 | RATE | Length of one cycle: 1/16, 1/8, 1/4, 1/2, 1 BAR, 2 BARS, 4 BARS, 8 BARS, 16 BARS (first value 1 BAR = 4 beats) |
+| K2 | RATE | Length of one cycle: 1/16, 1/8, 1/4, 1/2, 1 BAR, 2 BARS, 4 BARS, 6 BARS, 8 BARS, 12 BARS, 16 BARS, 24 BARS, 32 BARS (first value 1 BAR = 4 beats) |
 | K3 | FROM | One end of the movement |
 | K4 | TO | The other end of the movement |
 
+- A small picture of the chosen form shows to the right of the label `FORM`. Time goes from left to right, the bottom is FROM and the top is TO. SINE, TRI, RAMP and SQUARE show one cycle. RANDOM and DRIFT show five cycles as an example (the real values differ each time). At OFF it is a flat grey line, otherwise it is amber.
 - The first time you turn FORM away from OFF, FROM and TO are also set around the current value of the knob.
 - Set FORM back to OFF, and you get the value of the knob itself.
 - If FROM is larger than TO, the direction is reversed.
 - Hold **SEL** and turn K3 or K4, and FROM and TO move symmetrically around the value of the knob.
 - Turn that knob on the knobs page, and FROM and TO move with it.
 
-![The LFO page. The header has the LFO tag. Under sync 0.10 and the hint SEL FROM AND TO TOGETHER are FORM SINE, RATE 1 BAR, FROM 0.05 and TO 0.15](img/screen-lfo.png "sync swinging between 0.05 and 0.15")
+![The LFO page. The header has the LFO tag. Under sync 0.10 and the hint SEL FROM AND TO TOGETHER are FORM SINE, RATE 1 BAR, FROM 0.05 and TO 0.15. A small picture of a sine wave is to the right of FORM](img/screen-lfo.png "sync swinging between 0.05 and 0.15")
 
 If you use SQUARE or RANDOM at a fast RATE on brightness, the picture flashes (see "About flashing light" in 7. The nodes).
 

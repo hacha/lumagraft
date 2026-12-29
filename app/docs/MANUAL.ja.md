@@ -551,17 +551,18 @@ LFO は、1 つのノブを 2 つの値の間で自動的に行き来させま�
 | ノブ | 名前 | 働き |
 | --- | --- | --- |
 | K1 | FORM | OFF、SINE、TRI、RAMP、SQUARE、RANDOM（1 周ごとに新しい値）、DRIFT（新しい値へなめらかに移る） |
-| K2 | RATE | 1 周の長さ: 1/16、1/8、1/4、1/2、1 BAR、2 BARS、4 BARS、8 BARS、16 BARS（最初は 1 BAR = 4 拍） |
+| K2 | RATE | 1 周の長さ: 1/16、1/8、1/4、1/2、1 BAR、2 BARS、4 BARS、6 BARS、8 BARS、12 BARS、16 BARS、24 BARS、32 BARS（最初は 1 BAR = 4 拍） |
 | K3 | FROM | 行き来する値の一方 |
 | K4 | TO | 行き来する値のもう一方 |
 
+- `FORM` の名前の右に、選んだ形の小さな絵が出ます。左から右が時間の流れで、下が FROM、上が TO です。SINE、TRI、RAMP、SQUARE は 1 周ぶんです。RANDOM と DRIFT は例として 5 周ぶんを描きます（実際の値は毎回違います）。OFF では灰色の平らな線で、ほかは橙です。
 - はじめて FORM を OFF から回すと、今のノブの値のまわりに FROM と TO も入ります。
 - FORM を OFF に戻すと、ノブの値そのものになります。
 - FROM を TO より大きくすると、向きが逆になります。
 - **SEL** を押さえたまま K3 か K4 を回すと、FROM と TO がノブの値を中心に対称に動きます。
 - ノブのページでそのノブを回すと、FROM と TO も一緒に動きます。
 
-![LFO ページ。ヘッダーに LFO の札がある。sync 0.10 と SEL FROM AND TO TOGETHER の案内の下に、FORM SINE、RATE 1 BAR、FROM 0.05、TO 0.15 が出ている](img/screen-lfo.png "sync を 0.05 と 0.15 の間で揺らしている")
+![LFO ページ。ヘッダーに LFO の札がある。sync 0.10 と SEL FROM AND TO TOGETHER の案内の下に、FORM SINE、RATE 1 BAR、FROM 0.05、TO 0.15 が出ている。FORM の右には小さなサイン波の絵がある](img/screen-lfo.png "sync を 0.05 と 0.15 の間で揺らしている")
 
 SQUARE や RANDOM を速い RATE で明るさに使うと、映像が点滅します（7. ノードの一覧の「光の点滅について」）。
 

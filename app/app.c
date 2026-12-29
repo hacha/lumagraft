@@ -104,10 +104,13 @@ static uint32_t nfresh;
 
 enum { LF_OFF, LF_SINE, LF_TRI, LF_RAMP, LF_SQUARE, LF_RANDOM, LF_DRIFT, LF_N };
 static const char *const FORM_NAME[LF_N] = {"OFF", "SINE", "TRI", "RAMP", "SQUARE", "RANDOM", "DRIFT"};
-#define NRATE 9u
+/* a slot keeps a rate's and a fast's number, so new ones are at the end; .._ORDER: the knob's order, from its left */
+#define NRATE 13u
 static const char *const RATE_NAME[NRATE] = {"1/16", "1/8", "1/4", "1/2", "1 BAR", "2 BARS", "4 BARS", "8 BARS",
-                                             "16 BARS"};
-static const float RATE_BEATS[NRATE] = {0.25f, 0.5f, 1.0f, 2.0f, 4.0f, 8.0f, 16.0f, 32.0f, 64.0f};
+                                             "16 BARS", "6 BARS", "12 BARS", "24 BARS", "32 BARS"};
+static const float RATE_BEATS[NRATE] = {0.25f, 0.5f, 1.0f, 2.0f, 4.0f, 8.0f, 16.0f, 32.0f, 64.0f, 24.0f, 48.0f, 96.0f,
+                                        128.0f};
+static const uint8_t RATE_ORDER[NRATE] = {0, 1, 2, 3, 4, 5, 6, 9, 7, 10, 8, 11, 12};
 #define LR_FIRST 4u                          /* a bar */
 #define NFAST 18u
 #define FAST_1 5u
@@ -115,8 +118,14 @@ static const char *const FAST_NAME[NFAST] = {"1/8", "1/4", "1/3", "1/2", "3/4", 
                                              "1/16", "1/32", "12", "24", "32"};
 static const float FAST[NFAST] = {0.125f, 0.25f, 1.0f / 3.0f, 0.5f, 0.75f, 1.0f, 1.5f, 2.0f, 3.0f, 4.0f, 6.0f, 8.0f, 16.0f,
                                   0.0625f, 0.03125f, 12.0f, 24.0f, 32.0f};
-/* a slot keeps the number above, so new ones are at its end: this is the knob's order, slowest first */
 static const uint8_t FAST_ORDER[NFAST] = {14, 13, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 15, 12, 16, 17};
+static uint32_t order_at(const uint8_t *o, uint32_t v)   /* v's place in one of those */
+{
+    uint32_t i = 0;
+    while (o[i] != v)
+        i++;
+    return i;
+}
 enum { EA_LINEAR, EA_SIN, EA_IN, EA_OUT, EA_INOUT, EA_N };
 static const char *const EASE_NAME[EA_N] = {"linear", "sin", "in", "out", "inOut"};
 #define HUNDREDTH 100u                       /* smooth and offset go by hundredths */
@@ -419,9 +428,10 @@ static void chains_first(void)               /* o0: bent waves. The others: some
 
 /* ---------------------------------------------------- the beat, the movement --- */
 static uint32_t bpm10 = 1200u;
+#define BEATS 24576                          /* the beat goes round there: whole cycles of every LFO (3 x 2^13) */
 static float beat;
 static float beat_off;                       /* while a buffer is drawn whose time is changed (RUSH, REVERSE): how far its
-                                              * beat is from it (their sum: 0 .. 32768, as the beat itself). Else 0 */
+                                              * beat is from it (their sum: 0 .. BEATS, as the beat itself). Else 0 */
 static struct {
     uint32_t last, n, iv[4];
     uint8_t any;
@@ -437,7 +447,7 @@ static struct {
  * hold it still). One that is half a gap or more off is counted, but not believed: a beat of those, and the line starts
  * anew. */
 #define CK_N 48u
-#define CK_WRAP (32768u * 24u)               /* (the beat goes round there) */
+#define CK_WRAP (BEATS * 24u)                /* (the beat goes round there) */
 #define CK_GAP(b10) (600.0f * 1e6f * (float)PLAT_TICKS_PER_US / 24.0f / (b10))   /* ticks between two, at that tempo (in
                                               * tenths) */
 #define CK_LOST 500u                         /* ms without one: no more come */
@@ -467,7 +477,7 @@ static uint32_t ck_now(void)                 /* (the host: its simulated time) *
 #endif
 }
 
-static float beat_wrap(float b) { return b < 0.0f ? b + 32768.0f : b >= 32768.0f ? b - 32768.0f : b; }
+static float beat_wrap(float b) { return b < 0.0f ? b + (float)BEATS : b >= (float)BEATS ? b - (float)BEATS : b; }
 
 static float beat_now(void)                  /* the beat at this moment (`beat` is the last picture's) */
 {
@@ -487,10 +497,10 @@ static float ck_beats(float dt, uint32_t now)   /* a picture dt after the last o
                                               * a quarter of what it is off by on top; never back */
 {
     float own = dt * 1e6f * (float)PLAT_TICKS_PER_US / (24.0f * ck.gap), off = ck_beat(now) - (beat + own);
-    if (off < -16384.0f)
-        off += 32768.0f;
-    if (off > 16384.0f)
-        off -= 32768.0f;
+    if (off < -0.5f * (float)BEATS)
+        off += (float)BEATS;
+    if (off > 0.5f * (float)BEATS)
+        off -= (float)BEATS;
     own += ck.snap ? off : 0.25f * off;
     ck.snap = 0;
     return own < 0.0f ? 0.0f : own;
@@ -2072,8 +2082,8 @@ static void make_frame(void)                 /* every buffer in use, once */
     int ice = fx.stopped, stutter;
     beat += beats;                           /* (all of it: a save stops the pictures, not the beat) */
     ck.beat_t = ck_now();
-    if (beat >= 32768.0f)
-        beat -= 32768.0f;                    /* (whole cycles of the slowest LFO) */
+    if (beat >= (float)BEATS)
+        beat -= (float)BEATS;
     dt = fm_minf(dt, 0.2f);
     if (!ice)                                /* (those it reads: slower with it, then on again, unseen) */
         rate *= left;
@@ -2086,9 +2096,9 @@ static void make_frame(void)                 /* every buffer in use, once */
         fx.off = rate == 1.0f && !fx.roll ? 0.0f : fx.off + beats * (rate - 1.0f);
     }
     while (beat + fx.off < 0.0f)
-        fx.off += 32768.0f;
-    while (beat + fx.off >= 32768.0f)
-        fx.off -= 32768.0f;
+        fx.off += (float)BEATS;
+    while (beat + fx.off >= (float)BEATS)
+        fx.off -= (float)BEATS;
     stutter = fx_stutter();
     fx_still(ice || stutter);
     keys_step(dt);
@@ -2846,7 +2856,7 @@ static void draw_bars(int32_t y)
         cv_rect(4, y + 1, 52, 2, C_LINE);
         cv_rect(4, y + 1, (int32_t)(n->lf[ui.target] * 52u / (LF_N - 1u)), 2, C_HI);
         cv_rect(64, y + 1, 52, 2, C_LINE);
-        cv_rect(64, y + 1, (int32_t)(n->lr[ui.target] * 52u / (NRATE - 1u)), 2, C_HI);
+        cv_rect(64, y + 1, (int32_t)(order_at(RATE_ORDER, n->lr[ui.target]) * 52u / (NRATE - 1u)), 2, C_HI);
         draw_bar(n, ui.target, 124, 112, y);
         return;
     }
@@ -3170,6 +3180,22 @@ static void draw_ease(int32_t x, int32_t y, uint32_t e, uint32_t on)   /* how a 
 }
 
 
+#define FORM_W 23
+#define FORM_H 13
+static void draw_form(int32_t x, int32_t y, uint32_t form)   /* how an LFO goes, from the FROM below to the TO above: one
+                                              * cycle and the first of the next; of those with a new value each, five */
+{
+    float step = form >= LF_RANDOM ? 5.0f / (float)FORM_W : 1.0f / (float)(FORM_W - 1);
+    int32_t i, v, h, was = 0;
+    for (i = 0; i < FORM_W; i++) {           /* two dots thick, joined to the last */
+        v = FORM_H - 1 - (int32_t)((0.5f + 0.5f * lfo_wave(form, (float)i * step, 120u)) * (float)(FORM_H - 1) + 0.5f);
+        was = i ? was : v;                   /* (120: values well apart) */
+        h = was < v ? v - was : was - v;
+        cv_rect(x + i, y + (was < v ? was : v), h > 3 ? 2 : 1, h + 2, form ? C_HI : C_GRAY);
+        was = v;
+    }
+}
+
 static void draw_seq(void)                   /* the target knob's list, its steps as bars. Under it what K1..K4 do now, each
                                               * in its column: with no key held how the list goes, and over it the names of
                                               * the knobs a held key turns; a step held, those and their values there */
@@ -3318,6 +3344,7 @@ static void draw_knobs(void)                 /* y 177..239: the node's knobs, or
         if (x + 9 + hint_w(&FONT_T, "[SEL] FROM AND TO TOGETHER") < 240)
             cv_hint(x + 9, 1, &FONT_T, "[SEL] FROM AND TO TOGETHER", C_GRAY);
         knob_cell(0, "FORM", FORM_NAME[n->lf[g]]);
+        draw_form(34, 15, n->lf[g]);
         knob_cell(1, "RATE", RATE_NAME[n->lr[g]]);
         for (i = 0; i < 2u; i++) {
             p = t;
@@ -3997,7 +4024,7 @@ static void lfo_turn(node_t *n, uint32_t k, int32_t d, int32_t pace, int both)  
         n->lf[g] = (uint8_t)clamp((int32_t)n->lf[g] + d, 0, (int32_t)LF_N - 1);
         scr.ui_dirty |= UI_CHAIN;
     } else if (k == 1u) {
-        n->lr[g] = (uint8_t)clamp((int32_t)n->lr[g] + d, 0, (int32_t)NRATE - 1);
+        n->lr[g] = RATE_ORDER[clamp((int32_t)order_at(RATE_ORDER, n->lr[g]) + d, 0, (int32_t)NRATE - 1)];
     } else {                                 /* FROM, TO: from the value shown */
         k -= 2u;
         n->le[k][g] = (int16_t)(turned(q, knob_near(n, g, n->le[k][g]), d, pace) - n->p[g]);
@@ -4091,9 +4118,7 @@ static void knob_turn(uint32_t k, int32_t d, uint32_t keys, int sel)   /* sel: S
         if (!steps) {
             touched();
             if (k == 0u) {
-                for (i = 0; i < NFAST - 1u && FAST_ORDER[i] != n->fast[g]; i++)
-                    ;
-                n->fast[g] = FAST_ORDER[clamp((int32_t)i + d, 0, (int32_t)NFAST - 1)];
+                n->fast[g] = FAST_ORDER[clamp((int32_t)order_at(FAST_ORDER, n->fast[g]) + d, 0, (int32_t)NFAST - 1)];
             } else if (k == 1u) {
                 n->smooth[g] = (uint8_t)clamp((int32_t)n->smooth[g] + d * PACE[0][pace], 0, (int32_t)HUNDREDTH);
             } else if (k == 2u) {
@@ -4830,7 +4855,9 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
             app_splash();
             intro_start();
         }
-    } else if (!strcmp(cmd, "refresh"))
+    } else if (!strcmp(cmd, "beat"))
+        beat = (float)atof(a);
+    else if (!strcmp(cmd, "refresh"))
         pan.ok = atoi(a) != 0;
     else if (!strcmp(cmd, "bench"))
         for (bench_at = 0; LG_GROUP(bench_at) < GR_N;)
@@ -4923,7 +4950,7 @@ int app_expect(const char *what, int *got)
     static uint32_t patch_kept, out_kept;
     uint32_t hi;
     const chain_t *c = &ch[ed];
-    if (what[0] && what[1] >= '0' && what[1] <= '9' && strchr("tovfrablqxshpkeycmdw", what[0])) {
+    if (what[0] && what[1] >= '0' && what[1] <= '9' && strchr("tovfrablqxshpkeycmdwu", what[0])) {
         uint32_t v = (uint32_t)atoi(what + 1), i, k;
         const node_t *n;
         const char *a = strchr("topyc", what[0]);
@@ -4960,6 +4987,7 @@ int app_expect(const char *what, int *got)
         case 'l': *got = n->len[k]; break;
         case 's': *got = n->smooth[k]; break;
         case 'h': *got = n->offset[k]; break;
+        case 'u': *got = (int)(RATE_BEATS[n->lr[k]] * 4.0f); break;   /* its LFO's cycle, in quarters of a beat */
         case 'w': *got = (int)(FAST[n->fast[k]] * 96.0f + 0.5f); break;   /* fast, in 96ths of a step a beat */
         case 'x': *got = (int)fm_floorf(knob_at(n, k, &lg_def(n->type)->p[k]) + 0.5f); break;
         default: *got = v % 100u && v % 100u <= n->len[k] ? (int)step_at(n, k, v % 100u - 1u) : -1; break;
@@ -4996,6 +5024,8 @@ int app_expect(const char *what, int *got)
         *got = fx.stopped ? 2 : fx.slow > 0.0f;
     else if (!strcmp(what, "keyhits"))
         *got = (int)key_hits;
+    else if (!strcmp(what, "beat"))          /* whole ones */
+        *got = (int)beat;
     else if (!strcmp(what, "fxbeat"))        /* tenths of a beat what goes out is away from the true one */
         *got = (int)fm_floorf(fx.off * 10.0f + 0.5f);
     else if (!strcmp(what, "fxbeats"))       /* whole ones */
