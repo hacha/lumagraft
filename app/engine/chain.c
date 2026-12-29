@@ -769,8 +769,10 @@ static void source(const lg_node_t *n, uv_t *c, leaf_t *l)
         leaf_channel(l, 0);
         a = n->v[1];
         b = a + fm_maxf(n->v[2], 0.012f);    /* (half a pixel at least) */
+        w = b > 2.0f ? b * 1.001f : 2.0f;    /* (the table's end: black there) */
+        o->f[0] = 512.0f / w;
         for (i = 0; l->t[0] && i < TAB; i++)
-            l->t[0][i] = 1.0f - sstep(a, b, (float)i * (1.0f / 128.0f));
+            l->t[0][i] = 1.0f - sstep(a, b, (float)i * (1.0f / 256.0f) * w);
         break;
     case ND_NOISE1:
     case ND_SOLID:
@@ -1129,9 +1131,11 @@ static void op_voronoi(const op_t *o, const float *u, const float *v, float *d)
     }
 }
 
-static void op_shape(const op_t *o, const float *u, const float *v, float *d)   /* 256 = 2, half the picture's height 1 */
+static void op_shape(const op_t *o, const float *u, const float *v, float *d)   /* 256 = 2 (or where its edge ends, past
+                                              * that), half the picture's height 1 */
 {
     uint32_t x, k;
+    float per = o->f[0];
     if (!o->n) {
         for (x = 0; x < CHUNK; x++)
             d[x] = fm_sqrtf(u[x] * u[x] + v[x] * v[x]);
@@ -1148,7 +1152,7 @@ static void op_shape(const op_t *o, const float *u, const float *v, float *d)   
         }
     }
     for (x = 0; x < CHUNK; x++) {
-        float t = d[x] * 256.0f;
+        float t = d[x] * per;
         d[x] = t < 255.99f ? t : 255.99f;
     }
 }
