@@ -189,7 +189,7 @@ The names, values and bars of K1 to K4 are shown. The top row is the hint `OCT+ 
 | ENV | ENV page (attach keys OP1 to OP3 to knobs). Press again to go back |
 | ARP | A short press turns the focused node off or on. A press longer than 0.4 seconds switches it only while held |
 | FX | FX page (keys OP1 to OP3, and effects on the picture that goes to the camera). Press again to go back |
-| EDIT | Hold it and press OCT− to undo changes to the chain, OCT+ to redo them. Does nothing alone |
+| EDIT | Hold it and press OCT− to undo changes to the chain, LFOs and more, OCT+ to redo them. Does nothing alone |
 | SEQ | SEQ page. Press again to go back |
 | LFO | LFO page. Press again to go back |
 | HOME | Goes back to the knobs from any page |
@@ -342,15 +342,20 @@ When you turn off a node that takes a branch (BLEND or MODULATE), the branch no 
 
 ### Undo and redo (EDIT with OCT−, OCT+)
 
-Hold **EDIT** and press **OCT−** to undo changes to the chain one at a time, newest first. Hold **EDIT** and press **OCT+** to redo them one at a time. Each buffer keeps 12 of them. EDIT alone does nothing.
+Hold **EDIT** and press **OCT−** to undo what the table below lists as undone, one at a time, newest first. Hold **EDIT** and press **OCT+** to redo them one at a time. Each buffer keeps 12 of them, all kinds together. EDIT alone does nothing.
 
 - It works on the knobs, LFO, SEQ and ENV pages, and while you choose a kind. While you hold EDIT, the header shows `OCT- UNDO   OCT+ REDO`.
 - While you choose a kind or a `+` is open, it first closes that (the kind is not taken).
-- When you change the chain in another way, the changes to redo are lost. Turning a knob does not lose them.
+- When you make a new change that can be undone, the changes to redo are lost. A change that cannot be undone keeps them.
+- Undoing or redoing an LFO, a key or the length of a list moves the focus to that node and selects that knob. The header reads `UNDO LFO`, `UNDO ENV` or `UNDO SEQ` (`REDO LFO` and so on when you redo). For the chain it reads `UNDO` or `REDO`.
+- In a list of steps, each press of OCT− or OCT+ uses 1 of the 12. Taking a long list away with OCT− uses up many of them. A step removed with OCT− comes back with its value.
 
 | Undone | Not undone |
 | --- | --- |
-| Adding, removing, moving, changing the kind | Knob values, ARP off and on, lists of steps, LFOs, OP1 to OP3 assignments and TO, DECAY |
+| Adding, removing, moving and changing the kind of nodes | Values you set by turning (knob values, RATE, FROM, TO, DECAY, step values, fast, smooth and so on) |
+| Putting an LFO on or removing it (OCT−, or K1 from or to OFF) | Changing one form of LFO to another |
+| Attaching, changing or removing a key OP1 to OP3 (on/off too) | ARP off and on |
+| Changing the length of a list of steps (OCT−, OCT+, tapping a white key, or turning a knob with a step held so that the list grows) | |
 
 There is one exception. Just after you load a slot, or just after you start over with `NEW`, holding EDIT and pressing OCT− goes back to the whole patch from before (14. Slots). This works until you change something, and while you hold EDIT the header shows `OCT- GOES BACK`. There is no redo for this, so load the slot or use `NEW` again.
 
@@ -520,7 +525,7 @@ A grey value while you hold a step means that the list of that knob does not hav
 | Tap a white key without turning a knob | The list grows to that step (it never gets shorter) |
 | OCT+ | Adds 1 step (a copy of the last one) |
 | OCT− | Removes 1 step. When all are gone, the list is gone |
-| Hold EDIT and press OCT−, OCT+ | Undoes or redoes changes to the chain (the length of the list does not change) |
+| Hold EDIT and press OCT−, OCT+ | Undoes or redoes the last change (the length of the list included) |
 | SEQ or HOME | Goes back to the knobs page. The list keeps running |
 | Black key | Leaves the SEQ page and shows the kinds in the group |
 
@@ -582,7 +587,7 @@ Press **LFO**, and, as with SEQ, the LFO of the knob you touched last opens. ALG
 
 If you use SQUARE or RANDOM at a fast RATE on brightness, the picture flashes (see "About flashing light" in 7. The nodes).
 
-On the LFO page, unlike the SEQ page, the white keys and OCT+ still change the chain. OCT− does not remove the node, it removes the LFO. Holding EDIT and pressing OCT− still undoes changes to the chain here (it does not bring a removed LFO back).
+On the LFO page, unlike the SEQ page, the white keys and OCT+ still change the chain. OCT− does not remove the node, it removes the LFO. Holding EDIT and pressing OCT− still undoes here, and it can bring a removed LFO back.
 
 ---
 
@@ -967,7 +972,7 @@ Reading the buttons and knobs, and USB handling, are not counted.
 | OCT+ and OCT− do not add or remove nodes | On the SEQ page they set the length of the list. On the LFO page OCT− removes the LFO, and on the ENV page a key. On the FX page they do nothing. Go back with HOME |
 | I cannot remove or move a node | The source at the head of the chain stays |
 | The whole picture changes, not just the branch | Put the focus inside the branch (on its source or a node in it) and add there |
-| Undo does not bring back knob values | Holding EDIT and pressing OCT− undoes only how the chain is put together |
+| Undo does not bring back knob values | Values you set by turning a knob cannot be undone (6. Build a chain) |
 | The movement is jerky | Press GLO twice, and set `FPS` to `SMALL` to check (14. Slots). Below 30, the patch is too heavy. A red `LOAD` bar means the same. `FULL` shows what the time goes into. Remove some nodes |
 | Beat 1 is off although I follow MIDI clock | With gear that does not send Start, or with playback from the middle of a song, beat 1 is unknown. Wait 2 seconds or more, then tap PLAY once on beat 1 (12. Tempo) |
 | There is no sound | Lumagraft makes no sound |
@@ -986,9 +991,9 @@ They show in the header for about 1 second. n is the slot number.
 | `NO KNOBS HERE` | o0 to o3 have no SEQ, LFO or ENV page |
 | `NO KEY HERE` | You pressed OCT− on the ENV page, but no key is attached |
 | `NO LFO HERE` | You pressed OCT− on the LFO page, but there is no LFO |
-| `UNDO` | One change was undone |
+| `UNDO`, `UNDO LFO`, `UNDO ENV`, `UNDO SEQ` | One change was undone (the chain, an LFO, a key, the length of a list) |
 | `NOTHING TO UNDO` | There is no change to undo |
-| `REDO` | One change was redone |
+| `REDO`, `REDO LFO`, `REDO ENV`, `REDO SEQ` | One change was redone |
 | `NOTHING TO REDO` | There is no change to redo |
 | `SAVED n` | Saved to slot n |
 | `LOADED n  EDIT+OCT- GOES BACK` | Slot n was loaded. Hold EDIT and press OCT− to go back to the patch before |
