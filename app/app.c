@@ -575,10 +575,12 @@ static uint32_t ck_now(void)                 /* (the host: its simulated time) *
 
 static float beat_wrap(float b) { return b < 0.0f ? b + (float)BEATS : b >= (float)BEATS ? b - (float)BEATS : b; }
 
-static float beat_now(void)                  /* the beat at this moment (`beat` is the last picture's) */
+static float beat_gone(void)                 /* beats since the last picture, whose `beat` is */
 {
-    return beat_wrap(beat + (float)(int32_t)(ck_now() - ck.beat_t) / (24.0f * CK_GAP((float)bpm10)));
+    return (float)(int32_t)(ck_now() - ck.beat_t) / (24.0f * CK_GAP((float)bpm10));
 }
+
+static float beat_now(void) { return beat_wrap(beat + beat_gone()); }   /* the beat at this moment */
 
 static float ck_beat(uint32_t now)           /* the beat by the clock */
 {
@@ -717,6 +719,11 @@ static void ck_tap(uint32_t t)               /* PLAY, pressed at t, with a clock
     beat = beat_wrap(beat + (float)by * (1.0f / 24.0f));
 }
 
+static void beat_set(float to)               /* it is that beat at this moment (the next picture adds all since the last) */
+{
+    beat = beat_wrap(to - beat_gone());
+}
+
 static void tap_beat(uint32_t t)             /* PLAY, pressed at t: in time, the tempo from the last four gaps; the first, a new bar */
 {
     uint32_t iv = t - tap.last, i, n, sum = 0;
@@ -728,7 +735,7 @@ static void tap_beat(uint32_t t)             /* PLAY, pressed at t: in time, the
     if (!tap.any || iv < 150u || iv > 2000u) {
         tap.any = 1;
         tap.n = 0;
-        beat = (float)(plat_ms() - t) * (float)bpm10 * (1.0f / 600000.0f);
+        beat_set((float)(plat_ms() - t) * (float)bpm10 * (1.0f / 600000.0f));
         return;
     }
     tap.iv[tap.n & 3u] = iv;
@@ -737,8 +744,8 @@ static void tap_beat(uint32_t t)             /* PLAY, pressed at t: in time, the
     for (i = 0; i < n; i++)
         sum += tap.iv[i];
     bpm10 = (uint32_t)clamp((int32_t)(600000u * n / sum), 400, 2400);
-    beat = (float)(tap.n & 1023u)            /* (each tap a beat since the first) */
-         + (float)(plat_ms() - t) * (float)bpm10 * (1.0f / 600000.0f);
+    beat_set((float)(tap.n & 1023u)          /* (each tap a beat since the first) */
+             + (float)(plat_ms() - t) * (float)bpm10 * (1.0f / 600000.0f));
 }
 
 /* the presses, from the 1 kHz tick: a pass of the main loop can take a picture's time, a quick press less */

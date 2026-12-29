@@ -58,6 +58,59 @@ expect bpm 1200
 release PLAY
 wait 50
 expect bpm 1500
+# a tap after a while is the first beat, from its press on, wherever between two pictures it comes (it was up to a picture
+# early); the ones after it, in time, a beat each
+press PLAY
+spin SELECT -300
+release PLAY
+expect bpm 1200
+wait 2100
+press PLAY
+wait 40
+release PLAY
+wait 960
+expect beat100 >198
+expect beat100 <202
+wait 2107
+press PLAY
+wait 40
+release PLAY
+wait 960
+expect beat100 >198
+expect beat100 <202
+wait 2113
+press PLAY
+wait 40
+release PLAY
+wait 960
+expect beat100 >198
+expect beat100 <202
+wait 2119
+press PLAY
+wait 40
+release PLAY
+wait 960
+expect beat100 >198
+expect beat100 <202
+wait 2126
+press PLAY
+wait 40
+release PLAY
+wait 960
+expect beat100 >198
+expect beat100 <202
+wait 2100
+press PLAY
+wait 40
+release PLAY
+wait 471
+press PLAY
+wait 40
+release PLAY
+wait 1
+expect bpm 1165
+expect beat100 >105
+expect beat100 <110
 # hours on the tempo is still the one shown: a minute at 120, from beat 17000 (the sum is a float: its steps are coarse
 # there, and it was 0.7 beats too far)
 cam 0
