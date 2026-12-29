@@ -67,3 +67,96 @@ wait 500
 expect used 3
 expect fine 1
 expect fails 0
+# a patch loaded: its first picture has nothing of the one before in it, also where the one sent out reads a buffer that
+# comes after it (that one is drawn first; a picture of the patch before went to the camera, for one frame)
+tap GLO
+tapkey w4
+tap OCT+
+wait 100
+tapkey b0
+tapkey w8
+turn PRESET 1
+tapkey b0
+tapkey w6
+spin K1 -200
+expect v00 0
+turn PRESET -1
+wait 200
+expect outbright <20
+tap SAVE
+tapkey w3
+tap SAVE
+wait 300
+tap GLO
+tapkey w4
+tap OCT+
+turn PRESET 1
+tapkey b0
+tapkey w6
+wait 100
+turn PRESET -1
+wait 300
+expect outbright >20
+tap GLO
+tapkey w3
+wait 60
+press OCT+
+wait 20
+expect slot 4
+expect outbright <20
+release OCT+
+# so too a buffer no one reads when the patch comes, and a chain reads later: all black here, but for the red it had before
+wait 100
+tap GLO
+tapkey w4
+tap OCT+
+wait 100
+tapkey b0
+tapkey w6
+spin K1 -200
+turn PRESET 1
+tapkey b0
+tapkey w6
+spin K1 -200
+wait 600
+turn PRESET -1
+wait 600
+tap GLO
+tapkey w2
+tap SAVE
+wait 300
+turn PRESET 1
+spin K1 100
+wait 600
+turn PRESET -1
+tap GLO
+tapkey w2
+tap OCT+
+wait 300
+expect slot 3
+expect v00 0
+expect outbright <20
+tapkey b0
+key w8 down
+wait 11
+expect outbright <20
+wait 11
+expect outbright <20
+wait 11
+expect outbright <20
+wait 11
+expect outbright <20
+wait 11
+expect outbright <20
+wait 11
+expect outbright <20
+wait 11
+expect outbright <20
+wait 11
+expect outbright <20
+key w8 up
+expect t0 8
+wait 100
+expect fine 1
+expect fails 0
+expect stale 0

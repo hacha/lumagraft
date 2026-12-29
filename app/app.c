@@ -1604,8 +1604,10 @@ static void slot_word(const char *a, uint32_t s, const char *b)   /* "SAVED 2" *
     say(sl.word);
 }
 
+static uint32_t bufs_drawn;                  /* those whose picture is their chain's, from the last frame */
 static void patch_new(void)                  /* another patch in the chains: the panel at its focus */
 {
+    bufs_drawn = 0;
     pick.mode = PICK_NONE;
     oct.on = 0;
     flip.on = 0;                             /* (other nodes, their numbers perhaps the same) */
@@ -2121,6 +2123,24 @@ static uint32_t bufs_read(uint32_t m)        /* bit b: buffer b is one of m, or 
     return m;
 }
 
+static uint32_t buf_next(uint32_t todo)      /* which of these to draw now: the first; but those that were not in use before
+                                              * them, what they read first: what is in their pictures is long gone */
+{
+    uint32_t b, late = todo & ~bufs_drawn, next = 0, least = LG_BUFS + 1u;
+    for (b = 0; b < LG_BUFS; b++) {
+        uint32_t reads = 0, m;
+        if (!((late ? late : todo) >> b & 1u))
+            continue;
+        for (m = late ? bufs_read(1u << b) & late : 0; m; m &= m - 1u)
+            reads++;
+        if (reads < least) {
+            least = reads;
+            next = b;
+        }
+    }
+    return next;
+}
+
 static uint32_t bufs_used(void) { return bufs_read(1u << ed | 1u << sent); }   /* shown, sent out, or read by those */
 
 static void fx_still(int on)                 /* on: the picture that went out last goes on doing so, also when another
@@ -2181,7 +2201,7 @@ static void make_frame(void)                 /* every buffer in use, once */
 {
     float dt = frame_dt(), beats = ck.on ? ck_beats(dt, ck_now()) : dt * (float)bpm10 * (1.0f / 600.0f), rate = fx_rate(), move, over, at = beat + fx.off,
           left = fx_freeze(dt);
-    uint32_t b, m = bufs_used(), out = bufs_read(1u << sent), was = ld_to(LD_DRAW);
+    uint32_t b, todo, m = bufs_used(), out = bufs_read(1u << sent), was = ld_to(LD_DRAW);
     int ice = fx.stopped, stutter;
     over = beat;
     beats += beat_rest;
@@ -2208,11 +2228,14 @@ static void make_frame(void)                 /* every buffer in use, once */
     stutter = fx_stutter();
     fx_still(ice || stutter);
     keys_step(dt);
-    for (b = 0; b < LG_BUFS; b++)
-        if (m >> b & 1u && !(b == sent && ice)) {
-            beat_off = out >> b & 1u ? fx.off : 0.0f;
-            buffer_step(b, dt, out >> b & 1u ? move : dt, !(b == sent && stutter));
-        }
+    if (ice)
+        m &= ~(1u << sent);
+    for (todo = m; todo; todo &= ~(1u << b)) {
+        b = buf_next(todo);
+        beat_off = out >> b & 1u ? fx.off : 0.0f;
+        buffer_step(b, dt, out >> b & 1u ? move : dt, !(b == sent && stutter));
+    }
+    bufs_drawn = m | (ice ? bufs_drawn & 1u << sent : 0u);
     beat_off = 0.0f;
     fx_picture();
     ld_to(was);
