@@ -1,0 +1,179 @@
+# very small pictures of small pictures: the points go so far out that they have to be held at an edge, or a float is past
+# what an int holds and a table is read just anywhere (it was, now and then: each of the first three ended the simulator)
+wait 300
+# kaleid among them
+tap HOME
+tap GLO
+tapkey w4
+tap OCT+
+wait 100
+turn SELECT 2
+tap OCT-
+spin K1 4000
+wait 100
+tapkey b1
+tapkey w1
+spin K1 -600
+spin K1 -600
+spin K2 -600
+spin K2 -600
+spin K3 -600
+spin K3 -600
+tapkey b1
+tapkey w1
+spin K1 -600
+spin K1 -600
+spin K2 -600
+spin K2 -600
+spin K3 -600
+spin K3 -600
+tapkey b1
+tapkey w5
+wait 60
+tapkey b1
+tapkey w1
+spin K1 -600
+spin K1 -600
+spin K2 -600
+spin K2 -600
+spin K3 -600
+spin K3 -600
+tapkey b1
+tapkey w1
+spin K1 -600
+spin K1 -600
+wait 700
+expect v00 2400
+expect v10 10
+expect v11 25
+expect t3 21
+expect v40 10
+expect v50 10
+# mirror among them
+tap HOME
+tap GLO
+tapkey w4
+tap OCT+
+wait 100
+turn SELECT 2
+tap OCT-
+spin K1 4000
+wait 100
+tapkey b1
+tapkey w1
+spin K1 -600
+spin K1 -600
+spin K2 -600
+spin K2 -600
+spin K3 -600
+spin K3 -600
+tapkey b1
+tapkey w1
+spin K1 -600
+spin K1 -600
+spin K2 -600
+spin K2 -600
+spin K3 -600
+spin K3 -600
+tapkey b1
+tapkey w7
+wait 60
+tapkey b1
+tapkey w1
+spin K1 -600
+spin K1 -600
+spin K2 -600
+spin K2 -600
+spin K3 -600
+spin K3 -600
+tapkey b1
+tapkey w1
+spin K1 -600
+spin K1 -600
+wait 700
+# pix among them
+tap HOME
+tap GLO
+tapkey w4
+tap OCT+
+wait 100
+turn SELECT 2
+tap OCT-
+spin K1 4000
+wait 100
+tapkey b1
+tapkey w1
+spin K1 -600
+spin K1 -600
+spin K2 -600
+spin K2 -600
+spin K3 -600
+spin K3 -600
+tapkey b1
+tapkey w1
+spin K1 -600
+spin K1 -600
+spin K2 -600
+spin K2 -600
+spin K3 -600
+spin K3 -600
+tapkey b1
+tapkey w2
+wait 60
+tapkey b1
+tapkey w1
+spin K1 -600
+spin K1 -600
+spin K2 -600
+spin K2 -600
+spin K3 -600
+spin K3 -600
+tapkey b1
+tapkey w1
+spin K1 -600
+spin K1 -600
+wait 700
+# mod among them
+tap HOME
+tap GLO
+tapkey w4
+tap OCT+
+wait 100
+turn SELECT 2
+tap OCT-
+spin K1 4000
+wait 100
+tapkey b1
+tapkey w1
+spin K1 -600
+spin K1 -600
+spin K2 -600
+spin K2 -600
+spin K3 -600
+spin K3 -600
+tapkey b1
+tapkey w1
+spin K1 -600
+spin K1 -600
+spin K2 -600
+spin K2 -600
+spin K3 -600
+spin K3 -600
+tapkey b4
+tapkey w0
+wait 60
+tapkey b1
+tapkey w1
+spin K1 -600
+spin K1 -600
+spin K2 -600
+spin K2 -600
+spin K3 -600
+spin K3 -600
+tapkey b1
+tapkey w1
+spin K1 -600
+spin K1 -600
+wait 700
+expect fine 1
+expect fails 0

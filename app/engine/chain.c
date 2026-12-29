@@ -354,7 +354,9 @@ static void uv_need(uv_t *c)                 /* its matrix done: a register's co
     uv_id(c);
     uv_bound(d, c, fm_maxf(a, b));
 }
-static op_t *uv_op(uv_t *c, uint32_t op, float far)   /* an operation on them, in place if nobody else reads them */
+static op_t *uv_op(uv_t *c, uint32_t op, float far)   /* an operation on them, in place if nobody else reads them. far, how
+                                              * far out they are then: where it comes from c->far, uv_need(c) first (a
+                                              * matrix still to do can take them much farther) */
 {
     uint32_t s, d;
     op_t *o;
@@ -402,6 +404,7 @@ static void geometry(const lg_node_t *n, uv_t *c)
     case ND_ROTATE: turn(c, n->v[0] * TURNS + n->ph[0]); break;
     case ND_SCALE: affine(c, 1.0f / (n->v[0] * n->v[1]), 0.0f, 0.0f, 0.0f, 1.0f / (n->v[0] * n->v[2]), 0.0f); break;
     case ND_PIXELATE:
+        uv_need(c);
         o = uv_op(c, OP_PIXELATE, 1.1f * c->far + 1.0f);
         o->f[0] = n->v[0];
         o->f[1] = n->v[1];
@@ -434,6 +437,7 @@ static void geometry(const lg_node_t *n, uv_t *c)
         sides = sides < 1u ? 1u : sides;
         if (!(t = aux_spare(2u * sides)))
             break;                           /* (no room: this one left out) */
+        uv_need(c);
         o = uv_op(c, OP_KALEID, 1.5f * c->far + 1.0f);
         o->n = (int32_t)sides;
         o->f[0] = a;
@@ -461,6 +465,7 @@ static void geometry(const lg_node_t *n, uv_t *c)
         break;
     default:                                 /* MIRROR */
         a = (n->v[0] - 0.5f) * ASP;
+        uv_need(c);
         o = uv_op(c, OP_MIRROR, c->far + 2.0f * fm_fabsf(a));
         o->f[0] = a;
         break;
@@ -890,6 +895,7 @@ static col_t picture(uint32_t s, uint32_t e, uv_t *c)
                 if (here.reg >= 0)
                     uv_need(&here);
                 r = picture(P.start[i], i - 1u, &here);
+                uv_need(&here);
                 o = uv_op(&here, n->type == ND_MODULATE ? OP_MOD : n->type == ND_MODROTATE ? OP_MODROT : OP_MODSCA,
                           n->type == ND_MODULATE ? here.far + 180.0f * fm_fabsf(amt)
                           : n->type == ND_MODROTATE ? 1.5f * here.far + 1.0f : 1e9f);
