@@ -107,10 +107,14 @@ static const char *const RATE_NAME[NRATE] = {"1/16", "1/8", "1/4", "1/2", "1 BAR
                                              "16 BARS"};
 static const float RATE_BEATS[NRATE] = {0.25f, 0.5f, 1.0f, 2.0f, 4.0f, 8.0f, 16.0f, 32.0f, 64.0f};
 #define LR_FIRST 4u                          /* a bar */
-#define NFAST 13u
+#define NFAST 18u
 #define FAST_1 5u
-static const char *const FAST_NAME[NFAST] = {"1/8", "1/4", "1/3", "1/2", "3/4", "1", "1.5", "2", "3", "4", "6", "8", "16"};
-static const float FAST[NFAST] = {0.125f, 0.25f, 1.0f / 3.0f, 0.5f, 0.75f, 1.0f, 1.5f, 2.0f, 3.0f, 4.0f, 6.0f, 8.0f, 16.0f};
+static const char *const FAST_NAME[NFAST] = {"1/8", "1/4", "1/3", "1/2", "3/4", "1", "1.5", "2", "3", "4", "6", "8", "16",
+                                             "1/16", "1/32", "12", "24", "32"};
+static const float FAST[NFAST] = {0.125f, 0.25f, 1.0f / 3.0f, 0.5f, 0.75f, 1.0f, 1.5f, 2.0f, 3.0f, 4.0f, 6.0f, 8.0f, 16.0f,
+                                  0.0625f, 0.03125f, 12.0f, 24.0f, 32.0f};
+/* a slot keeps the number above, so new ones are at its end: this is the knob's order, slowest first */
+static const uint8_t FAST_ORDER[NFAST] = {14, 13, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 15, 12, 16, 17};
 enum { EA_LINEAR, EA_SIN, EA_IN, EA_OUT, EA_INOUT, EA_N };
 static const char *const EASE_NAME[EA_N] = {"linear", "sin", "in", "out", "inOut"};
 #define HUNDREDTH 100u                       /* smooth and offset go by hundredths */
@@ -3994,7 +3998,9 @@ static void knob_turn(uint32_t k, int32_t d, uint32_t keys, int sel)   /* sel: S
         if (!steps) {
             touched();
             if (k == 0u) {
-                n->fast[g] = (uint8_t)clamp((int32_t)n->fast[g] + d, 0, (int32_t)NFAST - 1);
+                for (i = 0; i < NFAST - 1u && FAST_ORDER[i] != n->fast[g]; i++)
+                    ;
+                n->fast[g] = FAST_ORDER[clamp((int32_t)i + d, 0, (int32_t)NFAST - 1)];
             } else if (k == 1u) {
                 n->smooth[g] = (uint8_t)clamp((int32_t)n->smooth[g] + d * PACE[0][pace], 0, (int32_t)HUNDREDTH);
             } else if (k == 2u) {
@@ -4824,7 +4830,7 @@ int app_expect(const char *what, int *got)
     static uint32_t patch_kept, out_kept;
     uint32_t hi;
     const chain_t *c = &ch[ed];
-    if (what[0] && what[1] >= '0' && what[1] <= '9' && strchr("tovfrablqxshpkeycmd", what[0])) {
+    if (what[0] && what[1] >= '0' && what[1] <= '9' && strchr("tovfrablqxshpkeycmdw", what[0])) {
         uint32_t v = (uint32_t)atoi(what + 1), i, k;
         const node_t *n;
         const char *a = strchr("topyc", what[0]);
@@ -4861,6 +4867,7 @@ int app_expect(const char *what, int *got)
         case 'l': *got = n->len[k]; break;
         case 's': *got = n->smooth[k]; break;
         case 'h': *got = n->offset[k]; break;
+        case 'w': *got = (int)(FAST[n->fast[k]] * 96.0f + 0.5f); break;   /* fast, in 96ths of a step a beat */
         case 'x': *got = (int)fm_floorf(knob_at(n, k, &lg_def(n->type)->p[k]) + 0.5f); break;
         default: *got = v % 100u && v % 100u <= n->len[k] ? (int)step_at(n, k, v % 100u - 1u) : -1; break;
         }

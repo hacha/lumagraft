@@ -1,0 +1,328 @@
+# The sequencer's fast (K1 on the SEQ page, no key held): its 18 values in the knob's order, the pace of the new ones, and
+# slots, where a save from before the new ones keeps its speeds. w: the pace, in 96ths of a step a beat (1/32 is 3, 1 is
+# 96, 32 is 3072)
+wait 300
+turn PRESET 2
+tap SEQ
+expect target 0
+turn ALGO 1
+expect target 1
+# a list on the radius: 35, 30, 25
+key w0 down
+turn K2 5
+key w0 up
+key w2 down
+turn K2 -5
+key w2 up
+wait 50
+expect l01 3
+expect w01 96
+# the knob's order, from the slow end (1/32) to the fast one (32) and back; both ends hold
+turn K1 -20
+expect w01 3
+turn K1 -1
+expect w01 3
+turn K1 1
+expect w01 6
+turn K1 1
+expect w01 12
+turn K1 1
+expect w01 24
+turn K1 1
+expect w01 32
+turn K1 1
+expect w01 48
+turn K1 1
+expect w01 72
+turn K1 1
+expect w01 96
+turn K1 1
+expect w01 144
+turn K1 1
+expect w01 192
+turn K1 1
+expect w01 288
+turn K1 1
+expect w01 384
+turn K1 1
+expect w01 576
+turn K1 1
+expect w01 768
+turn K1 1
+expect w01 1152
+turn K1 1
+expect w01 1536
+turn K1 1
+expect w01 2304
+turn K1 1
+expect w01 3072
+turn K1 1
+expect w01 3072
+turn K1 -1
+expect w01 2304
+turn K1 -1
+expect w01 1536
+turn K1 -1
+expect w01 1152
+turn K1 -1
+expect w01 768
+turn K1 -1
+expect w01 576
+turn K1 -1
+expect w01 384
+turn K1 -1
+expect w01 288
+turn K1 -1
+expect w01 192
+turn K1 -1
+expect w01 144
+turn K1 -1
+expect w01 96
+turn K1 -1
+expect w01 72
+turn K1 -1
+expect w01 48
+turn K1 -1
+expect w01 32
+turn K1 -1
+expect w01 24
+turn K1 -1
+expect w01 12
+turn K1 -1
+expect w01 6
+turn K1 -1
+expect w01 3
+# 1/32 and 1/16: a step in 32 and 16 beats. At 240 BPM (a beat 250 ms): 8 s and 4 s
+press PLAY
+turn ALGO 130 10
+release PLAY
+expect bpm 2400
+# (at 1/32 now)
+wait 2500
+press PLAY
+wait 40
+release PLAY
+wait 7600
+expect x01 35
+wait 600
+expect x01 30
+wait 7200
+expect x01 30
+wait 600
+expect x01 25
+turn K1 1
+expect w01 6
+wait 2500
+press PLAY
+wait 40
+release PLAY
+wait 3700
+expect x01 35
+wait 500
+expect x01 30
+wait 3300
+expect x01 30
+wait 600
+expect x01 25
+# 12, 24, 32, at 40 BPM (a beat 1500 ms), sixteen steps, step k the knob + 2k: 30, 32 .. 60. The step is read 1.1 s and
+# 1.8 s after the beat's start (a picture's time either way)
+tap OCT-
+tap OCT-
+tap OCT-
+expect l01 0
+key w0 down
+turn K2 1
+turn K2 -1
+key w0 up
+key w1 down
+turn K2 2
+key w1 up
+key w2 down
+turn K2 4
+key w2 up
+key w3 down
+turn K2 6
+key w3 up
+key w4 down
+turn K2 8
+key w4 up
+key w5 down
+turn K2 10
+key w5 up
+key w6 down
+turn K2 12
+key w6 up
+key w7 down
+turn K2 14
+key w7 up
+key w8 down
+turn K2 16
+key w8 up
+key w9 down
+turn K2 18
+key w9 up
+key w10 down
+turn K2 20
+key w10 up
+key w11 down
+turn K2 22
+key w11 up
+key w12 down
+turn K2 24
+key w12 up
+key w13 down
+turn K2 26
+key w13 up
+key w14 down
+turn K2 28
+key w14 up
+key w15 down
+turn K2 30
+key w15 up
+wait 50
+expect l01 16
+expect q0101 30
+expect q0102 32
+expect q0103 34
+expect q0104 36
+expect q0105 38
+expect q0106 40
+expect q0107 42
+expect q0108 44
+expect q0109 46
+expect q0110 48
+expect q0111 50
+expect q0112 52
+expect q0113 54
+expect q0114 56
+expect q0115 58
+expect q0116 60
+press PLAY
+turn ALGO -200 10
+release PLAY
+expect bpm 400
+# from 1/16 to 12
+turn K1 13
+expect w01 1152
+wait 2500
+press PLAY
+wait 40
+release PLAY
+wait 1056
+expect x01 46
+wait 700
+expect x01 58
+# 24
+turn K1 2
+expect w01 2304
+wait 2500
+press PLAY
+wait 40
+release PLAY
+wait 1056
+expect x01 >29
+expect x01 <33
+wait 700
+expect x01 54
+# 32
+turn K1 1
+expect w01 3072
+wait 2500
+press PLAY
+wait 40
+release PLAY
+wait 1056
+expect x01 >41
+expect x01 <45
+wait 700
+expect x01 >39
+expect x01 <43
+# saved and loaded again, each new value: 1/16 on sides, 1/32 on the radius, 12 on smoothing
+turn K1 -20
+expect w01 3
+key w0 down
+turn K1 1
+key w0 up
+expect target 0
+turn K1 -20
+turn K1 1
+expect w00 6
+key w0 down
+turn K3 5
+key w0 up
+expect target 2
+turn K1 -20
+turn K1 14
+expect w02 1152
+tap SAVE
+tap SAVE
+wait 200
+# (a start shows the buffer sent out, o0)
+reboot
+wait 200
+expect slot 1
+turn PRESET 2
+expect t0 4
+expect w00 6
+expect w01 3
+expect w02 1152
+# and 24 and 32
+tap SEQ
+key w0 down
+turn K2 1
+key w0 up
+expect target 1
+turn K1 -20
+turn K1 16
+expect w01 2304
+key w0 down
+turn K3 1
+key w0 up
+expect target 2
+turn K1 20
+expect w02 3072
+tap SAVE
+tap SAVE
+wait 200
+reboot
+wait 200
+turn PRESET 2
+expect w00 6
+expect w01 2304
+expect w02 3072
+# A save from before the five (written by the version before them, into slot 1's first copy): o1's noise has lists at 16
+# (scale) and 1/3 (offset), o2's shape at 1/8 (number 0), 8 (11) and 1 (5)
+data_erase 0xB7000
+data_erase 0xBA000
+data_erase 0xCF000
+data_write 0xB7000 4C4750310800000001000000640000002AE3CB01000140FFFFFFFFFFFFFFFF
+expect data_rc 0
+data_write 0xB701F FF7D460E93
+expect data_rc 0
+data_write 0xB7100 0100B004030000000100C8000A00500000010005001D000A00004000060014
+expect data_rc 0
+data_write 0xB711F 000001000100020064000A0030010C0000000A01020000000A010004000300
+expect data_rc 0
+data_write 0xB713E 01001E00010070010000000002010B0000000A01050000000A010003000400
+expect data_rc 0
+data_write 0xB715D 32001E001E0000
+expect data_rc 0
+reboot
+wait 100
+expect slot 1
+turn PRESET 1
+expect t0 1
+expect l00 1
+expect w00 1536
+expect l01 1
+expect w01 32
+turn PRESET 1
+expect t0 4
+expect l00 1
+expect w00 12
+expect l01 1
+expect w01 768
+expect l02 1
+expect w02 96
+expect fine 1
+expect fails 0
