@@ -125,3 +125,93 @@ beat 17000
 wait 60000
 expect beat100 >1711993
 expect beat100 <1712012
+# the light of a list's step is the first one's as soon as PLAY starts the bar anew, not the last one's until the next picture
+beat 0
+turn SELECT -9
+tap SEQ
+key w0 down
+spin K1 1
+key w0 up
+key w1 down
+spin K1 2
+key w1 up
+key w2 down
+spin K1 3
+key w2 up
+key w3 down
+spin K1 4
+key w3 up
+key w4 down
+spin K1 5
+key w4 up
+key w5 down
+spin K1 6
+key w5 up
+key w6 down
+spin K1 7
+key w6 up
+key w7 down
+spin K1 8
+key w7 up
+expect l00 8
+wait 2107
+press PLAY
+wait 15
+release PLAY
+wait 1
+expect keylit 0
+wait 1040
+expect keylit 2
+wait 2113
+press PLAY
+wait 15
+release PLAY
+wait 1
+expect keylit 0
+wait 1040
+expect keylit 2
+wait 2119
+press PLAY
+wait 15
+release PLAY
+wait 1
+expect keylit 0
+wait 1040
+expect keylit 2
+wait 2126
+press PLAY
+wait 15
+release PLAY
+wait 1
+expect keylit 0
+wait 1040
+expect keylit 2
+wait 2131
+press PLAY
+wait 15
+release PLAY
+wait 1
+expect keylit 0
+wait 1040
+expect keylit 2
+wait 2138
+press PLAY
+wait 15
+release PLAY
+wait 1
+expect keylit 0
+wait 1040
+expect keylit 2
+# nor has the first picture after a clock's start the last step (208), late in a long night
+beat 17000
+wait 1050
+midi FA 00 00
+midi F8 00 00
+expect x00 201
+wait 11
+expect x00 201
+wait 11
+expect x00 201
+wait 11
+expect x00 201
+wait 11

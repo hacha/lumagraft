@@ -524,8 +524,9 @@ static void chains_first(void)               /* o0: bent waves. The others: some
 static uint32_t bpm10 = 1200u;
 #define BEATS 24576                          /* the beat goes round there: whole cycles of every LFO (3 x 2^13) */
 static float beat;
-static float beat_rest;                      /* what the pictures' steps were more than `beat` could take: with the next one (an
-                                              * hour on, a float is so coarse that the tempo would be half a BPM off) */
+static float beat_rest;                      /* to the next picture's step: what the last ones' were more than `beat` could
+                                              * take (an hour on, a float is so coarse that the tempo would be half a BPM off);
+                                              * less what was gone of it when the beat was set anew */
 static float beat_off;                       /* while a buffer is drawn whose time is changed (RUSH, REVERSE): how far its
                                               * beat is from it (their sum: 0 .. BEATS, as the beat itself). Else 0 */
 static struct {
@@ -575,7 +576,7 @@ static uint32_t ck_now(void)                 /* (the host: its simulated time) *
 
 static float beat_wrap(float b) { return b < 0.0f ? b + (float)BEATS : b >= (float)BEATS ? b - (float)BEATS : b; }
 
-static float beat_gone(void)                 /* beats since the last picture, whose `beat` is */
+static float beat_gone(void)                 /* beats since `beat` was set: by the last picture, or beat_set */
 {
     return (float)(int32_t)(ck_now() - ck.beat_t) / (24.0f * CK_GAP((float)bpm10));
 }
@@ -594,7 +595,7 @@ static float ck_beat(uint32_t now)           /* the beat by the clock */
 static float ck_beats(float dt, uint32_t now)   /* a picture dt after the last one: how many beats on. At the clock's tempo,
                                               * a quarter of what it is off by on top; never back */
 {
-    float own = dt * 1e6f * (float)PLAT_TICKS_PER_US / (24.0f * ck.gap), off = ck_beat(now) - (beat + own);
+    float own = dt * 1e6f * (float)PLAT_TICKS_PER_US / (24.0f * ck.gap) + beat_rest, off = ck_beat(now) - (beat + own);
     if (off < -0.5f * (float)BEATS)
         off += (float)BEATS;
     if (off > 0.5f * (float)BEATS)
@@ -706,6 +707,13 @@ static uint32_t ck_poll(void)                /* what came in by MIDI: -> 1 the t
     return did;
 }
 
+static void beat_set(float to)               /* it is that beat at this moment: the next picture's step only from here on */
+{
+    beat_rest -= beat_gone();
+    beat = beat_wrap(to);
+    ck.beat_t = ck_now();
+}
+
 static void ck_tap(uint32_t t)               /* PLAY, pressed at t, with a clock: the beat starts there, by whole clocks; the
                                               * next ones, in time: it is a beat there */
 {
@@ -716,12 +724,7 @@ static void ck_tap(uint32_t t)               /* PLAY, pressed at t, with a clock
     tap.last = t;
     tap.n = 0;
     ck.pos = (uint32_t)((int32_t)(ck.pos + CK_WRAP) + by) % CK_WRAP;
-    beat = beat_wrap(beat + (float)by * (1.0f / 24.0f));
-}
-
-static void beat_set(float to)               /* it is that beat at this moment (the next picture adds all since the last) */
-{
-    beat = beat_wrap(to - beat_gone());
+    beat_set(beat_now() + (float)by * (1.0f / 24.0f));
 }
 
 static void tap_beat(uint32_t t)             /* PLAY, pressed at t: in time, the tempo from the last four gaps; the first, a new bar */
@@ -2199,12 +2202,11 @@ static int fx_stutter(void)                  /* STUTTER: 1 = between two lines, 
 
 static void make_frame(void)                 /* every buffer in use, once */
 {
-    float dt = frame_dt(), beats = ck.on ? ck_beats(dt, ck_now()) : dt * (float)bpm10 * (1.0f / 600.0f), rate = fx_rate(), move, over, at = beat + fx.off,
-          left = fx_freeze(dt);
+    float dt = frame_dt(), rate = fx_rate(), move, over, at = beat + fx.off, left = fx_freeze(dt),
+          beats = ck.on ? ck_beats(dt, ck_now()) : fm_maxf(dt * (float)bpm10 * (1.0f / 600.0f) + beat_rest, 0.0f);
     uint32_t b, todo, m = bufs_used(), out = bufs_read(1u << sent), was = ld_to(LD_DRAW);
     int ice = fx.stopped, stutter;
     over = beat;
-    beats += beat_rest;
     beat += beats;                           /* (all of it: a save stops the pictures, not the beat) */
     beat_rest = beats - (beat - over);
     ck.beat_t = ck_now();
@@ -2341,7 +2343,7 @@ static struct {
     uint8_t unfree;                          /* a pass of the main loop ended in something (ld_to not put back) */
     uint8_t nocam;                           /* `cam 0`: no app has the camera open */
     uint32_t slips, idle;                    /* undo_check's */
-    uint32_t keylights;                      /* the keys with a light now (lights) */
+    uint32_t keylights, keylit;              /* the keys with a light now; in full (lights) */
     uint32_t stale, look;                    /* panel_check's; when it looked last */
     uint32_t shot, mixed;                    /* the picture whose first band went; bands of another one after it (or
                                               * with other effects) */
@@ -4442,6 +4444,7 @@ static void lights(void)
     }
 #ifdef PLAT_HOST
     sim.keylights = keys | dim;
+    sim.keylit = keys;
 #endif
     plat_lights(b, keys, 1u << B_OCTUP | 1u << B_OCTDN | 1u << B_FX | 1u << B_ENV | 1u << B_EDIT | 1u << B_LFO | 1u << B_HOME | 1u << B_PLAY
                          | 1u << B_SEL | 1u << B_SEQ | 1u << B_REC | 1u << B_GLO | 1u << B_SAVE | 1u << B_ARP,
@@ -4986,7 +4989,8 @@ void app_init(void)
             pict[i][k] = 128u;
     gray = (1u << LG_BUFS) - 1u;
     bpm10 = 1200u;                           /* (the simulator starts again without clearing anything) */
-    beat = 0.0f;
+    beat = beat_rest = 0.0f;
+    bufs_drawn = 0;
     ck.on = ck.start = 0;
     ck.beat_t = ck_now();
     tap.any = 0;
@@ -5402,7 +5406,11 @@ int app_expect(const char *what, int *got)
         *got = (int)sim.stale;
     else if (!strcmp(what, "keylights"))     /* so many keys have a light, in full or dim */
         *got = __builtin_popcount(sim.keylights);
-    else if (!strcmp(what, "bpm"))
+    else if (!strcmp(what, "keylit")) {      /* the white key lit in full, the first of them (-1: none) */
+        for (*got = 0; *got < 16 && !(sim.keylit >> WK[*got] & 1u);)
+            ++*got;
+        *got = *got < 16 ? *got : -1;
+    } else if (!strcmp(what, "bpm"))
         *got = (int)bpm10;
     else if (!strcmp(what, "clock"))         /* 1: a MIDI clock carries the beat */
         *got = ck.on;
