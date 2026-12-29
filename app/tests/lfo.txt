@@ -76,6 +76,47 @@ expect face 0
 wait 100
 expect fine 1
 expect fails 0
+# SEL with FROM or TO, both about the knob: one that has stopped at the knob's end moves the other by a click all the
+# same (that one is not pulled in to it), out and in; and from the other's side
+tap HOME
+turn SELECT -9
+tapkey b0
+tapkey w0
+expect v02 0
+turn K3 3
+turn K3 -3
+expect v02 0
+tap LFO
+turn K1 1
+expect a02 0
+expect b02 100
+press SEL
+turn K3 -1
+expect a02 0
+expect b02 101
+turn K3 1
+turn K3 1
+expect a02 0
+expect b02 99
+turn K4 1
+expect a02 0
+expect b02 100
+turn K4 -2
+expect b02 98
+release SEL
+# the knob off its end: both ends move
+tap HOME
+turn K3 60
+expect v02 60
+tap LFO
+press SEL
+spin K4 -50
+expect a02 12
+expect b02 108
+turn K3 1
+expect a02 13
+expect b02 107
+release SEL
 # every change was one of undo's steps, and each goes back to just what was there (undo_check in app.c)
 expect slips 0
 expect idle 0

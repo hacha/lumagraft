@@ -4172,8 +4172,17 @@ static void lfo_turn(node_t *n, uint32_t k, int32_t d, int32_t pace, int both)  
     } else if (k == 1u) {
         n->lr[g] = RATE_ORDER[clamp((int32_t)order_at(RATE_ORDER, n->lr[g]) + d, 0, (int32_t)NRATE - 1)];
     } else {                                 /* FROM, TO: from the value shown */
+        int32_t v = n->p[g], u, w;
         k -= 2u;
-        n->le[k][g] = (int16_t)(turned(q, knob_near(n, g, n->le[k][g]), d, pace) - n->p[g]);
+        u = knob_near(n, g, n->le[k][g]);
+        w = knob_near(n, g, n->le[k ^ 1u][g]);
+        if (both && (u <= q->lo || u >= q->hi) && (w < v ? v - w : w - v) > (u < v ? v - u : u - v)) {
+            k ^= 1u;                         /* (this one stopped at the knob's end, nearer than the other: by the other,
+                                              * which would jump as near) */
+            d = -d;
+            u = w;
+        }
+        n->le[k][g] = (int16_t)(turned(q, u, d, pace) - n->p[g]);
         if (both)
             n->le[k ^ 1u][g] = (int16_t)-n->le[k][g];
     }
