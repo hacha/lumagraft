@@ -209,6 +209,8 @@ On the SEQ page, the ENV page, the FX page and the 2 pages of GLO, some keys and
 | Black keys | Dimly lit. The chosen group is fully lit |
 | Black keys (ENV page) | OP1 to OP3 are dimly lit. The key attached to the open knob, and keys you hold, are fully lit |
 | Black keys (FX page) | All 11 are dimly lit. The ones in effect are fully lit |
+| Black keys (SEQ page) | Only dimly lit. None is fully lit |
+| Black keys (slots page and page 2 of GLO) | Off |
 | White keys | Dim light marks the keys that have a kind in the chosen group. Full light marks the kind of the focused node |
 | White keys (ENV and FX pages, and page 2 of GLO) | Off |
 | White keys (SEQ page) | Dim light marks the steps in the list, full light marks the current step |
@@ -218,7 +220,7 @@ On the SEQ page, the ENV page, the FX page and the 2 pages of GLO, some keys and
 | ENV | You are on the ENV page |
 | FX | You are on the FX page |
 | ARP | The focused node is off (not lit on FX, slots and page 2 of GLO, or while an empty place is open) |
-| OCT+ | An empty place is open, or you are choosing a kind |
+| OCT+ | An empty place is open, or you are choosing a kind (moving to the `+` at the end with SELECT does not light it by itself) |
 | SEQ, LFO | You are on that page |
 | GLO | You are on the slots page or page 2 of GLO |
 | SAVE | You are on the slots page |
@@ -587,7 +589,7 @@ Press **LFO**, and, as with SEQ, the LFO of the knob you touched last opens. ALG
 
 If you use SQUARE or RANDOM at a fast RATE on brightness, the picture flashes (see "About flashing light" in 7. The nodes).
 
-On the LFO page, unlike the SEQ page, the white keys and OCT+ still change the chain. OCT− does not remove the node, it removes the LFO. Holding EDIT and pressing OCT− still undoes here, and it can bring a removed LFO back.
+On the LFO page, unlike the SEQ page, the white keys and OCT+ still change the chain, and they also close the page and go back to home. OCT− does not remove the node, it removes the LFO. Holding EDIT and pressing OCT− still undoes here, and it can bring a removed LFO back.
 
 ---
 
@@ -611,7 +613,7 @@ Make the triangle you laid on in "Making a branch" in 6. Build a chain larger on
 
 ![The ENV page. Under a white triangle that has grown are the header (o0, the violet ENV tag, shape, OCT- REMOVE, 120.5) and the chain, where sha is amber with a violet mark above it. Below are radius 0.31, the hint ALGORITHM ANOTHER KNOB, KEY OP1, DECAY 0.20 S, TO 0.86 (with a small +0.55 at the top right) and their bars. The range up to TO is violet](img/screen-env.png "OP1 attached to the radius of sha")
 
-Another example. Add `kaleid`, set K3 (amount) to 0.00, press **ENV**, then press **OP2**, and set K4 (TO) to 1.00. It is a kaleidoscope only while you hold OP2.
+Another example. Go back with **HOME** and turn SELECT right to the `+` at the end (with the focus still on `sha`, it would go into the branch, and only the triangle would become a kaleidoscope). Add `kaleid`, set K3 (amount) to 0.00, press **ENV**, then press **OP2**, and set K4 (TO) to 1.00. It is a kaleidoscope only while you hold OP2.
 
 ### Controls on the ENV page
 
@@ -629,7 +631,7 @@ Turn a knob and then press **ENV**, and the ENV page of that knob opens. As with
 | OCT− | Removes the key. Does not remove the node (with no key, `NO KEY HERE`) |
 | ALGORITHM | Goes to another knob of the same node. After the last knob comes `on/off` |
 | ENV, HOME | Goes back to home |
-| SELECT | Moves the focus to another node. The page stays open |
+| SELECT | Moves the focus to another node. The page stays open, but on the `+` at the end or on o0 to o3 it closes and goes back to home |
 | OCT+ | Opens an empty place after the focus and goes back to home |
 | ARP | Turns the focused node off or on (6. Build a chain) |
 
@@ -761,7 +763,7 @@ Press **FX** to go to the FX page. It is a page you play with the black keys. Th
 
 Start from where "Try it" in 10. Trigger keys OP1 to OP3 (ENV) left off, with OP1 attached to the radius of `sha`.
 
-1. Press **FX**.
+1. Press **HOME**, then **FX**.
 2. Hold the 11th black key (GLITCH). It works only while you hold it.
 3. While holding it, turn **K1**. The strength of the tearing changes.
 4. While holding GLITCH, hold the 1st black key (OP1) too. The triangle grows. Below, you see the name OP1 and the attached knob, `SHA RADIUS`.
@@ -858,6 +860,9 @@ Press **SAVE** or **GLO** to go to the slots page.
 | OCT− twice | Deletes the chosen slot. The page stays open |
 | OCT+ on the `NEW` row (ALGORITHM, SELECT, white key 5) or on an empty slot | Starts over from the first chains |
 | HOME | Closes without doing anything |
+| ENV, LFO, SEQ, FX | Goes to that page |
+| PRESETS | Changes the buffer you work on and closes the page |
+| REC | Sends the buffer you work on out to the camera |
 | GLO | Goes to page 2 (display and MASTER settings) |
 
 ![The slots page. 1 and 2 show the contents of their chains, osc, scr, noi, mod, sha, lu, lay, 3 and 4 show empty, and NEW is below them. Row 2 is amber and has the mark of the slot in use. The header shows SLOTS, OCT+ LOAD, SAVE, OCT- DELETE, GLO DISPLAY](img/screen-slots.png "The slots page")
@@ -904,6 +909,7 @@ As with the knobs on other pages, the 3 sit at the K1, K2 and K4 positions on th
 | GLO, SAVE | Goes back to the slots page (SAVE saves nothing here) |
 | HOME | Closes |
 | LFO, SEQ, ENV, FX | Goes to that page |
+| PRESETS | Changes the buffer you work on and closes the page |
 
 On this page, K3, ALGORITHM, SELECT, the white keys, EDIT, OCT+ and OCT− do nothing. The header reads `GLO SLOTS   HOME CLOSE`, with the tempo at the right end. The line above `FPS` and `LOAD` reads `ON THIS SCREEN ONLY`, and above `MASTER` it reads `BRIGHTNESS`.
 
@@ -979,7 +985,7 @@ Reading the buttons and knobs, and USB handling, are not counted.
 
 ### Messages
 
-They show in the header for about 1 second. n is the slot number.
+They show in the header for about 1 second (`DELETE n?   OCT- AGAIN` stays until you answer it). n is the slot number.
 
 | Shown | Meaning |
 | --- | --- |
