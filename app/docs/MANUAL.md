@@ -867,17 +867,18 @@ Choose the `NEW` row at the bottom, or an empty (`empty`) slot, and press **OCT+
 
 Press **GLO** again on the slots page to go to the page where you choose what to show over the picture on the FM-1 screen, and whether to use MASTER. Press GLO once more to go back to the slots page.
 
-| Knob | Name | When on | First |
+| Knob | Name | What it does | First |
 | --- | --- | --- | --- |
-| K1 | `FPS` | Shows frames per second over the picture on the FM-1 screen | Off |
-| K2 | `LOAD` | Shows the load of the 2 cores over the picture on the FM-1 screen | Off |
-| K4 | `MASTER` | The MASTER knob changes the brightness of the picture sent out (11. Buffers and feedback) | Off |
+| K1 | `FPS` | Shows frames per second over the picture on the FM-1 screen. 3 settings: `OFF`, `SMALL`, `FULL` | `OFF` |
+| K2 | `LOAD` | Shows the load of the 2 cores over the picture on the FM-1 screen. 3 settings: `OFF`, `SMALL`, `FULL` | `OFF` |
+| K4 | `MASTER` | When `ON`, the MASTER knob changes the brightness of the picture sent out (11. Buffers and feedback) | `OFF` |
 
-As with the knobs on other pages, the 3 sit at the K1, K2 and K4 positions on the screen, each with `ON` or `OFF` and a bar.
+As with the knobs on other pages, the 3 sit at the K1, K2 and K4 positions on the screen, each with its setting and a bar. `FPS` and `LOAD` read `OFF`, `SMALL` or `FULL`, and the bar is empty, half or full. `MASTER` reads `ON` or `OFF`.
 
 | Action | Result |
 | --- | --- |
-| K1, K2, K4 | Turn right for on, left for off (one click switches) |
+| K1, K2 | One click right goes to the next setting, one click left goes back |
+| K4 | Turn right for on, left for off (one click switches) |
 | GLO, SAVE | Goes back to the slots page (SAVE saves nothing here) |
 | HOME, EDIT | Closes |
 | LFO, SEQ, ENV, FX | Goes to that page |
@@ -890,9 +891,18 @@ What you choose stays after power off. It is not kept in slots, so loading and `
 
 ### Reading FPS and LOAD
 
-FPS and LOAD are laid over the top edge of the picture on the FM-1 screen, on a dark band. They do not go into the camera picture. The numbers update every 1 second.
+FPS and LOAD are laid over the picture on the FM-1 screen. They do not go into the camera picture. They update every 1 second. You set `FPS` and `LOAD` separately.
 
-![On a dark band at the top edge of the picture are the line FPS, PICTURE 30.0, CAMERA 30.0, the line CORE 1 59%, DRAW 13, JPEG 40, SCREEN 6, WAIT 2, and the line CORE 2 43%, DRAW 10, JPEG 33. The right end of the header reads 120.0](img/screen-load.png "Both FPS and LOAD on. The picture was taken in the simulator, and the numbers are examples")
+**`SMALL`** shows them small, in the corners.
+
+- **FPS**: a small box in the top left corner reads, for example, `FPS 30`. It is the number of frames of picture made per second, rounded to a whole number, the same as `PICTURE` in `FULL`.
+- **LOAD**: a small bar in the bottom left corner, with no number. It fills to the right, and the right end is 100%. It shows the busier of the 2 cores (the larger of the % of `CORE 1` and `CORE 2` below). It is white, and turns red from 95% up. When it stays red, the patch is about at the limit, and frames are likely being dropped (check with FPS). Remove some nodes.
+
+![A small dark box in the top left corner of the picture reads FPS 30, and a small bar in the bottom left corner is white to a bit over the middle. Nothing covers the rest of the picture. The header shows o0, shape, and 120.5 at the right end](img/screen-small.png "Both FPS and LOAD at SMALL. The picture was taken in the simulator, and the numbers are examples")
+
+**`FULL`** shows the details on dark bands: 1 line for FPS along the top edge of the picture, and 2 lines for LOAD along the bottom edge.
+
+![On a dark band at the top edge of the picture is the line FPS, PICTURE 30.0, CAMERA 30.0. On a dark band at the bottom edge are the line CORE 1 59%, DRAW 13, JPEG 40, SCREEN 6, WAIT 2, and the line CORE 2 43%, DRAW 10, JPEG 33. The right end of the header reads 120.0](img/screen-load.png "Both FPS and LOAD at FULL. The picture was taken in the simulator, and the numbers are examples")
 
 The **FPS** line has `FPS` at the left end, followed by these.
 
@@ -928,7 +938,7 @@ Reading the buttons and knobs, and USB handling, are not counted.
 | The camera picture does not change | The buffer you work on is not going to the camera (the box in the header is not filled). Press REC |
 | The picture is dark or black | If MASTER is on in page 2 of GLO and the MASTER knob is turned left, turn it right. If you are holding the `BLACK` key on the FX page (or the `STROBE` key with COLOR at BLACK), let go |
 | Turning a knob changes nothing | Check whether a `+` is open, you are choosing a kind, you are on a GLO page, you are on the FX page (the knobs belong to the effects), the node is off (`OFF` or `OFF BY` in the header), or the source is o0 to o3 (no knobs) |
-| Turning K1 to K4 changes something else | You are on the SEQ, LFO or ENV page. On the FX page, K1 and K2 change the values of `BLACK` to `GLITCH`, and in page 2 of GLO, K1, K2 and K4 switch FPS, LOAD and MASTER. Go back with HOME |
+| Turning K1 to K4 changes something else | You are on the SEQ, LFO or ENV page. On the FX page, K1 and K2 change the values of `BLACK` to `GLITCH`, and in page 2 of GLO, K1, K2 and K4 change the settings of FPS, LOAD and MASTER. Go back with HOME |
 | An unfamiliar page opened when I pressed ENV | It is the ENV page. Press ENV again or HOME to go back |
 | I want to turn a node off | Press ARP briefly. The same brings it back |
 | I switch with ARP, but it goes back when I let go | A press longer than 0.4 seconds switches only while held. Press briefly to keep it switched |
@@ -941,7 +951,7 @@ Reading the buttons and knobs, and USB handling, are not counted.
 | I cannot remove or move a node | The source at the head of the chain stays |
 | The whole picture changes, not just the branch | Put the focus inside the branch (on its source or a node in it) and add there |
 | EDIT does not bring back knob values | EDIT undoes only how the chain is put together |
-| The movement is jerky | Press GLO twice, and turn K1 (FPS) and K2 (LOAD) right to check (14. Slots). If `PICTURE` is below 30, the patch is too heavy, so remove some nodes |
+| The movement is jerky | Press GLO twice, and set `FPS` to `SMALL` to check (14. Slots). Below 30, the patch is too heavy. A red `LOAD` bar means the same. `FULL` shows what the time goes into. Remove some nodes |
 | Beat 1 is off although I follow MIDI clock | With gear that does not send Start, or with playback from the middle of a song, beat 1 is unknown. Wait 2 seconds or more, then tap PLAY once on beat 1 (12. Tempo) |
 | There is no sound | Lumagraft makes no sound |
 
