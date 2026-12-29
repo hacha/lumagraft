@@ -171,7 +171,8 @@ enum { OP_FILL, OP_AFFINE, OP_CLAMP, OP_REPEAT, OP_MREPEAT, OP_KALEID, OP_PIXELA
        OP_MOD, OP_MODROT, OP_MODSCA,
        OP_OSC, OP_NOISE, OP_VORONOI, OP_SHAPE, OP_GRADIENT, OP_BUF, OP_COPY, OP_CONST, OP_TABLE, OP_TONE, OP_BLEND,
        OP_STORE };
-enum { F_RGB = 1u, F_ALPHA = 2u, F_RGB2 = 4u, F_ALPHA2 = 8u };   /* the colour's channels; the second picture's */
+enum { F_RGB = 1u, F_ALPHA = 2u, F_RGB2 = 4u, F_ALPHA2 = 8u,   /* the colour's channels; the second picture's */
+       F_BUF = 16u };            /* a buffer's in it: as bytes, 1 can come back as a little less */
 typedef struct {
     uint8_t op, s, d, fl;        /* registers: from, to */
     uint8_t b, k;                /* the second picture's; the color or blend node's place in its group */
@@ -495,6 +496,12 @@ static inline float hsv_ch(float h, float s, float v)   /* one channel, h turned
     return v * (1.0f + s * (unit(t) - 1.0f));
 }
 
+static float step_of(float x, const float *f)   /* posterize: x, 0..1, at the step it is on (f: as tone_set has them) */
+{
+    float t = x > 0.0f ? (float)(int32_t)(fm_powf(x, f[1]) * f[0] + 0.0001f) / f[0] : 0.0f;
+    return t > 0.0f ? fm_powf(t, f[3]) : 0.0f;
+}
+
 /* a color node on n colours: a table, a constant (n = 1) or the pixels. fl: the channels there are; o->k the node */
 static void tone(const op_t *o, float *const c[4], uint32_t n, uint32_t fl)
 {
@@ -518,9 +525,14 @@ static void tone(const op_t *o, float *const c[4], uint32_t n, uint32_t fl)
                 q[x] = q[x] * f[1] + f[0];
         break;
     case ND_POSTERIZE:
-        for (k = 0; k < nch; k++)
+        for (k = 0; k < nch; k++) {
+            if (n == 1u) {                   /* (a flat one can be just on a step) */
+                c[k][0] = step_of(unit(c[k][0]), f);
+                continue;
+            }
             for (x = 0, q = c[k]; x < n; x++)
-                q[x] = lut[(uint32_t)(unit(q[x]) * 255.0f + 0.005f)];   /* (the last one only for all of 1) */
+                q[x] = lut[(uint32_t)(unit(q[x]) * 255.0f + f[2])];
+        }
         break;
     case ND_SATURATE:                        /* (only where there is colour) */
         for (x = 0; x < n; x++) {
@@ -597,7 +609,7 @@ static uint32_t tone_set(const lg_node_t *n, op_t *o, uint32_t fl, float *lut)  
                                                          * it, ~0: it does nothing here (o->k set) */
 {
     uint32_t i, k = n->type & 15u;
-    float a, b;
+    float a;
     o->k = (uint8_t)k;
     o->n = 0;
     o->f[0] = n->v[0];
@@ -614,13 +626,15 @@ static uint32_t tone_set(const lg_node_t *n, op_t *o, uint32_t fl, float *lut)  
         o->f[1] = 1.0f - 2.0f * n->v[0];
         return fl;
     case ND_POSTERIZE:
-        b = (float)(int32_t)fm_maxf(n->v[0] + 0.01f, 1.0f);
-        a = 1.0f / n->v[1];
+        o->f[0] = (float)(int32_t)fm_maxf(n->v[0] + 0.01f, 1.0f);
+        o->f[3] = 1.0f / n->v[1];
+        a = fl & F_BUF ? 0.0f : 0.5f;        /* the last place, all white, is for just 1 (else a line along osc's crests);
+                                              * with a buffer in it, for what is nearest to it too */
+        o->f[2] = a > 0.0f ? 0.005f : 0.5f;
         lut[0] = 0.0f;
-        for (i = 1; i < 256u; i++) {
-            float t = (float)(int32_t)(fm_powf((float)i * (1.0f / 255.0f), n->v[1]) * b + 0.0001f) / b;
-            lut[i] = t > 0.0f ? fm_powf(t, a) : 0.0f;
-        }
+        for (i = 1; i < 255u; i++)
+            lut[i] = step_of(((float)i + a) * (1.0f / 255.0f), o->f);
+        lut[255] = step_of(1.0f, o->f);
         o->t[0] = lut;
         return fl;
     case ND_COLOR:
@@ -726,9 +740,9 @@ static void source(const lg_node_t *n, uv_t *c, leaf_t *l)
         }
         for (k = 0; k < (l->fl ? 3u : 1u); k++) {
             for (i = 0; l->t[k] && i < TAB; i++)
-                l->t[k][i] = fm_minf(0.5f + 0.5f * fm_sin_turns(wrap((float)i * (1.0f / 256.0f)
-                                                                     + (l->fl ? ((float)k - 1.0f) * w : 0.0f), 1.0f)),
-                                     0.99996f);  /* (not quite 1: posterize has a step for just 1) */
+                l->t[k][i] = lim(0.5f * fm_sin_turns(wrap((float)i * (1.0f / 256.0f)
+                                                          + (l->fl ? ((float)k - 1.0f) * w : 0.0f), 1.0f)), 0.49996f) + 0.5f;
+                                             /* (not quite 0 to 1: posterize has a step for just 1, inverted or not) */
         }
         break;
     case ND_NOISE:
@@ -802,7 +816,7 @@ static void source(const lg_node_t *n, uv_t *c, leaf_t *l)
         break;
     default:                                 /* a buffer */
         k = n->type - ND_O0;
-        l->fl = P.gray >> k & 1u ? 0u : F_RGB;
+        l->fl = F_BUF | (P.gray >> k & 1u ? 0u : F_RGB);
         if (c->reg < 0 && c->same) {
             o = emit(OP_COPY, 0, d);         /* pixel for pixel: exactly what is there */
         } else {
@@ -935,6 +949,7 @@ static col_t picture(uint32_t s, uint32_t e, uv_t *c)
                 o->f[0] = n->v[0];
                 o->fl = (uint8_t)(l.fl | (r.fl & F_RGB ? F_RGB2 : 0u) | (r.fl & F_ALPHA ? F_ALPHA2 : 0u));
                 P.cused--;
+                l.fl |= r.fl & F_BUF;
                 if (n->type == ND_MASK)
                     l.fl |= F_ALPHA;
                 else if (r.fl & F_RGB)

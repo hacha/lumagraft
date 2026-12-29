@@ -55,6 +55,66 @@ tapkey b0
 tapkey w4
 wait 600
 expect brightest >250
+# nor along the bottoms of osc, inverted
+tap GLO
+tapkey w4
+tap OCT+
+wait 100
+turn SELECT 2
+tap OCT-
+spin K3 -400
+spin K1 -100
+tapkey b2
+tapkey w8
+tapkey w6
+wait 600
+expect n 3
+expect brightest <150
+expect brightest >110
+# a flat gray just on a step is on it: 0.5 of two steps
+tap GLO
+tapkey w4
+tap OCT+
+wait 100
+turn SELECT 2
+tap OCT-
+tapkey b0
+tapkey w6
+spin K1 -50
+spin K2 50
+spin K3 50
+tapkey b2
+tapkey w6
+spin K1 -1
+spin K2 40
+wait 600
+expect v00 50
+expect v01 50
+expect v02 50
+expect v10 2
+expect v11 100
+expect brightest 127
+# all of a colour, from a buffer (as bytes: a little less): the last step
+tap GLO
+tapkey w4
+tap OCT+
+wait 100
+turn PRESET 1
+tapkey b0
+tapkey w6
+spin K1 -200
+spin K2 100
+spin K3 60
+turn PRESET -1
+turn SELECT 2
+tap OCT-
+tapkey b0
+tapkey w8
+tapkey b2
+tapkey w6
+wait 600
+expect n 2
+expect brightest >150
 # a wide shape with a wide edge, small: black all around it (its edge stopped short of its end: gray)
 tap GLO
 tapkey w4
