@@ -2649,7 +2649,7 @@ static uint16_t page_c(void)                 /* its tag: the colour of what it i
 static int32_t head_tag(int32_t x, const char *s, uint16_t box, uint16_t in, uint16_t c)   /* a word in a box; -> its end */
 {
     int32_t w = text_w(&FONT_XS, s) + 8;
-    cv_rect(x, 3, w, 13, box);               /* (as high as a node's; the marks over those come close below) */
+    cv_rect(x, 3, w, 13, box);               /* (clear of the marks over the nodes below) */
     if (in != box)
         cv_rect(x + 1, 4, w - 2, 11, in);
     cv_text(x + 4, 2, &FONT_XS, s, c);
@@ -2764,8 +2764,8 @@ static uint32_t movers(const node_t *n)      /* bit 0: a key moves something in 
     return m;
 }
 
-#define TILE_Y 4                             /* a node's box: what moves in it is marked over it */
-#define TILE_H 13
+#define TILE_Y 3                             /* a node's box: what moves in it is marked right on top of it */
+#define TILE_H 14
 #define TILE_GAP 3                           /* to the next one */
 static void draw_chain(void)                 /* y 153..176: the chain, the focus kept in sight; a line under each branch, one
                                               * through whatever is off (a branch: all of it) */
@@ -2805,8 +2805,8 @@ static void draw_chain(void)                 /* y 153..176: the chain, the focus
         if (a + w <= 0 || a >= 240)
             continue;
         if (cand) {                          /* being picked: an outline, not in the picture yet */
-            cv_rect(a, TILE_Y - 1, w, TILE_H + 2, C_WHITE);
-            cv_rect(a + 1, TILE_Y, w - 2, TILE_H, C_BLACK);
+            cv_rect(a, TILE_Y, w, TILE_H + 1, C_WHITE);
+            cv_rect(a + 1, TILE_Y + 1, w - 2, TILE_H - 1, C_BLACK);
             cv_text(a + 3, 2, &FONT_XS, tag, C_WHITE);
             continue;
         }
@@ -2830,13 +2830,13 @@ static void draw_chain(void)                 /* y 153..176: the chain, the focus
         if (p == at && !pick.mode && !fxs && !ui.gap)
             cv_rect(off + x[p] + 1, TILE_Y + TILE_H / 2, x[p + 1u] - x[p] - 2 - TILE_GAP, 1, C_HI);
     }
-    for (i = 0; i < c->n; i++) {             /* what moves in it, over it, each its place from the left: a key,
-                                              * an LFO, a list (the three as wide as the narrowest box) */
+    for (i = 0; i < c->n; i++) {             /* what moves in it, over it, each its place at the right end: a
+                                              * key, an LFO, a list */
         static const uint16_t MARK[2][3] = {{C_ENV, C_LFO, C_SEQ}, {RGB(88, 66, 128), RGB(36, 112, 56), RGB(128, 48, 88)}};
         uint32_t p = i + (ins && i >= at), has = movers(NODE_AT(i));
         for (k = 0; k < 3u; k++)
             if (has >> k & 1u && !(pick.mode && p == at))
-                cv_rect(off + x[p] + (int32_t)k * 5, 0, 4, 3, MARK[by[i] != LG_MAX][k]);
+                cv_rect(off + x[p + 1u] - TILE_GAP - 11 + (int32_t)k * 4, 0, 3, 3, MARK[by[i] != LG_MAX][k]);
     }
     for (i = 1; i < c->n; i++) {             /* the branches */
         uint32_t deep = LG_BINARY(NODE_AT(i)->type) ? stack_at(c, i, 0) : 0u, p, q;
