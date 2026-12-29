@@ -118,6 +118,16 @@ expect n 4
 expect v30 4
 expect v31 100
 expect brightest 63
+# and 0.5 of two
+turn K1 -2
+turn SELECT -9
+spin K1 25
+spin K2 25
+spin K3 25
+wait 600
+expect v00 50
+expect v30 2
+expect brightest 127
 # all of a colour, from a buffer (as bytes: a little less): the last step
 tap GLO
 tapkey w4

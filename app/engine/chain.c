@@ -634,9 +634,9 @@ static uint32_t tone_set(const lg_node_t *n, op_t *o, uint32_t fl, float *lut)  
         if (!(fl & F_BUF)) {                 /* else the last, all white, is for just 1 (or there is a line along osc's
                                               * crests), and the others where most of the flat colours the knobs give are on
                                               * the right side of a step */
-            a = -0.455f;
-            o->f[4] = 254.05f;
-            o->f[2] = 0.955f;
+            a = -0.479f;
+            o->f[4] = 254.006f;
+            o->f[2] = 0.999f;
         }
         lut[0] = 0.0f;
         for (i = 1; i < 255u; i++)
