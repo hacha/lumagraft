@@ -1,6 +1,7 @@
 # Every one of the 41 kinds goes in and draws (engine/lg.h: group * 16 + place)
 turn PRESET 2
-wait 300
+master 4096
+wait 260
 tapkey 1
 # sources
 tapkey 0

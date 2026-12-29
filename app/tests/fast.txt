@@ -1,7 +1,8 @@
 # The sequencer's fast (K1 on the SEQ page, no key held): its 18 values in the knob's order, the pace of the new ones, and
 # slots, where a save from before the new ones keeps its speeds. w: the pace, in 96ths of a step a beat (1/32 is 3, 1 is
 # 96, 32 is 3072)
-wait 300
+master 4096
+wait 260
 turn PRESET 2
 tap SEQ
 expect target 0

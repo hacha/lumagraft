@@ -1,6 +1,7 @@
 # ARP: tapped, the focused node off, or on again; held longer, only as long as it is held. oI: what stays (and is saved),
 # cI: what is so now (the place of the node that has it out, -1 none)
-wait 300
+master 4096
+wait 260
 turn SELECT 9
 turn SELECT -1
 expect focus 2

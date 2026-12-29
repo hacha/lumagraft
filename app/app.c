@@ -47,11 +47,12 @@
  *                chains, in no slot (SAVE then opens the page at the empty one). After a load or NEW EDIT goes back to
  *                the patch before it, until something is changed. The tempo stays as it is at both; the FM-1 starts with
  *                the slot used last, and its tempo
- *   GLO again    the second page, what goes over the picture (on this screen alone), a knob each, right on, left off: K1
- *                the frame rates, K2 what the two cores' time goes into. GLO goes back to the slots
+ *   GLO again    the second page, a knob each, right on, left off: what goes over the picture, on this screen alone (K1
+ *                the frame rates, K2 what the two cores' time goes into), and K4, whether MASTER is the picture's light.
+ *                GLO goes back to the slots
  *   PRESETS      the buffer worked on
  *   REC          sends that buffer out to the camera
- *   MASTER       nothing yet
+ *   MASTER       the light of what goes out, down to black (GLO's second page: or nothing)
  *
  * A frame: the buffers in use (the one shown, the one sent out, those they read), each: the lists and LFOs move the
  * knobs, the engine draws the rows (split between the two cores). Then, while a computer takes the camera, the JPEG in
@@ -1055,7 +1056,7 @@ static int patch_unpack(const uint8_t *s, uint32_t len, uint32_t ver)   /* into 
  * theirs (up to 0xB6FFF and from 0xDA000). Each slot two copies, a save writes the older one: the sectors it needs
  * erased, the patch, read back, its header last. So a save that breaks off leaves the one before it.
  * The journal: a byte for each slot loaded or saved, the last one what the next start begins with; and one for each
- * change of what the screen shows (SHOW_MARK: not in a patch). Bytes go in with no
+ * change on GLO's second page (SHOW_MARK: not in a patch). Bytes go in with no
  * erase (an erase stops everything for tens of ms: the pictures would halt at a load); a save erases it when it is full */
 #define NSLOT 4u
 #define SEL_NEW NSLOT
@@ -1063,7 +1064,7 @@ static int patch_unpack(const uint8_t *s, uint32_t len, uint32_t ver)   /* into 
 #define SLOT_SPAN 0x3000u                    /* a copy: three sectors */
 #define SLOT_BODY 256u                       /* the patch's place in it */
 #define SLOT_JOURNAL 0xCF000u
-#define SHOW_MARK 0xE0u                      /* the journal's other bytes: what the screen shows (show.on, 3 bits) */
+#define SHOW_MARK 0xE0u                      /* the journal's other bytes: GLO's second page (show.on, 4 bits) */
 #define SLOT_MAGIC 0x3150474Cu               /* "LGP1" */
 #define JOURNAL_MAGIC 0x314A474Cu            /* "LGJ1" */
 #define SLOT_VER 8u                          /* (1 to 7 are read too) */
@@ -1161,7 +1162,7 @@ static uint32_t journal_last(uint32_t mark)   /* the last byte of a kind in it: 
     const uint8_t *j = plat_data(SLOT_JOURNAL);
     uint32_t i = journal_end();
     for (; i > 4u; i--)
-        if (mark ? (j[i - 1u] & 0xF8u) == mark : j[i - 1u] < NSLOT)
+        if (mark ? (j[i - 1u] & 0xF0u) == mark : j[i - 1u] < NSLOT)
             return j[i - 1u];
     return 0xFFu;
 }
@@ -1198,11 +1199,13 @@ static void journal_add(uint32_t v, int saving)   /* saving: it may be begun aga
 }
 
 enum { SAVE_BAD, SAVE_BIG, SAVE_OK };
-static struct {                              /* what the screen shows besides (GLO's second page) */
+static struct {                              /* GLO's second page: what the screen shows besides, MASTER */
     uint8_t on;                              /* SHOW_.. */
     uint8_t keep;                            /* changed: to be written, when the screen has taken its last part (run) */
 } show;
-enum { SHOW_FPS = 2u, SHOW_LOAD = 4u, SHOW_N = 2u };   /* (1 was the tempo's, for a build: it is always there) */
+enum { SHOW_FPS = 2u, SHOW_LOAD = 4u, SHOW_FULL = 8u };   /* (1 was the tempo's, for a build: it is always there) */
+static const uint8_t SHOW_KNOB[LG_NP] = {SHOW_FPS, SHOW_LOAD, 0, SHOW_FULL};   /* each knob's; SHOW_FULL: MASTER is OFF, the
+                                              * picture as bright as it is (so ON with no journal, or an older one) */
 
 static int slot_save(uint32_t s, uint8_t *im)   /* im: PATCH_MAX bytes of RAM to work in. Not OK: what was in the slot is
                                               * still there */
@@ -1302,7 +1305,7 @@ static void slots_boot(void)                 /* a start: the slot used last of t
     }
     show.on = 0;
     if (journal_last(SHOW_MARK) != 0xFFu)
-        show.on = (uint8_t)(journal_last(SHOW_MARK) & (SHOW_FPS | SHOW_LOAD));
+        show.on = (uint8_t)(journal_last(SHOW_MARK) & (SHOW_FPS | SHOW_LOAD | SHOW_FULL));
     show.keep = 0;
     while (i > 4u && (j[i - 1u] >= NSLOT || sl.s[j[i - 1u]].copy > 1u))
         i--;                                 /* (deleted since) */
@@ -1736,10 +1739,26 @@ static float fx_freeze(float dt)             /* FREEZE: how much of its speed wh
     return fx.stopped ? 0.0f : 1.0f - fx.slow / t;
 }
 
-static void fx_picture(void)                 /* a picture was made: the effects on its way out, in time with the beat */
+#define MASTER_LO 64u                        /* (the pot's ends: 0..4092 on the device, and no two are alike) */
+#define MASTER_HI 4000u
+static uint32_t master_dim(void)             /* the light MASTER gives what goes out: 256 as it is, 0 black */
+{
+    static uint32_t at = 4096u;              /* where it is, but for the pot's noise */
+    uint32_t v = plat_master();
+    if (v + 12u < at || v > at + 12u || v <= MASTER_LO || v >= MASTER_HI)
+        at = v;
+    if (show.on & SHOW_FULL || at >= MASTER_HI)
+        return 256u;
+    return at <= MASTER_LO ? 0u : (at - MASTER_LO) * 256u / (MASTER_HI - MASTER_LO);
+}
+
+static uint32_t out_dim(void) { return fx_now.on ? fx_now.dim : 256u; }   /* the light of what goes out, 256: as it is */
+
+static void fx_picture(void)                 /* a picture was made: the effects on its way out, in time with the beat, and
+                                              * MASTER over all of them */
 {
     lg_fx_t *f = &fx_now;
-    uint32_t on = fx.on;
+    uint32_t on = fx.on, m = master_dim();
     f->dim = 256u;
     f->white = f->tear = 0;
     f->seed = (uint32_t)(beat * 8.0f);
@@ -1756,7 +1775,8 @@ static void fx_picture(void)                 /* a picture was made: the effects 
     }
     if (on >> FX_GLITCH & 1u)                /* other strips each 1/32 */
         f->tear = (uint8_t)fx.v[FX_GLITCH][0];
-    f->on = (on & (1u << FX_BLACK | 1u << FX_STROBE | 1u << FX_GLITCH)) != 0;
+    f->dim = (uint16_t)(f->dim * m >> 8);
+    f->on = m < 256u || (on & (1u << FX_BLACK | 1u << FX_STROBE | 1u << FX_GLITCH)) != 0;
 #ifdef PLAT_HOST
     f->on |= fx_through;
 #endif
@@ -2907,14 +2927,17 @@ static void draw_slots(void)                 /* a row a slot: what its output ch
     }
 }
 
-static void draw_show(void)                  /* GLO's second page: what the screen shows besides, a knob each */
+static void draw_show(void)                  /* GLO's second page: what the screen shows besides, MASTER; a knob each */
 {
-    static const char *const NAME[SHOW_N] = {"FPS", "LOAD"};
+    static const char *const NAME[LG_NP] = {"FPS", "LOAD", 0, "MASTER"};
     uint32_t i;
-    cv_text(4, 0, &FONT_T, "OVER THE PICTURE, ON THIS SCREEN ONLY", C_GRAY);
-    for (i = 0; i < SHOW_N; i++) {
+    cv_text(4, 0, &FONT_T, "ON THIS SCREEN ONLY", C_GRAY);
+    cv_text(184, 0, &FONT_T, "BRIGHTNESS", C_GRAY);
+    for (i = 0; i < LG_NP; i++) {
         int32_t x = (int32_t)i * 60 + 4;
-        int is = (show.on & SHOW_FPS << i) != 0;
+        int is = !(show.on & SHOW_KNOB[i]) == (SHOW_KNOB[i] == SHOW_FULL);
+        if (!NAME[i])
+            continue;
         cv_text(x, 13, &FONT_XS, NAME[i], C_GRAY);
         cv_text(x, 29, &FONT_S, is ? "ON" : "OFF", is ? C_WHITE : C_DIM);
         cv_rect(x, BARS_Y + 1, 52, 2, is ? C_HI : C_LINE);
@@ -3403,8 +3426,9 @@ static void video_step(void)
     }
     if (n > 26000 && vid.q > VQ_MIN)         /* towards 20..26 KB */
         vid.q -= n > 29000 && vid.q >= VQ_MIN + 6u ? 6u : 1u;
-    else if (n < 20000 && vid.q < VQ_MAX && !(fx.on & (1u << FX_BLACK | 1u << FX_STROBE)))
-        vid.q++;                             /* (those make it small: without them it is what it was) */
+    else if ((uint32_t)n * 256u < 20000u * out_dim() && vid.q < VQ_MAX && !(fx.on & (1u << FX_BLACK | 1u << FX_STROBE)))
+        vid.q++;                             /* (those make it small: without them it is what it was; MASTER does too: as
+                                              * big as it would be with the light turned up at once, or more) */
     scr.bytes += (n - scr.bytes) / 8;
     vid.encoded++;
     vid.lost = 0;
@@ -3442,6 +3466,7 @@ static logo_src_t intro_src(void)
     s.y = IN_Y;
     s.c = IN_C;
     s.live = pict[intro.shot];
+    s.dim = master_dim();
     s.panel = IN_PANEL;
     s.work = IN_WORK;
     return s;
@@ -3971,8 +3996,8 @@ static void knob_turn(uint32_t k, int32_t d, uint32_t keys, int sel)   /* sel: S
         *v = (uint16_t)clamp(*v + d * (i >= 100u ? PACE[0][pace] : 1), FX[fx.sel].k[k].lo, (int32_t)i);
         scr.ui_dirty |= UI_KNOBS;
     }
-    if (ui.face == FACE_SHOW && k < SHOW_N) {    /* right on, left off */
-        uint8_t on = (uint8_t)(d > 0 ? show.on | SHOW_FPS << k : show.on & ~(SHOW_FPS << k));
+    if (ui.face == FACE_SHOW && SHOW_KNOB[k]) {   /* right on, left off */
+        uint8_t b = SHOW_KNOB[k], on = (uint8_t)((d > 0) != (b == SHOW_FULL) ? show.on | b : show.on & ~b);
         if (on != show.on) {
             show.on = on;
             show.keep = 1;
@@ -4585,7 +4610,7 @@ void app_init(void)
 
 void app_splash(void)                        /* first thing at a start, before app_init: the line of light */
 {
-    logo_src_t s = {0, 0, 0, 0, IN_WORK};
+    logo_src_t s = {.work = IN_WORK};
     uint32_t b;
     lcd_fill(0, 0, 240, 240, C_BLACK);
     logo_frame(-1.0f, &s);
@@ -4889,7 +4914,7 @@ int app_expect(const char *what, int *got)
         *got = sl.ask;
     else if (!strcmp(what, "slots"))
         *got = (sl.s[0].copy < 2u) | (sl.s[1].copy < 2u) << 1 | (sl.s[2].copy < 2u) << 2 | (sl.s[3].copy < 2u) << 3;
-    else if (!strcmp(what, "show"))          /* fps 2 + load 4 */
+    else if (!strcmp(what, "show"))          /* fps 2 + load 4 + MASTER off 8 */
         *got = show.on;
     else if (!strcmp(what, "fx"))            /* bit: that effect is on (its black key's place) */
         *got = (int)fx.on;
@@ -4911,6 +4936,10 @@ int app_expect(const char *what, int *got)
         out_kept = out_sum(&hi), *got = 0;
     else if (!strcmp(what, "outchanged"))
         *got = out_sum(&hi) != out_kept;
+    else if (!strcmp(what, "dim"))           /* the light of what goes out, MASTER and BLACK: 256 as it is */
+        *got = (int)out_dim();
+    else if (!strcmp(what, "outfx"))         /* 1: it goes the effects' way (work), 0: as it is */
+        *got = fx_cam.on;
     else if (!strcmp(what, "outbright"))
         *got = (out_sum(&hi), (int)hi);
     else if (!strcmp(what, "over"))          /* the rows of figures over the picture */

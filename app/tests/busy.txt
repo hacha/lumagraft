@@ -1,5 +1,6 @@
 # A busy picture still reaches the camera: fine waves, colours apart, repeated, coloured
-wait 300
+master 4096
+wait 260
 spin K1 1800
 expect v00 2000
 spin K3 400
@@ -60,5 +61,30 @@ wait 1500
 key b3 up
 wait 600
 expect fx 0
+expect vover 0
+expect fails 0
+# MASTER makes it small too: turned up at once after a while in the dark, no frame too big; and the quality still goes up
+# at half light, once the picture is a plain one
+tap HOME
+expect vq <70
+master 0
+wait 3000
+master 4096
+wait 600
+expect vover 0
+master 1000
+wait 3000
+master 4096
+wait 600
+expect vover 0
+expect vq <70
+master 2048
+tapkey 1
+turn PRESET 2
+tap REC
+wait 2500
+expect vq 75
+master 4096
+wait 600
 expect vover 0
 expect fails 0

@@ -1,5 +1,6 @@
 # OCT+ opens an empty place (+) after the focused node, anywhere in the chain
-wait 300
+master 4096
+wait 260
 tap OCT+
 expect gap 2
 expect pick 0

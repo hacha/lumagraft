@@ -1,5 +1,6 @@
 # Four slots for the whole patch: GLO or SAVE opens their page, OCT+ loads, SAVE saves
-wait 600
+master 4096
+wait 560
 expect slot 0
 expect slots 0
 tap GLO

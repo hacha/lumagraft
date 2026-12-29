@@ -1,6 +1,7 @@
 # The free keys OP1, OP2, OP3 (b0, b1, b2) and the ENV page: a knob goes as far as TO says while its key is held, and back in
 # DECAY; a node is on. eIK: how far, dIK: DECAY (hundredths of a second), mIK: 2 there, 1 on the way back, 0 not at all
-wait 300
+master 4096
+wait 260
 turn SELECT 9
 tapkey b1
 tapkey w5

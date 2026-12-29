@@ -1,7 +1,8 @@
 # The values some nodes start with (solid, brightness, scroll, the modulates), and a branch's own source (noise scale 3.0,
 # osc freq 40.0) against the same one put in by itself (10.0, 60.0). First one plain osc: the startup chain's branch out,
 # another source, then a new osc
-wait 300
+master 4096
+wait 260
 turn SELECT 2
 tap OCT-
 expect n 1

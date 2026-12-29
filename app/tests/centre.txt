@@ -1,5 +1,6 @@
 # A centred knob spun past its middle, 0, stops there first (rot's angle: 0.50, -3.15 .. 3.15)
-wait 300
+master 4096
+wait 260
 tapkey 0
 expect t1 16
 expect v10 50

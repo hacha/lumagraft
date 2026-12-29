@@ -1,5 +1,6 @@
 # A MIDI clock: another tempo, the TRS jack, two at once, a save
-wait 300
+master 4096
+wait 260
 midi FA 00 00
 clock 240 20
 expect bpm 1250

@@ -1,5 +1,6 @@
 # The LFO page: the last touched knob's FORM, RATE, FROM and TO; HOME or LFO goes back (the ranges: range.txt)
-wait 300
+master 4096
+wait 260
 turn SELECT 1
 turn K2 1
 expect v11 11

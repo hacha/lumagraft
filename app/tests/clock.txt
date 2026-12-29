@@ -1,5 +1,6 @@
 # A MIDI clock: the beat goes by its count, not only at its tempo
-wait 300
+master 4096
+wait 260
 expect clock 0
 expect bpm 1200
 # a start, then clocks 20 ms apart (125 BPM): the first one is beat 0, 24 of them a beat

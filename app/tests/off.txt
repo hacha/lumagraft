@@ -1,6 +1,7 @@
 # A node that is off (ARP): a blend or modulate node takes its whole branch out with it. cN: the place of the node
 # that has node N out, -1 none; the header and the chain's line say so
-wait 300
+master 4096
+wait 260
 turn SELECT 9
 turn SELECT -1
 expect focus 2

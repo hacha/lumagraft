@@ -1,6 +1,7 @@
 # Old saves are read in the knobs' units of today. First version 1 (the knobs places 0..127, a depth for the LFO, a byte
 # a step), written into slot 1's first copy by hand (app.c: patch_pack, slot_hdr_t): the header, its patch 256 bytes on
-wait 200
+master 4096
+wait 160
 expect slot 0
 data_write 0xB7000 4C4750310100000001000000560000008D5A9FE0FFFFFFFFFFFFFFFFFFFFFF
 expect data_rc 0

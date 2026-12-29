@@ -58,23 +58,28 @@ static void round_by(uint8_t *to, const uint8_t *s, uint32_t t)   /* a row moved
 
 void lg_out_rows(const lg_out_t *o, const uint8_t *px, uint32_t y, uint32_t n, uint8_t *to)
 {
-    uint32_t r, x;
+    uint32_t r, x, k = o->dim;
     for (r = 0; r < n; r++) {
-        const uint8_t *s = px + (y + r) * FB_W;
+        const uint8_t *s = px + (y + r) * FB_W, *c = s + FB_N;
         uint8_t *a = to + r * FB_W, *b = a + n * FB_W;
-        if (o->white || !o->dim) {
+        if (o->white || !k) {
             for (x = 0; x < FB_W; x++) {
-                a[x] = o->white ? 255u : 0u;
+                a[x] = (uint8_t)(o->white ? 255u * k >> 8 : 0u);
                 b[x] = 128u;
             }
             continue;
         }
-        round_by(a, s, o->tear[y + r]);
-        round_by(b, s + FB_N, o->ctear[y + r]);   /* (even: a Cb and its Cr stay together) */
-        if (o->dim < 256u)
-            for (x = 0; x < FB_W; x++) {
-                a[x] = (uint8_t)(a[x] * o->dim >> 8);
-                b[x] = fade(b[x], o->dim);
-            }
+        if (o->tear[y + r] | o->ctear[y + r]) {
+            round_by(a, s, o->tear[y + r]);
+            round_by(b, c, o->ctear[y + r]);   /* (even: a Cb and its Cr stay together) */
+            if (k == 256u)
+                continue;
+            s = a;
+            c = b;
+        }
+        for (x = 0; x < FB_W; x++) {
+            a[x] = (uint8_t)(s[x] * k >> 8);
+            b[x] = fade(c[x], k);
+        }
     }
 }

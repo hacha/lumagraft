@@ -1,5 +1,6 @@
 # EDIT: each buffer its own 12 steps back; the knobs stay as they are now
-wait 300
+master 4096
+wait 260
 turn PRESET 1
 tapkey 0
 expect undos 1

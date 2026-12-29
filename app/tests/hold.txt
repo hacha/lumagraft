@@ -1,7 +1,8 @@
 # What a held key or SEL leaves behind: only what was done in it
 # a step held for one knob is no list on another; a step only tapped: the list of the knob touched last goes to it
 turn PRESET 2
-wait 300
+master 4096
+wait 260
 tap SEQ
 key 4 down
 turn K2 5

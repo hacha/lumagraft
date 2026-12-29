@@ -1,6 +1,7 @@
 # A full patch (four chains of 24 nodes, lists and LFOs) through a slot and back
 cam 0
-wait 100
+master 4096
+wait 60
 tapkey 8
 tapkey 2
 tapkey 3

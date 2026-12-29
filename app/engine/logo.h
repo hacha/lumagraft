@@ -21,6 +21,7 @@
 typedef struct {
     const uint8_t *y, *c;            /* the letters' picture, LOGO_PIC square: brightness; Cb, Cr by turns */
     const uint8_t *live;             /* the picture of the first screen (lg.h: FB_BYTES); used from LOGO_GO on */
+    uint32_t dim;                    /* its light, 256: as it is; 0 black */
     const uint16_t *panel;           /* the panel's 240 x 105, as the screen takes it (0: dark) */
     void *work;                      /* LOGO_WORK bytes, even */
 } logo_src_t;

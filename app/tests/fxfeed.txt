@@ -1,7 +1,8 @@
 # A chain that reads its own last frame: the effects on the way out leave nothing in it. o2's shape, screened with its own
 # last picture, a little darker and larger each time: left alone it comes to rest, and anything put into it would go round
 # there for a while
-wait 300
+master 4096
+wait 260
 turn PRESET 2
 tap REC
 tapkey b3

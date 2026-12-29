@@ -1,0 +1,271 @@
+# MASTER: the light of what goes out, over every effect, black at its left end; the chains never see it. GLO's second page,
+# K4: whether it does that at all. dim: that light (256: as it is), outfx: the picture goes the effects' way
+master 4096
+wait 260
+# a still picture sent out: o2's shape, white on black
+turn PRESET 2
+tap REC
+wait 100
+expect out 2
+expect dim 256
+expect outfx 0
+expect outbright 255
+expect keep 0
+expect outkeep 0
+# the right end (the device's pot ends at 4092): as it is, the same picture out as without MASTER
+master 4092
+wait 100
+expect dim 256
+expect outfx 0
+expect outchanged 0
+master 4000
+wait 100
+expect dim 256
+expect outfx 0
+expect outchanged 0
+# about half
+master 2048
+wait 100
+expect dim 129
+expect outfx 1
+expect outchanged 1
+expect outbright >120
+expect outbright <130
+expect changed 0
+# the left end: black
+master 64
+wait 100
+expect dim 0
+expect outbright 0
+expect changed 0
+master 0
+wait 100
+expect dim 0
+expect outfx 1
+expect outbright 0
+expect changed 0
+# the pot's noise: 12 or less changes nothing, 13 does (2036 and 2048 are a step of the light apart)
+master 2036
+wait 100
+expect dim 128
+master 2048
+wait 100
+expect dim 128
+master 2049
+wait 100
+expect dim 129
+master 2037
+wait 100
+expect dim 129
+master 2036
+wait 100
+expect dim 128
+# the ends are reached from nearer than that
+master 70
+wait 100
+master 64
+wait 100
+expect dim 0
+master 3995
+wait 100
+expect dim 255
+master 4000
+wait 100
+expect dim 256
+master 3990
+wait 100
+expect dim 256
+# STROBE's white too: held at 0, black all through a beat
+master 0
+tap FX
+key b4 down
+turn K1 -3
+expect fxval 1
+expect fxval2 0
+tap PLAY
+wait 60
+expect outbright 0
+wait 125
+expect outbright 0
+wait 125
+expect outbright 0
+wait 125
+expect outbright 0
+wait 125
+expect outbright 0
+# at half, never above about half: in a flash, and between two
+# (2 s on, so that this tap says where the beat begins and nothing of the tempo)
+master 2048
+wait 2000
+tap PLAY
+wait 60
+expect dim 129
+expect outbright >120
+expect outbright <130
+expect outkeep 0
+wait 250
+expect outchanged 1
+expect outbright >120
+expect outbright <130
+wait 250
+expect outchanged 0
+expect outbright <130
+expect bpm 1200
+key b4 up
+wait 60
+# BLACK at half its AMOUNT and MASTER at half: the one times the other
+key b3 down
+turn K1 -50
+expect fxval 50
+wait 60
+expect dim 64
+expect outbright >60
+expect outbright <66
+master 4096
+wait 60
+expect dim 128
+expect outbright 127
+master 2048
+key b3 up
+wait 60
+expect dim 129
+# FREEZE: what stands still is dimmed as MASTER is turned, black at 0
+master 0
+key b5 down
+wait 100
+expect dim 0
+expect outbright 0
+master 2048
+wait 100
+expect outbright >120
+expect outbright <130
+master 0
+wait 100
+expect outbright 0
+key b5 up
+wait 60
+tap HOME
+# a slot loaded and NEW: black still (every part of it, two pictures on: the moving o0 sent out)
+turn PRESET -2
+tap REC
+tap SAVE
+tap SAVE
+wait 200
+expect slot 1
+expect out 0
+expect outkeep 0
+tap GLO
+tap OCT+
+wait 100
+expect dim 0
+expect outbright 0
+expect outchanged 0
+tap GLO
+tapkey w4
+tap OCT+
+wait 100
+expect slot 0
+expect dim 0
+expect outbright 0
+expect outchanged 0
+# after a restart, and where the start's wordmark has ended
+reboot
+wait 200
+expect dim 0
+expect outbright 0
+expect outchanged 0
+cam 0
+splash 1
+wait 1800
+expect splash 0
+wait 40
+expect dim 0
+expect outbright 0
+expect outchanged 0
+splash 0
+cam 1
+# another buffer than the one sent out is on the screen as it is: no query reads the screen's pixels, so only a picture
+# to look at
+turn PRESET 2
+wait 200
+expect buf 2
+expect out 0
+expect brightest 255
+shot master-other.png
+turn PRESET -2
+wait 200
+shot master-sent.png
+# K4 OFF: MASTER does nothing; ON again: black
+tap GLO
+tap GLO
+expect face 5
+turn K4 -1
+expect show 8
+wait 100
+expect dim 256
+expect outfx 0
+expect outbright >200
+turn K4 1
+expect show 0
+wait 100
+expect dim 0
+expect outbright 0
+tap HOME
+# a chain that reads its own last frame has nothing of MASTER in it (fxfeed.txt's, on o2): at rest, it stays at any
+master 4096
+turn PRESET 2
+tap REC
+tapkey b3
+tapkey w6
+tapkey b0
+tapkey w9
+tapkey b2
+tapkey w0
+spin K1 -45
+spin K1 -12
+expect v20 -12
+tapkey b1
+tapkey w1
+spin K1 -45
+expect n 5
+expect out 2
+wait 4000
+expect flat 0
+expect keep 0
+expect outkeep 0
+wait 200
+expect changed 0
+master 2048
+wait 1000
+expect changed 0
+expect outchanged 1
+master 0
+wait 1000
+expect changed 0
+expect outbright 0
+master 4096
+wait 1000
+expect changed 0
+expect outchanged 0
+# a journal from before MASTER (what the screen showed: 1 the tempo's, 2 FPS, 4 LOAD): ON, FPS and LOAD as they were
+master 0
+data_erase 0xCF000
+data_write 0xCF000 4C474A31E1
+expect data_rc 0
+reboot
+wait 200
+expect show 0
+expect dim 0
+data_write 0xCF005 E2
+reboot
+wait 200
+expect show 2
+expect dim 0
+data_write 0xCF006 E7
+reboot
+wait 200
+expect show 6
+expect dim 0
+expect outbright 0
+expect fine 1
+expect fails 0

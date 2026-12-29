@@ -366,12 +366,15 @@ static void live_row(uint32_t y, work_t *w)  /* the first screen's row, the very
     if (y < LOGO_LIVE_H) {
         const uint8_t *p = F.s.live + (y / 3u * 2u + (y % 3u == 2u)) * FB_W, *k = p + FB_N;
         for (x = 0; x < FB_W; x += 2u, o += 9) {
-            int32_t cb = (int32_t)k[x] - 128, cr = (int32_t)k[x + 1u] - 128;
-            rgb_t c = rgb(p[x], cb, cr);
+            int32_t d = (int32_t)F.s.dim, cb = ((int32_t)k[x] - 128) * d, cr = ((int32_t)k[x + 1u] - 128) * d;
+            rgb_t c;
+            cb = (cb + (cb >> 31 & 255)) >> 8;   /* (as out.c has it) */
+            cr = (cr + (cr >> 31 & 255)) >> 8;
+            c = rgb(p[x] * d >> 8, cb, cr);
             o[0] = o[3] = (uint8_t)c.r;
             o[1] = o[4] = (uint8_t)c.g;
             o[2] = o[5] = (uint8_t)c.b;
-            c = rgb(p[x + 1u], cb, cr);
+            c = rgb(p[x + 1u] * d >> 8, cb, cr);
             o[6] = (uint8_t)c.r;
             o[7] = (uint8_t)c.g;
             o[8] = (uint8_t)c.b;

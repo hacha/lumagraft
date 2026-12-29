@@ -92,7 +92,7 @@ extern uint32_t lg_fails;        /* chains that did not fit the engine's lists (
  * is nothing to do: read the picture itself */
 typedef struct {
     uint8_t on;
-    uint8_t white;                   /* 1: all of it white */
+    uint8_t white;                   /* 1: all of it white (as bright as dim says) */
     uint16_t dim;                    /* its light, 256: as it is; 0 black */
     uint8_t tear;                    /* strips of rows moved sideways: how many, how far, 0..100 */
     uint32_t seed;                   /* which strips: another number, others */

@@ -1,6 +1,7 @@
 # GLO's second page: what goes over the picture, on the FM-1's screen, never into the picture itself: the frame rates (2)
-# and the load (4). Kept over a restart, and not a part of a patch
-wait 300
+# and the load (4); and MASTER off (8; what MASTER does: master.txt). Kept over a restart, and not a part of a patch
+master 4096
+wait 260
 expect show 0
 expect patchkeep 0
 tap GLO
@@ -24,10 +25,22 @@ turn K2 -1
 expect show 2
 turn K2 1
 expect show 6
+# K4: MASTER, right on (as it starts), left off, by one click; more of the same changes nothing
+turn K4 1
+expect show 6
+turn K4 -1
+expect show 14
+turn K4 -3
+expect show 14
+turn K4 1
+expect show 6
+spin K4 -20
+expect show 14
+spin K4 20
+expect show 6
 # nothing else turns them, and nothing reaches the chain from here
 expect v00 200
 turn K3 5
-turn K4 -5
 turn ALGO 2
 turn SELECT 2
 tap OCT+
@@ -156,5 +169,20 @@ data_write 0xCF005 E1
 reboot
 expect show 0
 data_write 0xCF006 E5
+reboot
+expect show 4
+# MASTER off is kept over a restart too, and on again
+tap GLO
+tap GLO
+turn K4 -1
+expect show 12
+wait 100
+reboot
+expect show 12
+tap GLO
+tap GLO
+turn K4 1
+expect show 4
+wait 100
 reboot
 expect show 4

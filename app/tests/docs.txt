@@ -1,6 +1,7 @@
 # The manual's screens (app/docs/img), and what they show: ./build.sh --host, then
 #   app/build/host/lumagraft_host app/tests/docs.txt OUT_DIR
-wait 2500
+master 4096
+wait 2460
 expect flat 0
 expect n 3
 shot screen-first.png

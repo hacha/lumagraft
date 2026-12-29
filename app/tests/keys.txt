@@ -1,5 +1,6 @@
 # The keys: a black key chooses a group and it stays; a white key adds its node at once, after the focus
-wait 300
+master 4096
+wait 260
 expect n 3
 expect focus 0
 expect t0 0
