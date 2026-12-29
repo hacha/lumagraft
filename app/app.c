@@ -47,9 +47,10 @@
  *                chains, in no slot (SAVE then opens the page at the empty one). After a load or NEW EDIT goes back to
  *                the patch before it, until something is changed. The tempo stays as it is at both; the FM-1 starts with
  *                the slot used last, and its tempo
- *   GLO again    the second page, a knob each, right on, left off: what goes over the picture, on this screen alone (K1
- *                the frame rates, K2 what the two cores' time goes into), and K4, whether MASTER is the picture's light.
- *                GLO goes back to the slots
+ *   GLO again    the second page, a knob each: what goes over the picture, on this screen alone, off, small or in full (K1
+ *                the frame rate, in the corner above, or the rates along the edge; K2 the load, a bar in the corner below,
+ *                or what the two cores' time goes into along the edge), and K4, whether MASTER is the picture's light, off
+ *                or on. GLO goes back to the slots
  *   PRESETS      the buffer worked on
  *   REC          sends that buffer out to the camera
  *   MASTER       nothing, or, switched on (GLO's second page), the light of what goes out, down to black
@@ -1064,7 +1065,8 @@ static int patch_unpack(const uint8_t *s, uint32_t len, uint32_t ver)   /* into 
 #define SLOT_SPAN 0x3000u                    /* a copy: three sectors */
 #define SLOT_BODY 256u                       /* the patch's place in it */
 #define SLOT_JOURNAL 0xCF000u
-#define SHOW_MARK 0xE0u                      /* the journal's other bytes: GLO's second page (show.on, 5 bits; never 0xFF) */
+#define SHOW_MARK 0xC0u                      /* the journal's other bytes: GLO's second page (show.on, 5 bits) */
+#define SHOW_WAS 0x20u                       /* in one of those: an earlier build's, some of its bits meant other things */
 #define SLOT_MAGIC 0x3150474Cu               /* "LGP1" */
 #define JOURNAL_MAGIC 0x314A474Cu            /* "LGJ1" */
 #define SLOT_VER 8u                          /* (1 to 7 are read too) */
@@ -1162,7 +1164,7 @@ static uint32_t journal_last(uint32_t mark)   /* the last byte of a kind in it: 
     const uint8_t *j = plat_data(SLOT_JOURNAL);
     uint32_t i = journal_end();
     for (; i > 4u; i--)
-        if (mark ? (j[i - 1u] & 0xE0u) == mark : j[i - 1u] < NSLOT)
+        if (mark ? (j[i - 1u] & mark) == mark : j[i - 1u] < NSLOT)
             return j[i - 1u];
     return 0xFFu;
 }
@@ -1203,9 +1205,12 @@ static struct {                              /* GLO's second page: what the scre
     uint8_t on;                              /* SHOW_.. */
     uint8_t keep;                            /* changed: to be written, when the screen has taken its last part (run) */
 } show;
-enum { SHOW_FPS = 2u, SHOW_LOAD = 4u, SHOW_MASTER = 16u };   /* (1 and 8 were others' in earlier builds: the tempo's,
-                                              * always there now; MASTER off, while it was on at first) */
-static const uint8_t SHOW_KNOB[LG_NP] = {SHOW_FPS, SHOW_LOAD, 0, SHOW_MASTER};   /* each knob's */
+enum { SHOW_FPS_S = 1u, SHOW_FPS = 2u, SHOW_LOAD = 4u, SHOW_LOAD_S = 8u, SHOW_MASTER = 16u };   /* _S: small. (1 and 8
+                                              * were others' in earlier builds, SHOW_WAS: the tempo's, always there now;
+                                              * MASTER off, while it was on at first) */
+static const uint8_t SHOW_KNOB[LG_NP][2] = {{SHOW_FPS_S, SHOW_FPS}, {SHOW_LOAD_S, SHOW_LOAD}, {0, 0}, {SHOW_MASTER, 0}};
+                                             /* each knob's, a step to the right of off, two */
+static uint32_t show_level(uint32_t k) { return show.on & SHOW_KNOB[k][1] ? 2u : show.on & SHOW_KNOB[k][0] ? 1u : 0u; }
 
 static int slot_save(uint32_t s, uint8_t *im)   /* im: PATCH_MAX bytes of RAM to work in. Not OK: what was in the slot is
                                               * still there */
@@ -1303,9 +1308,8 @@ static void slots_boot(void)                 /* a start: the slot used last of t
             last = (int32_t)s;               /* (no journal: the newest save) */
         }
     }
-    show.on = 0;
-    if (journal_last(SHOW_MARK) != 0xFFu)
-        show.on = (uint8_t)(journal_last(SHOW_MARK) & (SHOW_FPS | SHOW_LOAD | SHOW_MASTER));
+    s = journal_last(SHOW_MARK);
+    show.on = (uint8_t)(s == 0xFFu ? 0u : s & (s & SHOW_WAS ? SHOW_FPS | SHOW_LOAD | SHOW_MASTER : 31u));
     show.keep = 0;
     while (i > 4u && (j[i - 1u] >= NSLOT || sl.s[j[i - 1u]].copy > 1u))
         i--;                                 /* (deleted since) */
@@ -2111,25 +2115,30 @@ static inline uint32_t px565(int32_t y, int32_t dr, int32_t dg, int32_t db)   /*
     return swap16((uint16_t)((r >> 3) << 11 | (g >> 2) << 5 | (b >> 3)));
 }
 
-/* The figures over the picture, as gray, two pixels a byte (ui_draw makes them once a second); the picture under them a
- * quarter as bright. On the FM-1's screen alone: the pictures themselves, the camera's, have nothing of it */
+/* The figures over the picture, the rates at its upper edge, the load at its lower one, each from the left as wide as it
+ * is: as gray, two pixels a byte (ui_draw makes them once a second), 0 the picture, a quarter as bright, 1 C_HOT. On the
+ * FM-1's screen alone: the pictures themselves, the camera's, have nothing of it */
+enum { OVER_TOP, OVER_LOW, OVER_N };
+static const uint8_t OVER_AT[OVER_N + 1] = {0, 12, 36};   /* their rows of over_px: so many at most */
 #define OVER_H 36u
-_Static_assert(OVER_H <= BAND, "in the first band");
+_Static_assert(OVER_H - 12u <= BAND, "each in one band");
+#define C_HOT RGB(255, 64, 48)
 static uint8_t over_px[240u * OVER_H / 2u] PLAT_POOL;
-static uint32_t over_h;                      /* its rows now */
-static void over_band(void)
+static struct {
+    uint8_t w, h;                            /* now (w: even; 0 nothing) */
+} over[OVER_N];
+static void over_band(uint32_t e)            /* on the band it is in: the first, the last */
 {
-    uint16_t gr[16];
-    uint32_t i, k;
+    const uint8_t *f = over_px + 120u * OVER_AT[e];
+    uint16_t gr[16], *o = band_px + (e == OVER_LOW ? 240u * (BAND - over[e].h) : 0u);
+    uint32_t i, x, y;
     for (i = 0; i < 16u; i++)
-        gr[i] = swap16(RGB(i * 17u, i * 17u, i * 17u));
-    for (i = 0; i < 240u * over_h; i += 2u) {
-        uint32_t v = over_px[i / 2u];
-        for (k = 0; k < 2u; k++, v >>= 4) {
-            uint32_t a = v & 15u;
-            band_px[i + k] = a > 3u ? gr[a] : swap16((uint32_t)swap16(band_px[i + k]) >> 2 & 0x39E7u);
+        gr[i] = swap16(i == 1u ? C_HOT : RGB(i * 17u, i * 17u, i * 17u));
+    for (y = 0; y < over[e].h; y++, f += 120, o += 240)
+        for (x = 0; x < over[e].w; x++) {
+            uint32_t a = f[x / 2u] >> (x & 1u) * 4u & 15u;
+            o[x] = a ? gr[a] : swap16((uint32_t)swap16(o[x]) >> 2 & 0x39E7u);
         }
-    }
 }
 
 static void pic_band(uint32_t b)             /* band b of the picture going out, 1.5 x (2 x 2 pixels as 3 x 3), to the screen */
@@ -2160,8 +2169,8 @@ static void pic_band(uint32_t b)             /* band b of the picture going out,
             o2[2] = (uint16_t)px565(y1[x + 1u], dr, dg, db);
         }
     }
-    if (!b && over_h)
-        over_band();
+    if (b != 1u)
+        over_band(b ? OVER_LOW : OVER_TOP);
     lcd_blit(0, b * BAND, 240, BAND, band_px);
 }
 
@@ -2962,12 +2971,13 @@ static void draw_show(void)                  /* GLO's second page: what the scre
     cv_text(184, 0, &FONT_T, "BRIGHTNESS", C_GRAY);
     for (i = 0; i < LG_NP; i++) {
         int32_t x = (int32_t)i * 60 + 4;
-        int is = (show.on & SHOW_KNOB[i]) != 0;
+        uint32_t is = show_level(i), most = SHOW_KNOB[i][1] ? 2u : 1u;
         if (!NAME[i])
             continue;
         cv_text(x, 13, &FONT_XS, NAME[i], C_GRAY);
-        cv_text(x, 29, &FONT_S, is ? "ON" : "OFF", is ? C_WHITE : C_DIM);
-        cv_rect(x, BARS_Y + 1, 52, 2, is ? C_HI : C_LINE);
+        cv_text(x, 29, &FONT_S, !is ? "OFF" : most < 2u ? "ON" : is < 2u ? "SMALL" : "FULL", is ? C_WHITE : C_DIM);
+        cv_rect(x, BARS_Y + 1, 52, 2, C_LINE);
+        cv_rect(x, BARS_Y + 1, (int32_t)(52u * is / most), 2, C_HI);
     }
 }
 
@@ -3092,40 +3102,55 @@ static void over_num(int32_t x, int32_t y, const char *name, int32_t at, uint32_
     cv_text(at - text_w(&FONT_T, t), y, &FONT_T, t, C_WHITE);
 }
 
+#define LOAD_W 50                            /* the small bar at 100 % */
+#define LOAD_HOT 95u                         /* from here on it is red: with pictures lost the first core has 97 to 99 */
 static void draw_over(void)                  /* into over_px */
 {
-    int32_t y = 0;
-    uint32_t i;
-    over_h = (show.on & SHOW_FPS ? 12u : 0u) + (show.on & SHOW_LOAD ? 24u : 0u);
-    if (!over_h)
+    uint32_t i, fps = show_level(0), load = show_level(1), y = OVER_AT[OVER_LOW], c0, c1;
+    over[OVER_TOP].w = (uint8_t)(fps > 1u ? 240u : fps ? 36u : 0u);
+    over[OVER_TOP].h = 12;
+    over[OVER_LOW].w = (uint8_t)(load > 1u ? 240u : load ? LOAD_W + 8u : 0u);
+    over[OVER_LOW].h = load > 1u ? 24 : 10;
+    if (!fps && !load)
         return;
-    cv_begin(240, over_h, C_BLACK);
-    if (show.on & SHOW_FPS) {
-        cv_text(4, y, &FONT_T, "FPS", RGB(170, 170, 170));
-        over_num(66, y, "PICTURE", 126, scr.pic10, 1, "");
+    cv_begin(240, OVER_H, C_BLACK);
+    if (fps > 1u) {
+        cv_text(4, 0, &FONT_T, "FPS", RGB(170, 170, 170));
+        over_num(66, 0, "PICTURE", 126, scr.pic10, 1, "");
         if (cam_on())
-            over_num(148, y, "CAMERA", 204, scr.usb10, 1, "");
+            over_num(148, 0, "CAMERA", 204, scr.usb10, 1, "");
         else
-            cv_text(148, y, &FONT_T, "CAMERA OFF", RGB(170, 170, 170));
-        y += 12;
+            cv_text(148, 0, &FONT_T, "CAMERA OFF", RGB(170, 170, 170));
+    } else if (fps) {
+        over_num(4, 0, "FPS", 33, (scr.pic10 + 5u) / 10u, 0, "");
     }
-    if (show.on & SHOW_LOAD) {               /* (a total is the sum of what is after it, but for the waiting) */
-        over_num(4, y, "CORE 1", 58, scr.pc[LD_DRAW] + scr.pc[LD_JPEG] + scr.pc[LD_SCREEN], 0, "%");
-        over_num(66, y, "DRAW", 101, scr.pc[LD_DRAW], 0, "");
-        over_num(108, y, "JPEG", 141, scr.pc[LD_JPEG], 0, "");
-        over_num(148, y, "SCREEN", 193, scr.pc[LD_SCREEN], 0, "");
-        over_num(200, y, "WAIT", 236, scr.pc[LD_WAIT], 0, "");
-        y += 12;
+    c0 = scr.pc[LD_DRAW] + scr.pc[LD_JPEG] + scr.pc[LD_SCREEN];
+    c1 = scr.two ? scr.pc1[0] + scr.pc1[1] : 0u;
+    if (load > 1u) {                         /* (a total is the sum of what is after it, but for the waiting) */
+        over_num(4, (int32_t)y, "CORE 1", 58, c0, 0, "%");
+        over_num(66, (int32_t)y, "DRAW", 101, scr.pc[LD_DRAW], 0, "");
+        over_num(108, (int32_t)y, "JPEG", 141, scr.pc[LD_JPEG], 0, "");
+        over_num(148, (int32_t)y, "SCREEN", 193, scr.pc[LD_SCREEN], 0, "");
+        over_num(200, (int32_t)y, "WAIT", 236, scr.pc[LD_WAIT], 0, "");
+        y += 12u;
         if (scr.two) {
-            over_num(4, y, "CORE 2", 58, scr.pc1[0] + scr.pc1[1], 0, "%");
-            over_num(66, y, "DRAW", 101, scr.pc1[0], 0, "");
-            over_num(108, y, "JPEG", 141, scr.pc1[1], 0, "");
+            over_num(4, (int32_t)y, "CORE 2", 58, c1, 0, "%");
+            over_num(66, (int32_t)y, "DRAW", 101, scr.pc1[0], 0, "");
+            over_num(108, (int32_t)y, "JPEG", 141, scr.pc1[1], 0, "");
         } else {
-            cv_text(4, y, &FONT_T, "CORE 2 OFF", RGB(170, 170, 170));
+            cv_text(4, (int32_t)y, &FONT_T, "CORE 2 OFF", RGB(170, 170, 170));
         }
+    } else if (load) {                       /* the busier core's */
+        c0 = c1 > c0 ? c1 : c0;
+        c0 = c0 > 100u ? 100u : c0;
+        cv_rect(4, (int32_t)y + 3, LOAD_W, 4, RGB(85, 85, 85));
+        cv_rect(4, (int32_t)y + 3, (int32_t)(LOAD_W * c0 / 100u), 4, c0 >= LOAD_HOT ? C_HOT : C_WHITE);
     }
-    for (i = 0; i < 120u * over_h; i++)
-        over_px[i] = (uint8_t)((swap16(cv_px[2u * i]) >> 7 & 15u) | (swap16(cv_px[2u * i + 1u]) >> 7 & 15u) << 4);
+    for (i = 0; i < 240u * OVER_H; i++) {
+        uint32_t c = swap16(cv_px[i]), a = c >> 7 & 15u;
+        a = c == C_HOT ? 1u : a > 3u ? a : 0u;
+        over_px[i / 2u] = (uint8_t)(i & 1u ? over_px[i / 2u] | a << 4 : a);
+    }
 }
 
 #define EASE_W 23
@@ -3741,7 +3766,7 @@ static void scr_second(void)                 /* once a second: the rates, the lo
     for (i = 0; i < LD_N; i++)
         ld.sum[i] = 0;
     scr.c0_acc = 0;
-    if (show.on & (SHOW_FPS | SHOW_LOAD))
+    if (show.on & ~(uint32_t)SHOW_MASTER)
         scr.ui_dirty |= UI_OVER;
 #ifndef PLAT_HOST
     if (!plat_console_open())
@@ -4037,8 +4062,10 @@ static void knob_turn(uint32_t k, int32_t d, uint32_t keys, int sel)   /* sel: S
         *v = (uint16_t)clamp(*v + d * (i >= 100u ? PACE[0][pace] : 1), FX[fx.sel].k[k].lo, (int32_t)i);
         scr.ui_dirty |= UI_KNOBS;
     }
-    if (ui.face == FACE_SHOW && SHOW_KNOB[k]) {   /* right on, left off */
-        uint8_t on = (uint8_t)(d > 0 ? show.on | SHOW_KNOB[k] : show.on & ~SHOW_KNOB[k]);
+    if (ui.face == FACE_SHOW && SHOW_KNOB[k][0]) {   /* a step a click: off, small, in full; MASTER off, on */
+        const uint8_t *s = SHOW_KNOB[k];
+        int32_t v = clamp((int32_t)show_level(k) + d, 0, s[1] ? 2 : 1);
+        uint8_t on = (uint8_t)((show.on & ~((uint32_t)s[0] | s[1])) | (v ? s[v - 1] : 0u));
         if (on != show.on) {
             show.on = on;
             show.keep = 1;
@@ -4640,7 +4667,7 @@ void app_init(void)
     sl.ask = 0;
     sl.sel = 0;
     slots_boot();
-    over_h = 0;                              /* (from the first second's figures on) */
+    over[OVER_TOP].w = over[OVER_LOW].w = 0; /* (from the first second's figures on) */
     intro.on = 0;
     intro.left = 0;
     intro.armed = 1;
@@ -4955,7 +4982,7 @@ int app_expect(const char *what, int *got)
         *got = sl.ask;
     else if (!strcmp(what, "slots"))
         *got = (sl.s[0].copy < 2u) | (sl.s[1].copy < 2u) << 1 | (sl.s[2].copy < 2u) << 2 | (sl.s[3].copy < 2u) << 3;
-    else if (!strcmp(what, "show"))          /* fps 2 + load 4 + MASTER 16 */
+    else if (!strcmp(what, "show"))          /* fps small 1, in full 2 + load 8, 4 + MASTER 16 */
         *got = show.on;
     else if (!strcmp(what, "fx"))            /* bit: that effect is on (its black key's place) */
         *got = (int)fx.on;
@@ -4983,8 +5010,8 @@ int app_expect(const char *what, int *got)
         *got = fx_cam.on;
     else if (!strcmp(what, "outbright"))
         *got = (out_sum(&hi), (int)hi);
-    else if (!strcmp(what, "over"))          /* the rows of figures over the picture */
-        *got = (int)over_h;
+    else if (!strcmp(what, "over"))          /* the figures over the picture: so many of its pixels */
+        *got = over[OVER_TOP].w * over[OVER_TOP].h + over[OVER_LOW].w * over[OVER_LOW].h;
     else if (!strcmp(what, "unfree"))
         *got = sim.unfree;
     else if (!strcmp(what, "back"))

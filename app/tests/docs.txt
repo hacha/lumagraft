@@ -95,20 +95,20 @@ tap GLO
 expect face 5
 wait 60
 shot screen-show.png
-turn K1 1
-turn K2 1
+spin K1 2
+spin K2 2
 figures 13400602 1033 300
-wait 190
+wait 348
 tap HOME
 expect face 0
-expect over 36
+expect over 8640
 wait 100
 shot screen-load.png
 tap GLO
 tap GLO
-turn K1 -1
-turn K2 -1
-wait 180
+spin K1 -2
+spin K2 -2
+wait 338
 expect show 0
 tap HOME
 expect face 0
@@ -189,5 +189,14 @@ key b10 up
 wait 100
 expect fx 0
 tap HOME
+# the figures over the picture, small (last: so the screens above stay as they are)
+tap GLO
+tap GLO
+turn K1 1
+turn K2 1
+tap HOME
+wait 200
+expect over 1012
+shot screen-small.png
 expect fine 1
 expect fails 0

@@ -44,9 +44,9 @@ void app_say(const char *a, const char *b);   /* a short message on the screen *
  * a second), mIK how far it is there (0 not at all, 1 on the way back, 2 there);
  * contrast (its picture's brightest less its darkest, 0..255), flat (1: under 60), brightest, gray (1: no colour), keep
  * (0; remembers the picture), changed (1: it is not the kept one any more);
- * fine (1: every chain is one), fails (chains the engine could not take); pics (pictures made), splash (1: the start's wordmark goes on), show (what goes over the picture: 2 fps + 4
- * load), over (the rows of the
- * screen its figures take, over the picture), fx (the effects on now, a bit each: its black key's place, 0..10),
+ * fine (1: every chain is one), fails (chains the engine could not take); pics (pictures made), splash (1: the start's wordmark goes on), show (GLO's second page: fps 1
+ * small, 2 in full + load 8 small, 4 in full + 16 MASTER), over (how many of the picture's pixels on the screen the
+ * figures over it take), fx (the effects on now, a bit each: its black key's place, 0..10),
  * fxsel (the knobs'), fxval, fxval2 (K1, K2), freeze (1: it slows down, 2: it stands still), keyhits (pictures that were the first with a free key's press), fxbeat, fxbeats (tenths of a beat, whole ones, what goes out is away
  * from the true beat: RUSH, REVERSE, ROLL), outkeep (0; remembers what goes out, the effects on it), outchanged (1: it is not that any more), outbright
  * (its brightest), unfree (1: the load's count went wrong once),  vframes (1 once a frame

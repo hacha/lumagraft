@@ -7,13 +7,14 @@ tap SAVE
 wait 100
 tap GLO
 tap GLO
-turn K2 1
+spin K2 2
 wait 100
 tap HOME
 expect slot 2
 expect show 4
 expect data.0xCF004 1
-expect data.0xCF005 228
+expect data.0xCF005 196
+expect data.0xCF006 255
 # filled up: the slot in it is 2 still, what is shown 4
 data_write 0xCF006 01010101010101010101010101010101010101010101010101010101010101
 data_write 0xCF025 01010101010101010101010101010101010101010101010101010101010101
@@ -168,13 +169,13 @@ tap GLO
 tap GLO
 turn K1 1
 wait 100
-expect show 6
+expect show 5
 expect data.0xCF004 1
-expect data.0xCF005 230
+expect data.0xCF005 197
 expect data.0xCF006 255
 reboot
 expect slot 2
-expect show 6
+expect show 5
 # and full again: a save, in another slot
 data_write 0xCF006 01010101010101010101010101010101010101010101010101010101010101
 data_write 0xCF025 01010101010101010101010101010101010101010101010101010101010101
@@ -325,9 +326,9 @@ tapkey 4
 tap SAVE
 wait 100
 expect slot 3
-expect data.0xCF004 230
+expect data.0xCF004 197
 expect data.0xCF005 2
 expect data.0xCF006 255
 reboot
 expect slot 3
-expect show 6
+expect show 5

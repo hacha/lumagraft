@@ -1,5 +1,6 @@
-# GLO's second page: what goes over the picture, on the FM-1's screen, never into the picture itself: the frame rates (2)
-# and the load (4); and MASTER on (16; what MASTER does: master.txt). Kept over a restart, and not a part of a patch
+# GLO's second page: what goes over the picture, on the FM-1's screen, never into the picture itself: the frame rates (1
+# small, 2 in full) and the load (8 small, 4 in full); and MASTER on (16; what MASTER does: master.txt). Kept over a
+# restart, and not a part of a patch
 wait 300
 expect show 0
 expect patchkeep 0
@@ -7,13 +8,19 @@ tap GLO
 expect face 4
 tap GLO
 expect face 5
-# K1 the rates, K2 the load: right on, left off, by one click; more of the same changes nothing
+# K1 the rates, K2 the load: off, small, in full, a click each; more of the same changes nothing
+turn K2 1
+expect show 8
 turn K2 1
 expect show 4
 turn K2 3
 expect show 4
 turn K1 1
+expect show 5
+turn K1 1
 expect show 6
+turn K1 -1
+expect show 5
 turn K1 -1
 expect show 4
 spin K1 -20
@@ -21,8 +28,12 @@ expect show 4
 spin K1 20
 expect show 6
 turn K2 -1
+expect show 10
+turn K2 -1
 expect show 2
-turn K2 1
+turn K2 -1
+expect show 2
+turn K2 2
 expect show 6
 # K4: MASTER, off as it starts; right on, left off, by one click; more of the same changes nothing
 turn K4 -1
@@ -102,6 +113,13 @@ expect face 0
 tap GLO
 tap GLO
 turn K1 -1
+expect show 5
+wait 100
+reboot
+expect show 5
+tap GLO
+tap GLO
+turn K1 -1
 expect show 4
 reboot
 expect show 4
@@ -115,7 +133,7 @@ expect patchchanged 0
 # the picture itself has nothing of it: a shape stands still, both on or off
 tap GLO
 tap GLO
-turn K1 1
+turn K1 2
 expect show 6
 tap HOME
 turn PRESET 2
@@ -125,13 +143,38 @@ expect keep 0
 # (the simulator is faster than the second the figures are made in: given ones)
 figures 13400602 1033 300
 wait 1200
-expect over 36
+expect over 8640
 shot show-on.png
 expect changed 0
+# small: the rate in its corner (36 x 12), the bar in its (58 x 10); one of them in full; one alone
 tap GLO
 tap GLO
 turn K1 -1
 turn K2 -1
+expect show 9
+wait 100
+expect over 1012
+shot show-small.png
+expect changed 0
+turn K2 1
+wait 100
+expect over 6192
+turn K1 -1
+wait 100
+expect over 5760
+turn K2 -1
+wait 100
+expect over 580
+# the bar is red from 95 % of the busier core on
+figures 77180400 7814 216
+wait 100
+shot show-hot.png
+figures 13400602 1033 300
+turn K1 1
+turn K2 -1
+wait 100
+expect over 432
+turn K1 -1
 expect show 0
 wait 1200
 expect over 0
@@ -144,7 +187,7 @@ expect unfree 0
 slowlcd 40
 turn K2 1
 turn K2 -1
-turn K2 1
+turn K2 2
 expect show 4
 wait 500
 slowlcd 0
@@ -159,17 +202,30 @@ tap GLO
 tap GLO
 turn K1 1
 wait 100
-expect data.0xCF004 226
+expect data.0xCF004 193
 reboot
-expect show 2
+expect show 1
 expect slot 1
-# a build had the tempo there too (1): that is not looked at
+# builds before the small ones (0xE0 on): as they had it, in full. One had the tempo there too (1): that is not looked at
 data_write 0xCF005 E1
 reboot
 expect show 0
 data_write 0xCF006 E5
 reboot
 expect show 4
+# the first change goes on from there
+tap GLO
+tap GLO
+turn K1 1
+wait 100
+expect show 5
+expect data.0xCF007 197
+reboot
+expect show 5
+tap GLO
+tap GLO
+turn K1 -1
+wait 100
 # MASTER on is kept over a restart too, and off again
 tap GLO
 tap GLO
@@ -178,10 +234,19 @@ expect show 20
 wait 100
 reboot
 expect show 20
+# and with both small (the most bits there are)
+tap GLO
+tap GLO
+turn K1 1
+turn K2 -1
+expect show 25
+wait 100
+reboot
+expect show 25
 tap GLO
 tap GLO
 turn K4 -1
-expect show 4
+expect show 9
 wait 100
 reboot
-expect show 4
+expect show 9
