@@ -163,6 +163,27 @@ spin K3 -3
 expect a02 0
 expect b02 3
 release SEL
+# the ends not as far from the knob, FROM at the knob's end: turned further out it stays there, TO goes as far
+tap HOME
+tap GLO
+tapkey w4
+tap OCT+
+wait 100
+turn SELECT -9
+spin K3 100
+tap LFO
+turn K1 1
+spin K3 -50
+spin K3 -200
+spin K4 -50
+expect v02 180
+expect a02 0
+expect b02 230
+press SEL
+turn K3 -1
+expect a02 0
+expect b02 360
+release SEL
 # every change was one of undo's steps, and each goes back to just what was there (undo_check in app.c)
 expect slips 0
 expect idle 0

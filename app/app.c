@@ -4209,7 +4209,7 @@ static void lfo_turn(node_t *n, uint32_t k, int32_t d, int32_t pace, int both)  
         u = knob_near(n, g, n->le[k][g]);
         w = knob_near(n, g, n->le[k ^ 1u][g]);
         if (both && (((u <= q->lo || u >= q->hi) && (w < v ? v - w : w - v) > (u < v ? v - u : u - v))
-                     || (turned(q, u, d, pace) == u && turned(q, w, -d, pace) != w))) {
+                     || (u + w == 2 * v && turned(q, u, d, pace) == u && turned(q, w, -d, pace) != w))) {
             k ^= 1u;                         /* (this one stopped at the knob's end, nearer than the other, or as near and
                                               * turned on that way: by the other, which would jump as near, or not move) */
             d = -d;
