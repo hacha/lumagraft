@@ -1,7 +1,6 @@
 # The limits: 24 nodes in a chain, 4 pictures on the stack (a branch in a branch in a branch)
 turn PRESET 1
-master 4096
-wait 260
+wait 300
 tapkey 0
 tapkey 0
 tapkey 0

@@ -1,6 +1,5 @@
 # A busy picture still reaches the camera: fine waves, colours apart, repeated, coloured
-master 4096
-wait 260
+wait 300
 spin K1 1800
 expect v00 2000
 spin K3 400
@@ -66,6 +65,14 @@ expect fails 0
 # MASTER makes it small too: turned up at once after a while in the dark, no frame too big; and the quality still goes up
 # at half light, once the picture is a plain one
 tap HOME
+# (on first: GLO's second page, K4; the pot at its right end before that)
+master 4096
+tap GLO
+tap GLO
+turn K4 1
+expect show 16
+tap HOME
+wait 600
 expect vq <70
 master 0
 wait 3000

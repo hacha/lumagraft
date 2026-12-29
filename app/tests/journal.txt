@@ -1,7 +1,6 @@
 # The journal (0xCF000): a byte for each slot used and for each change of what the screen shows. Full, a save or a change
 # begins it again, and neither the slot nor what is shown is lost
-master 4096
-wait 260
+wait 300
 tap GLO
 tapkey 2
 tap SAVE

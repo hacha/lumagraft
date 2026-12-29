@@ -1,7 +1,6 @@
 # FREEZE's knob
 # STOP IN: slower and slower until it stands still (its lists and LFOs behind the beat meanwhile: half as many as there were)
-master 4096
-wait 260
+wait 300
 turn K1 5
 tap FX
 turn ALGO -20

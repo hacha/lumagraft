@@ -1,8 +1,7 @@
 # The FM-1's screen takes ~4 ms a band: the whole picture and the panel still get there, with the camera or without
 slowlcd 4
 cam 0
-master 4096
-wait 960
+wait 1000
 expect lcdbehind 0
 expect uidirty 0
 turn K1 5

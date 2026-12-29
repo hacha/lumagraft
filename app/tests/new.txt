@@ -1,6 +1,5 @@
 # NEW, the row under the slots: the first chains again, in no slot; EDIT goes back
-master 4096
-wait 260
+wait 300
 expect patchkeep 0
 # the row is reached by SELECT and by white key 5; there SAVE and OCT- do nothing
 tap GLO

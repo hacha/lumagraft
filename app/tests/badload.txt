@@ -1,6 +1,5 @@
 # A load that fails (both copies damaged) changes nothing: the chain, and what EDIT goes back to
-master 4096
-wait 560
+wait 600
 tap SAVE
 tap SAVE
 wait 100

@@ -1,6 +1,5 @@
 # An LFO's range, FROM and TO, on the shape's radius (0.30 here, 0 .. 1.27)
-master 4096
-wait 260
+wait 300
 turn PRESET 2
 tap LFO
 turn ALGO 1

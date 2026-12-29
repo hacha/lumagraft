@@ -1,7 +1,6 @@
 # FX: the effects' page. The black keys (b3..b10; the first three: trig.txt) on what goes out, while held. The picture
 # itself has nothing of them in it, a patch neither
-master 4096
-wait 260
+wait 300
 expect patchkeep 0
 # a still picture sent out: o2, a shape
 turn PRESET 2

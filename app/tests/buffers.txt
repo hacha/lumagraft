@@ -1,6 +1,5 @@
 # Four buffers: PRESET chooses the one worked on, REC sends it out, any chain can read any of them
-master 4096
-wait 260
+wait 300
 expect buf 0
 expect out 0
 expect used 1

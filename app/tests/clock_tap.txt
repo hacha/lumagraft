@@ -1,7 +1,6 @@
 # A MIDI clock without a start: the beat goes on from where it was; PLAY says where it starts. (press, release and midi
 # take 2 ms here: the clocks around them are 20 ms apart all the same)
-master 4096
-wait 960
+wait 1000
 expect beat100 200
 clock 1 20
 # (120 BPM until now)

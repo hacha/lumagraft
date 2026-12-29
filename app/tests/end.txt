@@ -1,6 +1,5 @@
 # The empty place past the last node ("+"): ALGORITHM there picks a new node
-master 4096
-wait 260
+wait 300
 turn SELECT 2
 expect focus 2
 expect end 0

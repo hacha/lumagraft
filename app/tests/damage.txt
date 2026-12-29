@@ -1,6 +1,5 @@
 # Damaged flash. Slot S copy C is at 0xB7000 + (S*2+C) * 0x3000, the patch 256 bytes in; the journal at 0xCF000
-master 4096
-wait 160
+wait 200
 # two saves in slot 1: copy 0, then copy 1
 tap SAVE
 tap SAVE

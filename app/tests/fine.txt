@@ -1,7 +1,6 @@
 # A knob's steps: a slow click is one unit wherever the value is, turned faster it goes further
 # (a `wait` after `spin` or a fast turn: the next click on that knob is a slow one again)
-master 4096
-wait 260
+wait 300
 expect v00 200
 # freq (tenths): 0.1 at 20, 5, 15, 60 and 150, up and back to the same value
 turn K1 -1

@@ -1,6 +1,5 @@
 # SEL held, SELECT turned: the focused node moves; one EDIT undoes a whole hold
-master 4096
-wait 260
+wait 300
 tapkey 0
 tapkey 5
 tapkey 0

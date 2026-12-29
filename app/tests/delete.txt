@@ -1,7 +1,6 @@
 # OCT- on the slots' page: once asks, again deletes the chosen slot. Slot S copy C is at 0xB7000 + (S*2+C) * 0x3000,
 # its header first
-master 4096
-wait 260
+wait 300
 # an empty slot: there is nothing to ask
 tap GLO
 expect slotsel 1

@@ -1,8 +1,7 @@
 # The start's wordmark (engine/logo.c; app.c, the start): 1.6 s, then the first screen; whatever is touched
 # ends it, and does what it does
 cam 0
-master 4096
-wait 260
+wait 300
 expect splash 0
 splash 1
 expect splash 1

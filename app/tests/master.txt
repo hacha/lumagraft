@@ -1,7 +1,28 @@
 # MASTER: the light of what goes out, over every effect, black at its left end; the chains never see it. GLO's second page,
 # K4: whether it does that at all. dim: that light (256: as it is), outfx: the picture goes the effects' way
+wait 300
+# off as it starts: wherever the pot is, the picture goes out as it is
+expect show 0
+master 0
+wait 100
+expect dim 256
+expect outfx 0
+expect outbright >0
+master 2048
+wait 100
+expect dim 256
+expect outfx 0
 master 4096
-wait 260
+wait 100
+expect dim 256
+expect outfx 0
+# on: GLO's second page, K4
+tap GLO
+tap GLO
+expect face 5
+turn K4 1
+expect show 16
+tap HOME
 # a still picture sent out: o2's shape, white on black
 turn PRESET 2
 tap REC
@@ -195,18 +216,18 @@ shot master-other.png
 turn PRESET -2
 wait 200
 shot master-sent.png
-# K4 OFF: MASTER does nothing; ON again: black
+# K4 off: MASTER does nothing; on again: black
 tap GLO
 tap GLO
 expect face 5
 turn K4 -1
-expect show 8
+expect show 0
 wait 100
 expect dim 256
 expect outfx 0
 expect outbright >200
 turn K4 1
-expect show 0
+expect show 16
 wait 100
 expect dim 0
 expect outbright 0
@@ -247,7 +268,8 @@ master 4096
 wait 1000
 expect changed 0
 expect outchanged 0
-# a journal from before MASTER (what the screen showed: 1 the tempo's, 2 FPS, 4 LOAD): ON, FPS and LOAD as they were
+# a journal from before this (what the screen showed: 1 the tempo's, 2 FPS, 4 LOAD; 8 MASTER off, while it was on at
+# first): MASTER off, FPS and LOAD as they were. With 16 in it (0xF0 on): on
 master 0
 data_erase 0xCF000
 data_write 0xCF000 4C474A31E1
@@ -255,16 +277,47 @@ expect data_rc 0
 reboot
 wait 200
 expect show 0
-expect dim 0
+expect dim 256
+expect outfx 0
+expect outbright >0
 data_write 0xCF005 E2
 reboot
 wait 200
 expect show 2
-expect dim 0
+expect dim 256
+expect outfx 0
+expect outbright >0
 data_write 0xCF006 E7
 reboot
 wait 200
 expect show 6
+expect dim 256
+expect outfx 0
+expect outbright >0
+data_write 0xCF007 E8
+reboot
+wait 200
+expect show 0
+expect dim 256
+expect outfx 0
+expect outbright >0
+data_write 0xCF008 EE
+reboot
+wait 200
+expect show 6
+expect dim 256
+expect outfx 0
+expect outbright >0
+data_write 0xCF009 F0
+reboot
+wait 200
+expect show 16
+expect dim 0
+expect outbright 0
+data_write 0xCF00A F6
+reboot
+wait 200
+expect show 22
 expect dim 0
 expect outbright 0
 expect fine 1

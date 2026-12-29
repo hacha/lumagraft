@@ -1,7 +1,6 @@
 # Choosing a kind (OCT+, ALGORITHM): nothing goes into the picture until it is taken
 turn PRESET 2
-master 4096
-wait 160
+wait 200
 expect n 1
 expect t0 4
 expect keep 0

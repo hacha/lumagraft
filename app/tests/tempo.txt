@@ -1,6 +1,5 @@
 # The tempo: PLAY held and SELECT (0.1) or ALGORITHM (1 BPM), or PLAY tapped in time
-master 4096
-wait 260
+wait 300
 expect bpm 1200
 press PLAY
 turn SELECT 5

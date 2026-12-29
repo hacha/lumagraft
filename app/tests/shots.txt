@@ -1,7 +1,6 @@
 # Screens to look at, each with a picture: ./build.sh --host, then
 #   app/build/host/lumagraft_host app/tests/shots.txt app/build/host
-master 4096
-wait 1460
+wait 1500
 expect flat 0
 shot 01-first.png
 # the groups' kinds
