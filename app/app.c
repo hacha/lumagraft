@@ -285,9 +285,24 @@ static void touched(void) { back.ok = 0; }   /* (called by every change to a cha
 
 static struct { uint8_t moved; } grab;       /* SEL held and the node moved: the newest undo step is that move's */
 
-static void undo_none(uint32_t b) { undo_n[b] = undo_w[b] = redo_n[b] = 0; }
+#ifdef PLAT_HOST
+static struct { int32_t steps; uint8_t anew; } tally;   /* for undo_check: undo steps made (less those dropped again, gone back);
+                                              * the chains are others (a slot, NEW) */
+#define TALLY(d) (tally.steps += (d))
+#define TALLY_ANEW() (tally.anew = 1)
+#else
+#define TALLY(d) ((void)0)
+#define TALLY_ANEW() ((void)0)
+#endif
+
+static void undo_none(uint32_t b)
+{
+    undo_n[b] = undo_w[b] = redo_n[b] = 0;
+    TALLY_ANEW();
+}
 static void undo_push(void)
 {
+    TALLY(1);
     grab.moved = 0;
     touched();
     chain_copy(&undo[ed][undo_w[ed]].c, &ch[ed]);
@@ -310,6 +325,7 @@ static void undo_mark(uint32_t what, uint32_t k, uint32_t v, int32_t was)   /* b
 }
 static void undo_drop(void)                  /* the last step was none */
 {
+    TALLY(-1);
     undo_n[ed]--;
     undo_w[ed] = (undo_w[ed] + UNDO_N - 1u) % UNDO_N;
 }
@@ -364,6 +380,7 @@ static uint32_t undo_step(int older)         /* the last change back, or (0) the
         undo_w[ed] = (undo_w[ed] + 1u) % UNDO_N;
         undo_n[ed]++;
         redo_n[ed]--;
+        TALLY(1);
     }
     return what + 1u;
 }
@@ -2282,6 +2299,7 @@ static struct {
     uint8_t figures;                         /* `figures`: the load's and the rates' stay as given */
     uint8_t unfree;                          /* a pass of the main loop ended in something (ld_to not put back) */
     uint8_t nocam;                           /* `cam 0`: no app has the camera open */
+    uint32_t slips, idle;                    /* undo_check's */
     uint32_t shot, mixed;                    /* the picture whose first band went; bands of another one after it (or
                                               * with other effects) */
     uint32_t shot_fx;
@@ -4786,6 +4804,79 @@ static void input(void)
     lights();
 }
 
+#ifdef PLAT_HOST
+/* After every pass of input(): what undo is about (the chain; which knobs have an LFO, a key, how many steps) changed only
+ * with a step of undo's, and the steps made since go back to just what was there, and on again to what is. `slips`: how
+ * often not. `idle`: steps made that change nothing of it */
+static uint32_t shape_of(uint32_t b)
+{
+    uint32_t i, k, h = 2166136261u;
+    for (i = 0; i < ch[b].n; i++) {
+        const node_t *n = &nodes[ch[b].ix[i]];
+        h = (h ^ n->id) * 16777619u;
+        h = (h ^ n->type) * 16777619u;
+        h = (h ^ (uint32_t)(n->ky | n->oky << 8)) * 16777619u;
+        for (k = 0; k < LG_NP; k++)
+            h = (h ^ (uint32_t)((n->lf[k] != 0u) | n->len[k] << 1)) * 16777619u;
+    }
+    return h;
+}
+static void undo_check(void)
+{
+    static node_t nodes_[NNODES];
+    static chain_t ch_[LG_BUFS];
+    static undo_t undo_[LG_BUFS][UNDO_N];
+    static uint32_t was[LG_BUFS], was_ed;
+    uint32_t b, now = shape_of(ed), w = undo_w[ed], n = undo_n[ed], r = redo_n[ed], back_ok = back.ok, moved = grab.moved;
+    int32_t steps = tally.steps, i;
+    int bad = 0;
+    if (tally.anew) {
+        for (b = 0; b < LG_BUFS; b++)
+            was[b] = shape_of(b);
+        tally.anew = 0;
+        tally.steps = 0;
+        was_ed = ed;
+        return;
+    }
+    if (was_ed == ed && (moved || (!steps && now == was[ed])))
+        return;                              /* (SEL still held: its step is not whole yet) */
+    if (was_ed != ed) {                      /* (another buffer: what was made was in the one before) */
+        bad = shape_of(was_ed) != was[was_ed] && !steps;
+    } else if (steps < 0 ? (uint32_t)-steps > r : (uint32_t)steps > n) {
+        bad = steps > 0 && n < UNDO_N && n < (uint32_t)steps;
+    } else {
+        memcpy(nodes_, nodes, sizeof nodes);
+        memcpy(ch_, ch, sizeof ch);
+        memcpy(undo_, undo, sizeof undo);
+        for (i = 0; i < steps; i++)
+            undo_step(1);
+        for (i = 0; i > steps; i--)
+            undo_step(0);
+        bad = shape_of(ed) != was[ed];
+        for (i = 0; i < steps; i++)
+            undo_step(0);
+        for (i = 0; i > steps; i--)
+            undo_step(1);
+        bad |= (shape_of(ed) != now) << 1 | (undo_w[ed] != w || undo_n[ed] != n || redo_n[ed] != r) << 2;
+        sim.idle += steps > 0 && now == was[ed];
+        memcpy(nodes, nodes_, sizeof nodes);
+        memcpy(ch, ch_, sizeof ch);
+        memcpy(undo, undo_, sizeof undo);
+        undo_w[ed] = w, undo_n[ed] = n, redo_n[ed] = r;
+        back.ok = (uint8_t)back_ok;
+        grab.moved = (uint8_t)moved;
+    }
+    if (bad) {
+        sim.slips++;
+        printf("  undo_check: %d (steps %d, undo %u, redo %u, face %d)\n", bad, (int)steps, (unsigned)n, (unsigned)r, ui.face);
+    }
+    for (b = 0; b < LG_BUFS; b++)
+        was[b] = shape_of(b);
+    was_ed = ed;
+    tally.steps = 0;
+}
+#endif
+
 /* ---------------------------------------------------------------- contract --- */
 void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
 {
@@ -4881,7 +4972,9 @@ static void run(void)                        /* every pass of the main loop: the
     uint32_t t0, now3;
     clock_in();
     input();
-#ifndef PLAT_HOST
+#ifdef PLAT_HOST
+    undo_check();
+#else
     if (plat_console_read() == 'b')
         bench_at = 0;
 #endif
@@ -5215,6 +5308,10 @@ int app_expect(const char *what, int *got)
         *got = (int)undo_n[ed];
     else if (!strcmp(what, "redos"))
         *got = (int)redo_n[ed];
+    else if (!strcmp(what, "slips"))         /* changes undo did not count, or did not take back just so (undo_check) */
+        *got = (int)sim.slips;
+    else if (!strcmp(what, "idle"))          /* its steps that change nothing */
+        *got = (int)sim.idle;
     else if (!strcmp(what, "bpm"))
         *got = (int)bpm10;
     else if (!strcmp(what, "clock"))         /* 1: a MIDI clock carries the beat */

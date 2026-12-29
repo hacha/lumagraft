@@ -154,3 +154,6 @@ expect x01 20
 expect v01 35
 expect fine 1
 expect fails 0
+# every change was one of undo's steps, and each goes back to just what was there (undo_check in app.c)
+expect slips 0
+expect idle 0

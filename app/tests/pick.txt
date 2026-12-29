@@ -112,3 +112,6 @@ expect t2 64
 wait 100
 expect fine 1
 expect fails 0
+# every change was one of undo's steps, and each goes back to just what was there (undo_check in app.c)
+expect slips 0
+expect idle 0
