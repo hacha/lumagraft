@@ -2709,7 +2709,7 @@ static void draw_head(void)                  /* y 135..152: the buffer, the page
                                               * (or a word), the tempo. The slots' and the display's pages are about no
                                               * buffer: without it */
 {
-    char t[24], *p = t, off[24];
+    char t[24], *p = t, off[32];
     const node_t *n = node_at(ch[ed].focus);
     const lg_def_t *d = lg_def(pick.mode ? pick.group << 4 | pick.k : n->type);
     const char *page = page_name(), *name = d->name, *hint = 0;
@@ -2744,6 +2744,7 @@ static void draw_head(void)                  /* y 135..152: the buffer, the page
     } else if (ui.face == FACE_SLOTS) {
         name = 0;
         if (sl.ask) {
+            _Static_assert(sizeof "DELETE 1?   [OCT-] AGAIN" <= sizeof off, "the question fits");
             p = off;
             put_str(&p, "DELETE ");
             put_uint(&p, sl.sel + 1u);
