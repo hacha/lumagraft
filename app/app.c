@@ -24,7 +24,7 @@
  *                step more / less; ALGORITHM another knob
  *   LFO          the same knob's LFO, on top of its list: FORM, RATE, and the two values it goes between, FROM and TO
  *                (kept as distances from the knob: turning that moves both). With SEL held FROM and TO go apart evenly
- *                around the knob. ALGORITHM another knob
+ *                around the knob. OCT-: none (FORM to OFF, the rest stays). ALGORITHM another knob
  *   HOME         back to the node's knobs
  *   ENV          the same knob's free key: OP1, OP2 or OP3 (the first three black keys), pressed there. While it is held
  *                the knob is as far from where its list and LFO have it as TO says (K4), let go it comes back in DECAY
@@ -2727,6 +2727,8 @@ static void draw_head(void)                  /* y 135..152: the buffer, the page
             hc = C_HI;
         } else if (ui.face == FACE_SEQ && !ui.tempo) {
             hint = n->len[ui.target] ? "[OCT+] [OCT-] LENGTH" : "HOLD A [KEY]: A STEP";
+        } else if (ui.face == FACE_LFO && !ui.tempo) {
+            hint = n->lf[ui.target] ? "[OCT-] REMOVE" : 0;
         } else if (ui.face == FACE_ENV && !ui.tempo) {
             hint = (ui.whole ? n->oky : knob_key(n, ui.target)) ? "[OCT-] REMOVE" : "PRESS [OP1] [OP2] OR [OP3]";
         }
@@ -4526,7 +4528,16 @@ static void input(void)
                 n->len[ui.target]--;
             touched();
             scr.ui_dirty |= UI_KNOBS | UI_CHAIN;
-        } else if (ui.face == FACE_ENV) {    /* (never the node: a press too many would cut it) */
+        } else if (ui.face == FACE_LFO) {    /* (as on the ENV page: never the node, a press too many would cut it) */
+            node_t *n = node_at(ch[ed].focus);
+            if (n->lf[ui.target]) {
+                n->lf[ui.target] = LF_OFF;
+                touched();
+                scr.ui_dirty |= UI_KNOBS | UI_CHAIN;
+            } else {
+                say("NO LFO HERE");
+            }
+        } else if (ui.face == FACE_ENV) {
             if (ui.whole ? node_at(ch[ed].focus)->oky : knob_key(node_at(ch[ed].focus), ui.target))
                 env_set(0);
             else
@@ -4667,9 +4678,10 @@ static void input(void)
             step_tap &= ~(1u << k);
             scr.ui_dirty |= UI_KNOBS | UI_CHAIN;
         }
-    {                                        /* the SEQ page shows the step held; the header, whether there is a list */
+    {                                        /* the SEQ page shows the step held; the header, whether there is a list, an LFO */
         static uint32_t was, was_hint;
-        uint32_t h = ui.face != FACE_SEQ ? 0u : node_at(ch[ed].focus)->len[ui.target] ? 2u : 1u;
+        const node_t *n = node_at(ch[ed].focus);
+        uint32_t h = ui.face == FACE_SEQ ? 1u + (n->len[ui.target] != 0u) : ui.face == FACE_LFO ? 3u + (n->lf[ui.target] != 0u) : 0u;
         if (ui.face == FACE_SEQ && keys != was)
             scr.ui_dirty |= UI_KNOBS;
         if (h != was_hint)

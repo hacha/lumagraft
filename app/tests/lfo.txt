@@ -28,6 +28,28 @@ expect f11 0
 wait 200
 expect x11 11
 turn K1 1
+# OCT-: no LFO, FORM alone goes; again: nothing, and the node stays
+expect f11 1
+tap OCT-
+expect f11 0
+expect r11 2
+expect a11 4
+expect b11 26
+expect n 3
+expect face 1
+wait 200
+expect x11 11
+tap OCT-
+expect f11 0
+expect n 3
+expect undos 0
+shot lfo-none.png
+wait 1300
+turn K1 1
+expect f11 1
+expect a11 4
+expect b11 26
+shot lfo-hint.png
 # ALGORITHM: another knob
 turn ALGO -1
 expect target 0

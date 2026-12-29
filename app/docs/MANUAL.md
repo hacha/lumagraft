@@ -125,7 +125,7 @@ In the hints, **light blue text is the name of a button or knob**, and the grey 
 | `HOLD A KEY: A STEP` | On the SEQ page with no list yet. Hold a white key and turn a knob to make a step (8. SEQ) |
 | `OCT+ OCT- LENGTH` | On the SEQ page with a list. OCT+ and OCT− change the number of steps |
 | `PRESS OP1 OP2 OR OP3` | On the ENV page with no key attached yet (10. Trigger keys OP1 to OP3 (ENV)) |
-| `OCT- REMOVE` | On the ENV page with a key attached. OCT− removes it |
+| `OCT- REMOVE` | On the ENV page with a key attached, or the LFO page with an LFO. OCT− removes it |
 | `HOLD A KEY   ALGORITHM CHOOSE` | The FX page. A held black key takes effect, and ALGORITHM chooses what the knobs change (13. Effects (FX)) |
 | Number (right end) | Tempo (BPM) |
 | Small `MIDI` (before the tempo) | Following MIDI clock (12. Tempo). Not shown when there is no room |
@@ -175,7 +175,7 @@ The names, values and bars of K1 to K4 are shown. The top row is the hint `OCT+ 
 | PRESETS | Chooses the buffer to work on |
 | K1 to K4 | The knobs of the focused node |
 | OCT+ | Opens an empty place after the focus. Confirms the kind you chose |
-| OCT− | Removes the focused node. Cancels choosing |
+| OCT− | Removes the focused node. Cancels choosing. Removes the LFO on the LFO page and the key on the ENV page |
 | ENV | ENV page (attach keys OP1 to OP3 to knobs). Press again to go back |
 | ARP | A short press turns the focused node off or on. A press longer than 0.4 seconds switches it only while held |
 | FX | FX page (keys OP1 to OP3, and effects on the picture that goes to the camera). Press again to go back |
@@ -563,15 +563,16 @@ Press **LFO**, and, as with SEQ, the LFO of the knob you touched last opens. ALG
 - A small picture of the chosen form shows to the right of the label `FORM`. Time goes from left to right, the bottom is FROM and the top is TO. SINE, TRI, RAMP and SQUARE show one cycle. RANDOM and DRIFT show five cycles as an example (the real values differ each time). At OFF it is a flat grey line, otherwise it is amber.
 - The first time you turn FORM away from OFF, FROM and TO are also set around the current value of the knob.
 - Set FORM back to OFF, and you get the value of the knob itself.
+- To remove the LFO, press **OCT−** (turning K1 left to OFF does the same). RATE, FROM and TO stay, so turning FORM again brings the same movement back. While there is an LFO, the header shows `OCT- REMOVE`. With no LFO, OCT− only shows `NO LFO HERE`.
 - If FROM is larger than TO, the direction is reversed.
 - Hold **SEL** and turn K3 or K4, and FROM and TO move symmetrically around the value of the knob.
 - Turn that knob on the knobs page, and FROM and TO move with it.
 
-![The LFO page. The header has the LFO tag. Under sync 0.10 and the hint SEL FROM AND TO TOGETHER are FORM SINE, RATE 1 BAR, FROM 0.05 and TO 0.15. A small picture of a sine wave is to the right of FORM](img/screen-lfo.png "sync swinging between 0.05 and 0.15")
+![The LFO page. The header has the LFO tag. Under sync 0.10 and the hint SEL FROM AND TO TOGETHER are FORM SINE, RATE 1 BAR, FROM 0.05 and TO 0.15. The header reads OCT- REMOVE after osc. A small picture of a sine wave is to the right of FORM](img/screen-lfo.png "sync swinging between 0.05 and 0.15")
 
 If you use SQUARE or RANDOM at a fast RATE on brightness, the picture flashes (see "About flashing light" in 7. The nodes).
 
-On the LFO page, unlike the SEQ page, the white keys, OCT+ and OCT− still change the chain. Press OCT−, and the focused node is gone (hold EDIT and press OCT− to bring it back).
+On the LFO page, unlike the SEQ page, the white keys and OCT+ still change the chain. OCT− does not remove the node, it removes the LFO. Holding EDIT and pressing OCT− still undoes changes to the chain here (it does not bring a removed LFO back).
 
 ---
 
@@ -953,7 +954,7 @@ Reading the buttons and knobs, and USB handling, are not counted.
 | Pressing OP1 to OP3 does not move a knob | They work only on the ENV and FX pages. On the FX page, choose the key and check the attached knobs (`NOTHING YET` means none) |
 | MASTER has no effect | It is off at first. In page 2 of GLO, turn K4 (`MASTER`) right to turn it on. Even when on, if you check only on the FM-1 screen, a buffer that does not go to the camera stays bright (send it out with REC, or move with PRESETS to the buffer that goes out) |
 | Pressing a white key does not add a node | On the SEQ page it is a step. On the ENV and FX pages it does nothing. Go back with HOME |
-| OCT+ and OCT− do not add or remove nodes | On the SEQ page they set the length of the list. On the ENV page OCT− removes a key. On the FX page they do nothing. Go back with HOME |
+| OCT+ and OCT− do not add or remove nodes | On the SEQ page they set the length of the list. On the LFO page OCT− removes the LFO, and on the ENV page a key. On the FX page they do nothing. Go back with HOME |
 | I cannot remove or move a node | The source at the head of the chain stays |
 | The whole picture changes, not just the branch | Put the focus inside the branch (on its source or a node in it) and add there |
 | Undo does not bring back knob values | Holding EDIT and pressing OCT− undoes only how the chain is put together |
@@ -974,6 +975,7 @@ They show in the header for about 1 second. n is the slot number.
 | `NO NODE HERE` | The focus is on a `+` |
 | `NO KNOBS HERE` | o0 to o3 have no SEQ, LFO or ENV page |
 | `NO KEY HERE` | You pressed OCT− on the ENV page, but no key is attached |
+| `NO LFO HERE` | You pressed OCT− on the LFO page, but there is no LFO |
 | `UNDO` | One change was undone |
 | `NOTHING TO UNDO` | There is no change to undo |
 | `REDO` | One change was redone |
