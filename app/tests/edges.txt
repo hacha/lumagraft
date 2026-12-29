@@ -94,6 +94,30 @@ expect v02 50
 expect v10 2
 expect v11 100
 expect brightest 127
+# a flat gray just on a step also after a blend: 0.25 of four (it was black)
+tap GLO
+tapkey w4
+tap OCT+
+wait 100
+turn SELECT 2
+tap OCT-
+tapkey b0
+tapkey w6
+spin K1 -75
+spin K2 25
+spin K3 25
+tapkey b3
+tapkey w7
+turn SELECT 1
+tapkey b2
+tapkey w6
+spin K1 1
+spin K2 40
+wait 600
+expect n 4
+expect v30 4
+expect v31 100
+expect brightest 63
 # all of a colour, from a buffer (as bytes: a little less): the last step
 tap GLO
 tapkey w4

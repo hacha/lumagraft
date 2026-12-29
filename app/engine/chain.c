@@ -531,7 +531,7 @@ static void tone(const op_t *o, float *const c[4], uint32_t n, uint32_t fl)
                 continue;
             }
             for (x = 0, q = c[k]; x < n; x++)
-                q[x] = lut[(uint32_t)(unit(q[x]) * 255.0f + f[2])];
+                q[x] = lut[(uint32_t)(unit(q[x]) * f[4] + f[2])];
         }
         break;
     case ND_SATURATE:                        /* (only where there is colour) */
@@ -628,12 +628,19 @@ static uint32_t tone_set(const lg_node_t *n, op_t *o, uint32_t fl, float *lut)  
     case ND_POSTERIZE:
         o->f[0] = (float)(int32_t)fm_maxf(n->v[0] + 0.01f, 1.0f);
         o->f[3] = 1.0f / n->v[1];
-        a = fl & F_BUF ? 0.0f : 0.5f;        /* the last place, all white, is for just 1 (else a line along osc's crests);
-                                              * with a buffer in it, for what is nearest to it too */
-        o->f[2] = a > 0.0f ? 0.005f : 0.5f;
+        a = 0.0f;                            /* the table's places, 0 .. 255: the bytes; with a buffer in it */
+        o->f[4] = 255.0f;
+        o->f[2] = 0.5f;
+        if (!(fl & F_BUF)) {                 /* else the last, all white, is for just 1 (or there is a line along osc's
+                                              * crests), and the others where most of the flat colours the knobs give are on
+                                              * the right side of a step */
+            a = -0.455f;
+            o->f[4] = 254.05f;
+            o->f[2] = 0.955f;
+        }
         lut[0] = 0.0f;
         for (i = 1; i < 255u; i++)
-            lut[i] = step_of(((float)i + a) * (1.0f / 255.0f), o->f);
+            lut[i] = step_of(((float)i + a) / o->f[4], o->f);
         lut[255] = step_of(1.0f, o->f);
         o->t[0] = lut;
         return fl;
