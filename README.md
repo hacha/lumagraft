@@ -3,8 +3,8 @@
 Lumagraft is a video synthesizer for the M-VAVE FM-1. You build a picture live from a chain of small nodes and play it
 with the knobs and keys. The picture goes to a computer as a USB camera. Lumagraft makes no sound.
 
-It is close to a port of [hydra](https://hydra.ojack.xyz), the live-coding video synth, to an instrument you hold in your
-hands. See [Where it comes from](#where-it-comes-from).
+It is strongly influenced by [hydra](https://hydra.ojack.xyz), the live-coding video synth, and its nodes follow hydra's
+functions. See [Influences](#influences).
 
 It is a prototype, and the controls may still change.
 
@@ -45,17 +45,19 @@ By group, with the names the screen shows:
 - BLEND: ble, lay, add, sub, mul, diff, screen, mask
 - MODULATE: mod, modRot, modSca
 
-## Where it comes from
+## Influences
 
-Lumagraft is not just inspired by [hydra](https://github.com/hydra-synth/hydra), Olivia Jack's video synth for live
-coding in the browser. It is close to a port of it. As in hydra, a picture starts from a source and goes through a chain
-of small functions, and other pictures blend into it or bend it. The nodes are hydra's functions: their names, their
-arguments and what they do. The buffers o0 to o3, feedback from a buffer's own last frame, and lists of values with
-fast, smooth, ease and offset come from hydra too.
+Lumagraft is strongly influenced by [hydra](https://github.com/hydra-synth/hydra), Olivia Jack's video synth for live
+coding in the browser. As in hydra, a picture starts from a source and goes through a chain of small functions, and other
+pictures blend into it or bend it. The nodes follow hydra's functions: their names, their arguments and what they do. The
+buffers o0 to o3, feedback from a buffer's own last frame, and lists of values with fast, smooth, ease and offset follow
+hydra too.
 
-The direct model is [hacha/hydra-synth](https://github.com/hacha/hydra-synth), a fork of hydra's engine
-[hydra-synth](https://github.com/hydra-synth/hydra-synth) with shorter names and more functions for live coding. From the
-fork come:
+It is not a port. The code is written for the FM-1, in C, and hydra's code is not in it.
+
+The names follow [hacha/hydra-synth](https://github.com/hacha/hydra-synth), a fork of hydra's engine
+[hydra-synth](https://github.com/hydra-synth/hydra-synth) with shorter names and more functions for live coding. These
+follow the fork:
 
 - the short names on the screen, such as `noi` for noise, `lay` for layer and `modRot` for modulateRotate
 - the nodes `noi1`, `mirror`, `mrep` and `screen`, the smoothness and amount of `kaleid`, and the amount of `diff`
@@ -73,7 +75,6 @@ What is different:
 - You write no code. Keys put nodes in, and knobs turn their arguments.
 - Not all of hydra's functions are here.
 - The picture is not stretched to a square: a circle stays round, and a turn keeps its shape.
-- The code is written for the FM-1, in C. hydra's own code is not part of it.
 
 ## Before you use it
 
@@ -122,8 +123,8 @@ Lumagraft is GPL-3.0-only (see [LICENSE](LICENSE)).
 
 - It is built on [fm1-base](https://github.com/charlesvestal/fm1-base) (MPL-2.0) and felucca-bsp, which come from
   Felucca by Leo Kuroshita (Hügelton Instruments).
-- Its nodes follow [hydra](https://github.com/hydra-synth/hydra) by Olivia Jack and its contributors, by way of the fork
-  [hacha/hydra-synth](https://github.com/hacha/hydra-synth) (both AGPL-3.0).
+- Its nodes follow the functions of [hydra](https://github.com/hydra-synth/hydra) by Olivia Jack and its contributors, and
+  of the fork [hacha/hydra-synth](https://github.com/hacha/hydra-synth). Their code is not used here.
 - It started from fm1-base's template by Charles Vestal. Files taken from that template keep their MPL-2.0 notices.
 - The JPEG encoder (`app/engine/vjpeg.c`) and the USB camera are from
   [Synthesthetic](https://github.com/michaeljsmalley/synthesthetic) (GPL-3.0-only).

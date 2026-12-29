@@ -19,11 +19,11 @@ usb_video_size = "320x180"     # 16:9: the picture (160 x 90) doubled
 tagline = "A video synthesizer you play live on the FM-1"
 repo = "https://github.com/hacha/lumagraft"
 licence = "GPL-3.0-only"
-credits = "Built on fm1-base and felucca-bsp, from Felucca by Leo Kuroshita (Hügelton Instruments). Started from fm1-base's template by Charles Vestal. The JPEG encoder and the USB camera are from Synthesthetic. The nodes follow hydra by Olivia Jack, by way of the fork hacha/hydra-synth."
+credits = "Built on fm1-base and felucca-bsp, from Felucca by Leo Kuroshita (Hügelton Instruments). Started from fm1-base's template by Charles Vestal. The JPEG encoder and the USB camera are from Synthesthetic. The nodes follow the functions of hydra by Olivia Jack and of the fork hacha/hydra-synth."
 
 # firmware.json, for firmware hubs (fm1-base docs/FIRMWARE-JSON.md)
 author = "hacha"
-description = "Lumagraft is a video synthesizer for the M-VAVE FM-1, close to a port of hydra. You build a picture live from a chain of small nodes and play it with the knobs and keys. It goes to a computer as a USB camera."
+description = "Lumagraft is a video synthesizer for the M-VAVE FM-1, influenced by hydra. You build a picture live from a chain of small nodes and play it with the knobs and keys. It goes to a computer as a USB camera."
 tags = ["experimental"]
 install = ""
 site = ""

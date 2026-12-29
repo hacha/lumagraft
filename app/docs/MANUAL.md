@@ -374,7 +374,7 @@ You can build inside a branch just like an ordinary chain.
 
 There are 41 kinds of node in 5 groups. "Key" is the number of the white key (from the left) that you press when that group is chosen. In the knob column, the value in ( ) is the first value. In the name column, the word in ( ) is the long name shown in the header.
 
-The names of the nodes, their arguments and what they do come from the functions of [hydra](https://hydra.ojack.xyz), the live-coding video synth. The short names are those of its fork [hacha/hydra-synth](https://github.com/hacha/hydra-synth).
+The names of the nodes, their arguments and what they do follow the functions of [hydra](https://hydra.ojack.xyz), the live-coding video synth. The short names follow its fork [hacha/hydra-synth](https://github.com/hacha/hydra-synth).
 
 > **About flashing light:** Some combinations make the picture flash fast. This happens when you set the scale of `noi1` high, when you add `inv` to a buffer that reads itself (11. Buffers and feedback), and when you move values that affect brightness, such as `bri`, `thr`, `sol` or the amount of a BLEND, with a fast SEQ or a SQUARE or RANDOM LFO, or when you tap the keys OP1 to OP3 fast (10. Trigger keys OP1 to OP3 (ENV)). Flashing pictures can affect people with photosensitive epilepsy, so tell the people watching and use these with care.
 
