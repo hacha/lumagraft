@@ -126,9 +126,10 @@ wait 100
 expect n 1
 tapkey 3
 tapkey 11
-spin K1 -50
-spin K2 -50
-spin K3 30
+spin K3 20
+expect v10 0
+expect v11 0
+expect v12 30
 tapkey 8
 tapkey 11
 expect n 4
@@ -137,8 +138,9 @@ tapkey 16
 expect n 4
 tapkey 5
 tapkey 0
-spin K1 -40
+spin K1 -20
 spin K1 -4
+expect v30 -4
 tapkey 3
 tapkey 2
 spin K1 -45

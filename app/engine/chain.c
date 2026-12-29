@@ -57,12 +57,12 @@ static const lg_def_t GEOMETRY[] = {
     {"mirrorRepeat", "mrep", {WHOLE("repeatX", 3, 12), WHOLE("repeatY", 3, 12), RATIO("curve", 12, 100, 800, 3.0f),
                               UNIT("offsetX", 0)}},
     {"kaleid", "kaleid", {WHOLE("nSides", 4, 12), UNIT("smoothness", 0), UNIT("amount", 100), NOP}},
-    {"scroll", "scr", {SIGNED("scrollX", 50, 126), SIGNED("scrollY", 50, 126), SPEED("speedX", 0, 200, 2.0f),
+    {"scroll", "scr", {SIGNED("scrollX", 0, 126), SIGNED("scrollY", 0, 126), SPEED("speedX", 10, 200, 2.0f),
                        SPEED("speedY", 0, 200, 2.0f)}},
     {"mirror", "mirror", {UNIT("axis", 50), NOP, NOP, NOP}},
 };
 static const lg_def_t COLOR[] = {
-    {"brightness", "bri", {SIGNED("amount", 40, 126), NOP, NOP, NOP}},
+    {"brightness", "bri", {SIGNED("amount", 20, 126), NOP, NOP, NOP}},
     {"contrast", "cont", {RISING("amount", 100, 160, 1300, 100, 12.744f), NOP, NOP, NOP}},
     {"saturate", "sat", {RISING("amount", 100, 200, 1300, 100, 12.9032f), NOP, NOP, NOP}},
     {"hue", "hue", {UNIT("hue", 40), NOP, NOP, NOP}},

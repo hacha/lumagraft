@@ -1,5 +1,6 @@
-# The values some nodes start with, and a branch's own source (noise scale 3.0, osc freq 40.0) against the same one
-# put in by itself (10.0, 60.0). First one plain osc: the startup chain's branch out, another source, then a new osc
+# The values some nodes start with (solid, brightness, scroll, the modulates), and a branch's own source (noise scale 3.0,
+# osc freq 40.0) against the same one put in by itself (10.0, 60.0). First one plain osc: the startup chain's branch out,
+# another source, then a new osc
 wait 300
 turn SELECT 2
 tap OCT-
@@ -134,6 +135,36 @@ expect v00 100
 expect v01 0
 expect v02 0
 expect v03 100
+# brightness 0.20; scroll: nowhere, and drifting along x at 0.10
+tapkey 0
+expect v00 600
+tapkey 5
+tapkey 0
+wait 100
+expect t1 32
+expect v10 20
+tap EDIT
+tapkey 3
+tapkey 11
+wait 100
+expect t1 22
+expect v10 0
+expect v11 0
+expect v12 10
+expect v13 0
+# the scroll does move (the osc under it moves by itself, so it is stopped first: sync 0)
+turn SELECT -1
+spin K2 -10
+expect v01 0
+turn SELECT 1
+wait 2000
+expect keep 0
+wait 500
+expect changed 1
+tap EDIT
+expect n 1
+# the group back to SOURCE
+tapkey 1
 # Why the branch's osc is another one: the two still move, and at the same freq sub, diff and blend would leave one flat
 # colour or not by when the key went down. A new plain osc, then each pressed six times, every time 175 ms later in the
 # osc's 1.05 s turn (tapkey 90 ms, wait 400, tap 80, wait 655)
