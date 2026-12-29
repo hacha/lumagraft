@@ -8,6 +8,14 @@ tap GLO
 expect face 4
 tap GLO
 expect face 5
+# no key does anything here, so none has a light; on the knobs' page the five groups' have, and the kinds' of one
+wait 40
+expect keylights 0
+tap HOME
+wait 40
+expect keylights >5
+tap GLO
+tap GLO
 # K1 the rates, K2 the load: off, small, in full, a click each; more of the same changes nothing
 turn K2 1
 expect show 8

@@ -2311,6 +2311,7 @@ static struct {
     uint8_t unfree;                          /* a pass of the main loop ended in something (ld_to not put back) */
     uint8_t nocam;                           /* `cam 0`: no app has the camera open */
     uint32_t slips, idle;                    /* undo_check's */
+    uint32_t keylights;                      /* the keys with a light now (lights) */
     uint32_t stale, look;                    /* panel_check's; when it looked last */
     uint32_t shot, mixed;                    /* the picture whose first band went; bands of another one after it (or
                                               * with other effects) */
@@ -4390,7 +4391,7 @@ static void lights(void)
             list_at(n, ui.target, &at);
             keys |= 1u << WK[at];
         }
-    } else {
+    } else if (ui.face != FACE_SHOW) {       /* (no key does anything there) */
         keys |= 1u << BK[g];
         for (k = 0; k < lg_group_n(g); k++)
             dim |= 1u << WK[k];
@@ -4399,6 +4400,9 @@ static void lights(void)
         else if (LG_GROUP(n->type) == g && !ui.gap)
             keys |= 1u << WK[n->type & 15u];
     }
+#ifdef PLAT_HOST
+    sim.keylights = keys | dim;
+#endif
     plat_lights(b, keys, 1u << B_OCTUP | 1u << B_OCTDN | 1u << B_FX | 1u << B_ENV | 1u << B_EDIT | 1u << B_LFO | 1u << B_HOME | 1u << B_PLAY
                          | 1u << B_SEL | 1u << B_SEQ | 1u << B_REC | 1u << B_GLO | 1u << B_SAVE | 1u << B_ARP,
                 dim, 1);
@@ -5356,6 +5360,8 @@ int app_expect(const char *what, int *got)
         *got = (int)sim.idle;
     else if (!strcmp(what, "stale"))         /* the panel was not what a whole new one would be (panel_check) */
         *got = (int)sim.stale;
+    else if (!strcmp(what, "keylights"))     /* so many keys have a light, in full or dim */
+        *got = __builtin_popcount(sim.keylights);
     else if (!strcmp(what, "bpm"))
         *got = (int)bpm10;
     else if (!strcmp(what, "clock"))         /* 1: a MIDI clock carries the beat */
