@@ -524,6 +524,8 @@ static void chains_first(void)               /* o0: bent waves. The others: some
 static uint32_t bpm10 = 1200u;
 #define BEATS 24576                          /* the beat goes round there: whole cycles of every LFO (3 x 2^13) */
 static float beat;
+static float beat_rest;                      /* what the pictures' steps were more than `beat` could take: with the next one (an
+                                              * hour on, a float is so coarse that the tempo would be half a BPM off) */
 static float beat_off;                       /* while a buffer is drawn whose time is changed (RUSH, REVERSE): how far its
                                               * beat is from it (their sum: 0 .. BEATS, as the beat itself). Else 0 */
 static struct {
@@ -2174,7 +2176,10 @@ static void make_frame(void)                 /* every buffer in use, once */
           left = fx_freeze(dt);
     uint32_t b, m = bufs_used(), out = bufs_read(1u << sent), was = ld_to(LD_DRAW);
     int ice = fx.stopped, stutter;
+    over = beat;
+    beats += beat_rest;
     beat += beats;                           /* (all of it: a save stops the pictures, not the beat) */
+    beat_rest = beats - (beat - over);
     ck.beat_t = ck_now();
     if (beat >= (float)BEATS)
         beat -= (float)BEATS;

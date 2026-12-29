@@ -58,3 +58,17 @@ expect bpm 1200
 release PLAY
 wait 50
 expect bpm 1500
+# hours on the tempo is still the one shown: a minute at 120, from beat 17000 (the sum is a float: its steps are coarse
+# there, and it was 0.7 beats too far)
+cam 0
+spin K1 0
+press PLAY
+spin SELECT 2000
+spin SELECT -1200
+release PLAY
+wait 200
+expect bpm 1200
+beat 17000
+wait 60000
+expect beat100 >1711993
+expect beat100 <1712012
