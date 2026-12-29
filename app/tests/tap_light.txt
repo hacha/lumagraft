@@ -1,0 +1,149 @@
+# PLAY tapped with a MIDI clock: the beat moves by whole clocks, so the tap can be just before one. The first step is there
+# all the same, its light too (it was the last one's until the next picture), and an effect held shows no more or less of the
+# time than without the taps
+wait 2500
+cam 0
+turn SELECT -9
+spin K1 1
+tap SEQ
+key w0 down
+spin K1 1
+key w0 up
+key w1 down
+spin K1 2
+key w1 up
+key w2 down
+spin K1 3
+key w2 up
+key w3 down
+spin K1 4
+key w3 up
+key w4 down
+spin K1 5
+key w4 up
+key w5 down
+spin K1 6
+key w5 up
+key w6 down
+spin K1 7
+key w6 up
+key w7 down
+spin K1 8
+key w7 up
+clock 264 20
+wait 3
+press PLAY
+wait 1
+release PLAY
+wait 2
+expect keylit 0
+expect x00 202
+wait 2
+expect keylit 0
+expect x00 202
+wait 2
+expect keylit 0
+expect x00 202
+clock 264 20
+wait 11
+press PLAY
+wait 1
+release PLAY
+wait 2
+expect keylit 0
+expect x00 202
+wait 2
+expect keylit 0
+expect x00 202
+wait 2
+expect keylit 0
+expect x00 202
+clock 264 20
+wait 13
+press PLAY
+wait 1
+release PLAY
+wait 2
+expect keylit 0
+expect x00 202
+wait 2
+expect keylit 0
+expect x00 202
+wait 2
+expect keylit 0
+expect x00 202
+clock 264 20
+wait 15
+press PLAY
+wait 1
+release PLAY
+wait 2
+expect keylit 0
+expect x00 202
+wait 2
+expect keylit 0
+expect x00 202
+wait 2
+expect keylit 0
+expect x00 202
+clock 264 20
+wait 18
+press PLAY
+wait 1
+release PLAY
+wait 2
+expect keylit 0
+expect x00 202
+wait 2
+expect keylit 0
+expect x00 202
+wait 2
+expect keylit 0
+expect x00 202
+reboot
+wait 2500
+cam 0
+clock 96 20
+press PLAY
+clock 1 20
+release PLAY
+clock 23 20
+tap FX
+# RUSH: 26.6 beats on without
+key b7 down
+clock 24 20
+press PLAY
+clock 1 20
+release PLAY
+clock 23 20
+press PLAY
+clock 1 20
+release PLAY
+clock 23 20
+press PLAY
+clock 1 20
+release PLAY
+clock 23 20
+press PLAY
+clock 1 20
+release PLAY
+clock 23 20
+press PLAY
+clock 1 20
+release PLAY
+clock 23 20
+press PLAY
+clock 1 20
+release PLAY
+clock 23 20
+press PLAY
+clock 1 20
+release PLAY
+clock 23 20
+press PLAY
+clock 1 20
+release PLAY
+clock 23 20
+expect fxbeat >261
+expect fxbeat <268
+key b7 up

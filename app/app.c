@@ -527,6 +527,7 @@ static float beat;
 static float beat_rest;                      /* to the next picture's step: what the last ones' were more than `beat` could
                                               * take (an hour on, a float is so coarse that the tempo would be half a BPM off);
                                               * less what was gone of it when the beat was set anew */
+static float beat_cut;                       /* that, since the last picture */
 static float beat_off;                       /* while a buffer is drawn whose time is changed (RUSH, REVERSE): how far its
                                               * beat is from it (their sum: 0 .. BEATS, as the beat itself). Else 0 */
 static struct {
@@ -709,7 +710,9 @@ static uint32_t ck_poll(void)                /* what came in by MIDI: -> 1 the t
 
 static void beat_set(float to)               /* it is that beat at this moment: the next picture's step only from here on */
 {
-    beat_rest -= beat_gone();
+    float gone = beat_gone();
+    beat_rest -= gone;
+    beat_cut += gone;
     beat = beat_wrap(to);
     ck.beat_t = ck_now();
 }
@@ -724,7 +727,8 @@ static void ck_tap(uint32_t t)               /* PLAY, pressed at t, with a clock
     tap.last = t;
     tap.n = 0;
     ck.pos = (uint32_t)((int32_t)(ck.pos + CK_WRAP) + by) % CK_WRAP;
-    beat_set(beat_now() + (float)by * (1.0f / 24.0f));
+    at = beat_now() + (float)by * (1.0f / 24.0f);
+    beat_set(at < to ? to : at);             /* (up to half a clock before it: already there, the clock catches up) */
 }
 
 static void tap_beat(uint32_t t)             /* PLAY, pressed at t: in time, the tempo from the last four gaps; the first, a new bar */
@@ -2221,8 +2225,9 @@ static void make_frame(void)                 /* every buffer in use, once */
         fx.off = fx.from + over * rate - beat;
         move = over * rate * 600.0f / (float)bpm10;
     } else {
-        fx.off = rate == 1.0f && !fx.roll ? 0.0f : fx.off + beats * (rate - 1.0f);
+        fx.off = rate == 1.0f && !fx.roll ? 0.0f : fx.off + (beats + beat_cut) * (rate - 1.0f);
     }
+    beat_cut = 0.0f;
     while (beat + fx.off < 0.0f)
         fx.off += (float)BEATS;
     while (beat + fx.off >= (float)BEATS)
@@ -4989,7 +4994,7 @@ void app_init(void)
             pict[i][k] = 128u;
     gray = (1u << LG_BUFS) - 1u;
     bpm10 = 1200u;                           /* (the simulator starts again without clearing anything) */
-    beat = beat_rest = 0.0f;
+    beat = beat_rest = beat_cut = 0.0f;
     bufs_drawn = 0;
     ck.on = ck.start = 0;
     ck.beat_t = ck_now();
