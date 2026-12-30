@@ -289,9 +289,12 @@ static struct {                              /* the patch as it was before a slo
     uint32_t len;
     uint8_t im[PATCH_MAX];
 } back;
-static void touched(void) { back.ok = 0; }   /* (called by every change to a chain, a knob, a list, an LFO) */
-
-static struct { uint8_t moved; } grab;       /* SEL held and the node moved: the newest undo step is that move's */
+static struct {
+    uint8_t moved;                           /* SEL held and the node moved: the newest undo step is that move's */
+    uint8_t undos, redos, back;              /* what there was before that step (undo_n, redo_n, back.ok), */
+    undo_t was;                              /* and in its place: all as it was, should the node come back to where it was */
+} grab;
+static void touched(void) { back.ok = grab.back = 0; }   /* (called by every change to a chain, a knob, a list, an LFO) */
 
 #ifdef PLAT_HOST
 static struct { int32_t steps; uint8_t anew; } tally;   /* for undo_check: undo steps made (less those dropped again, gone back);
@@ -507,7 +510,12 @@ static int chain_move(int32_t d)             /* the focused node one place on (d
         }
     } while (!chain_ok(&t));
     if (!grab.moved) {
+        uint32_t back_ok = back.ok;
+        grab.was = undo[ed][undo_w[ed]];
+        grab.undos = (uint8_t)undo_n[ed];
+        grab.redos = (uint8_t)redo_n[ed];
         undo_push();
+        grab.back = (uint8_t)back_ok;
         grab.moved = 1;
     }
     chain_copy(&ch[ed], &t);
@@ -4342,14 +4350,12 @@ static void env_turn(node_t *n, uint32_t k, int32_t d, int32_t pace)   /* the EN
         env_set((uint32_t)clamp((int32_t)key + d, 0, (int32_t)NKEY));
     } else if (k == 1u && key && !ui.whole) {
         decay_set(n, g, (uint32_t)clamp((int32_t)decay_of(n, g) + d * PACE[0][pace], 0, (int32_t)DECAY_MAX));
-        touched();
         scr.ui_dirty |= UI_KNOBS;
     } else if (k == 3u && key) {
         if (ui.whole)
             n->off = d > 0;                  /* (TO: the other way) */
         else                                 /* from the value shown */
             n->to[g] = (int16_t)(turned(&lg_def(n->type)->p[g], knob_near(n, g, n->to[g]), d, pace) - n->p[g]);
-        touched();
         scr.ui_dirty |= ui.whole ? UI_ALL : UI_KNOBS;
     }
 }
@@ -4383,7 +4389,6 @@ static void knob_turn(uint32_t k, int32_t d, uint32_t keys, int sel)   /* sel: S
         scr.ui_dirty |= UI_ALL;              /* (a knob that is none here closes the list too) */
     }
     if (ui.face == FACE_LFO) {
-        touched();
         lfo_turn(n, k, d, pace, sel);
         return;
     }
@@ -4398,7 +4403,6 @@ static void knob_turn(uint32_t k, int32_t d, uint32_t keys, int sel)   /* sel: S
         if (ui.whole && (k == 1u || k == 2u))
             return;                          /* (on or off: nothing between) */
         if (!steps) {
-            touched();
             if (k == 0u) {
                 *fast = FAST_ORDER[clamp((int32_t)order_at(FAST_ORDER, *fast) + d, 0, (int32_t)NFAST - 1)];
             } else if (k == 1u) {
@@ -4415,7 +4419,6 @@ static void knob_turn(uint32_t k, int32_t d, uint32_t keys, int sel)   /* sel: S
         }
         if (q->kind == PK_NONE)
             return;
-        touched();
         step_tap = 0;
         ui.target = (uint8_t)k;
         ui.whole = 0;
@@ -4430,11 +4433,25 @@ static void knob_turn(uint32_t k, int32_t d, uint32_t keys, int sel)   /* sel: S
     }
     if (q->kind == PK_NONE)
         return;
-    touched();
     n->p[k] = turned(q, n->p[k], d, pace);
     ui.target = (uint8_t)k;
     ui.whole = 0;
     scr.ui_dirty |= UI_KNOBS;
+}
+
+static void knob_in(uint32_t k, int32_t d, uint32_t keys, int sel)   /* that, and a change to the patch only if something is
+                                              * another value now (a knob at its end is none) */
+{
+    const uint8_t *n = (const uint8_t *)node_at(ch[ed].focus);
+    uint8_t was[sizeof(node_t)];             /* (nothing in it but its members: 228 bytes) */
+    uint32_t i;
+    for (i = 0; i < sizeof was; i++)
+        was[i] = n[i];
+    knob_turn(k, d, keys, sel);
+    for (i = 0; i < sizeof was && was[i] == n[i]; i++)
+        ;
+    if (i < sizeof was)
+        touched();
 }
 
 static void black_key(uint32_t group)
@@ -4756,8 +4773,13 @@ static void input(void)
         const chain_t *u = &undo[ed][(undo_w[ed] + UNDO_N - 1u) % UNDO_N].c;
         for (k = 0; undo_n[ed] && u->n == ch[ed].n && k < u->n && u->ix[k] == ch[ed].ix[k]; k++)
             ;
-        if (undo_n[ed] && k == ch[ed].n)     /* back where it was: nothing to undo */
+        if (undo_n[ed] && k == ch[ed].n) {   /* back where it was: nothing to undo, and what there was to redo still is */
             undo_drop();
+            undo[ed][undo_w[ed]] = grab.was;
+            undo_n[ed] = grab.undos;
+            redo_n[ed] = grab.redos;
+            back.ok |= grab.back;
+        }
         grab.moved = 0;
         scr.ui_dirty |= UI_CHAIN;
     }
@@ -4869,7 +4891,7 @@ static void input(void)
             ui.gap = GAP_NONE;
             if (did > ST_CHAIN + 1u) {       /* (that knob) */
                 k = undo[ed][(undo_w[ed] + (older ? 0u : UNDO_N - 1u)) % UNDO_N].k;
-                ui.whole = k == LG_NP && (ui.face == FACE_ENV || ui.face == FACE_SEQ);
+                ui.whole = k == LG_NP && ui.face != FACE_LFO;   /* (elsewhere: for when ENV or SEQ opens) */
                 if (k < LG_NP)
                     ui.target = (uint8_t)k;
             }
@@ -4957,7 +4979,7 @@ static void input(void)
     for (k = 0; k < 4u; k++)
         if ((e = plat_enc((int)(EN_K1 + k))) != 0) {
             intro_end();
-            knob_turn(k, e, keys, held >> B_SEL & 1u);
+            knob_in(k, e, keys, held >> B_SEL & 1u);
         }
     {                                        /* the screen says what goes with SEL, with EDIT while it is held (that: also
                                               * whether it goes back to the patch before) */
@@ -4975,7 +4997,6 @@ static void input(void)
     for (k = 0; step_tap && k < NSTEP; k++)  /* tapped, and let go */
         if (step_tap >> k & 1u && !(keys >> WK[k] & 1u)) {
             list_long(node_at(ch[ed].focus), ui.target, k + 1u);
-            touched();
             step_tap &= ~(1u << k);
             scr.ui_dirty |= UI_KNOBS | UI_CHAIN;
         }

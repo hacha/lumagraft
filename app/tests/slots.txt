@@ -177,3 +177,98 @@ expect undos 0
 expect back 0
 expect fine 1
 expect fails 0
+# A knob that changes nothing is no change: after a load or NEW, undo still goes back to the patch before
+# (a start as new: the slots and the journal erased)
+data_erase 0xB7000
+data_erase 0xBA000
+data_erase 0xBD000
+data_erase 0xC0000
+data_erase 0xC3000
+data_erase 0xC6000
+data_erase 0xC9000
+data_erase 0xCC000
+data_erase 0xCF000
+reboot
+wait 600
+expect n 3
+expect slots 0
+expect bpm 1200
+# (saved: freq's smooth at 0, its third knob at the low end, and a list of one step)
+turn SELECT -9
+spin K3 -700
+expect v02 0
+tap SEQ
+key w0 down
+turn K1 2
+key w0 up
+tap HOME
+tap SAVE
+tap SAVE
+wait 100
+expect slots 1
+# on the SEQ page a smooth already at 0, turned down
+tap GLO
+turn ALGO -9
+tap OCT+
+wait 100
+expect slot 1
+expect back 1
+tap SEQ
+turn K2 -1
+expect back 1
+tap HOME
+# on the home page a knob already at its end
+tap GLO
+turn ALGO -9
+tap OCT+
+wait 100
+expect slot 1
+expect back 1
+turn SELECT -9
+turn K3 -1
+expect v02 0
+expect back 1
+# on the SEQ page a step that is there already, only tapped
+tap GLO
+turn ALGO -9
+tap OCT+
+wait 100
+expect slot 1
+expect back 1
+turn SELECT -9
+tap SEQ
+expect l00 1
+tapkey w0
+expect l00 1
+expect back 1
+# one step more is a change
+tapkey w1
+expect l00 2
+expect back 0
+tap HOME
+# and so is a knob that moves
+tap GLO
+turn ALGO -9
+tap OCT+
+wait 100
+expect slot 1
+expect back 1
+turn SELECT -9
+turn K3 1
+expect v02 1
+expect back 0
+# after NEW the same: a smooth and an offset already at 0, turned down
+tap GLO
+turn ALGO 9
+tap OCT+
+wait 100
+expect back 1
+turn SELECT -9
+tap SEQ
+turn K2 -1
+expect back 1
+turn K4 -1
+expect back 1
+turn K2 1
+expect s00 1
+expect back 0

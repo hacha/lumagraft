@@ -427,3 +427,44 @@ expect slips 0
 expect idle 0
 expect fails 0
 expect fine 1
+# an on/off list, HOME, undo: SEQ opens on on/off, where the step was; the same with redo
+# (a start as new: the slots and the journal erased)
+data_erase 0xB7000
+data_erase 0xBA000
+data_erase 0xBD000
+data_erase 0xC0000
+data_erase 0xC3000
+data_erase 0xC6000
+data_erase 0xC9000
+data_erase 0xCC000
+data_erase 0xCF000
+reboot
+wait 600
+expect n 3
+expect slots 0
+expect bpm 1200
+turn SELECT 9
+tapkey b1
+tapkey w5
+tap SEQ
+turn ALGO 9
+expect target 4
+tapkey w3
+expect j3 4
+tap HOME
+press EDIT
+tap OCT-
+release EDIT
+expect j3 0
+tap SEQ
+expect target 4
+turn ALGO -9
+expect target 0
+tap HOME
+press EDIT
+tap OCT+
+release EDIT
+expect j3 4
+tap SEQ
+expect target 4
+expect fails 0

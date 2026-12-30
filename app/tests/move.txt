@@ -84,3 +84,176 @@ expect fails 0
 # every change was one of undo's steps, and each goes back to just what was there (undo_check in app.c)
 expect slips 0
 expect idle 0
+# A node moved and brought back in one hold is no change: what there was to redo, and to undo, is still there
+# (a start as new: the slots and the journal erased)
+data_erase 0xB7000
+data_erase 0xBA000
+data_erase 0xBD000
+data_erase 0xC0000
+data_erase 0xC3000
+data_erase 0xC6000
+data_erase 0xC9000
+data_erase 0xCC000
+data_erase 0xCF000
+reboot
+wait 600
+expect n 3
+expect slots 0
+expect bpm 1200
+turn SELECT 9
+tapkey b1
+tapkey w5
+tapkey b1
+tapkey w3
+expect n 5
+press EDIT
+tap OCT-
+release EDIT
+expect n 4
+expect undos 1
+expect redos 1
+turn SELECT 9
+turn SELECT -1
+expect focus 3
+press SEL
+turn SELECT -1
+expect focus 2
+turn SELECT 1
+expect focus 3
+release SEL
+wait 50
+expect undos 1
+expect redos 1
+press EDIT
+tap OCT+
+release EDIT
+expect n 5
+expect redos 0
+# moved and left elsewhere: nothing to redo any more
+press EDIT
+tap OCT-
+release EDIT
+expect redos 1
+turn SELECT 9
+turn SELECT -1
+press SEL
+turn SELECT -1
+expect focus 2
+release SEL
+wait 50
+expect redos 0
+expect undos 2
+expect slips 0
+expect idle 0
+# a full history keeps its oldest step too
+# (a start as new: the slots and the journal erased)
+data_erase 0xB7000
+data_erase 0xBA000
+data_erase 0xBD000
+data_erase 0xC0000
+data_erase 0xC3000
+data_erase 0xC6000
+data_erase 0xC9000
+data_erase 0xCC000
+data_erase 0xCF000
+reboot
+wait 600
+expect n 3
+expect slots 0
+expect bpm 1200
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+tapkey 0
+expect n 16
+expect undos 12
+turn SELECT 9
+turn SELECT -1
+expect focus 15
+press SEL
+turn SELECT -1
+expect focus 14
+turn SELECT 1
+expect focus 15
+release SEL
+wait 50
+expect undos 12
+press EDIT
+tap OCT-
+tap OCT-
+tap OCT-
+tap OCT-
+tap OCT-
+tap OCT-
+tap OCT-
+tap OCT-
+tap OCT-
+tap OCT-
+tap OCT-
+tap OCT-
+release EDIT
+expect n 4
+expect undos 0
+expect slips 0
+# after a load: moved there and back, undo still goes back to the patch before it
+# (a start as new: the slots and the journal erased)
+data_erase 0xB7000
+data_erase 0xBA000
+data_erase 0xBD000
+data_erase 0xC0000
+data_erase 0xC3000
+data_erase 0xC6000
+data_erase 0xC9000
+data_erase 0xCC000
+data_erase 0xCF000
+reboot
+wait 600
+expect n 3
+expect slots 0
+expect bpm 1200
+turn SELECT 9
+tapkey b1
+tapkey w5
+tapkey b1
+tapkey w3
+tap SAVE
+tap SAVE
+wait 100
+tap GLO
+tap OCT+
+wait 100
+expect n 5
+expect back 1
+turn SELECT 9
+turn SELECT -1
+expect focus 4
+press SEL
+turn SELECT -1
+expect focus 3
+turn SELECT 1
+expect focus 4
+release SEL
+wait 50
+expect back 1
+# not if a knob was turned meanwhile
+expect patchkeep 0
+press SEL
+turn SELECT -1
+expect focus 3
+turn K1 1
+turn SELECT 1
+release SEL
+wait 50
+expect patchchanged 1
+expect back 0
+expect fine 1
+expect fails 0
