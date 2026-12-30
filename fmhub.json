@@ -6,5 +6,6 @@
   "cheat": "https://hacha.github.io/lumagraft/manual/",
   "image": "app/docs/img/screen-playing.png",
   "color": "#ffb340",
-  "sounds": "none – it makes no sound"
+  "sounds": "none – it makes no sound",
+  "verify": "hub-13818a07"
 }
