@@ -346,7 +346,7 @@ When you turn off a node that takes a branch (BLEND or MODULATE), the branch no 
 
 ### Undo and redo (EDIT with OCT−, OCT+)
 
-Hold **EDIT** and press **OCT−** to undo what the table below lists as undone, one at a time, newest first. Hold **EDIT** and press **OCT+** to redo them one at a time. Each buffer keeps 12 of them, all kinds together. EDIT alone does nothing.
+Hold **EDIT** and press **OCT−** to undo what the table below lists as undone, one at a time, newest first. Hold **EDIT** and press **OCT+** to redo them one at a time. Each buffer keeps up to 12 of them, all kinds together; very large patches may keep fewer (nodes taken out wait in a store that all four buffers share). EDIT alone does nothing.
 
 - It works on the knobs, LFO, SEQ and ENV pages, and while you choose a kind. While you hold EDIT, the header shows `OCT- UNDO   OCT+ REDO`.
 - While you choose a kind or a `+` is open, it first closes that (the kind is not taken).
@@ -1043,6 +1043,7 @@ They show in the header for about 1 second (`DELETE n?   OCT- AGAIN` stays until
 | `NEW  EDIT+OCT- GOES BACK` | Back to the first chain. Hold EDIT and press OCT− to go back to the patch before |
 | `BACK TO THE PATCH BEFORE` | Back to the patch from before loading or before NEW |
 | `CHOOSE A SLOT FIRST` | On the `NEW` row you cannot save or delete |
+| `PRESS IT AGAIN` | A slot was chosen and SAVE or OCT+ pressed at almost the same moment: nothing is saved or loaded yet |
 | `DELETE n?   OCT- AGAIN` | Press OCT− once more to delete slot n |
 | `DELETED n` | Slot n was deleted |
 | `COULD NOT DELETE n` | It could not be deleted |
