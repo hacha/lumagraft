@@ -124,6 +124,9 @@ jobs:
         working-directory: build/attested
         env:
           GH_TOKEN: ${{ github.token }}
+          # the builder's v1 on 2026-12-30 (the tag object, whose commit is 85a003a), which also signed NULL CHANNEL
+          # 1.1: the hub goes by the tag's name, so `uses` keeps it, and what a moved v1 made is not published
+          BUILDER: 5ba8c359b1744cc53c4530b15eff52d0d5c1255b
         run: |
           set -euo pipefail
           sha256sum --check SHA256SUMS
@@ -131,6 +134,7 @@ jobs:
               build/release-assets/firmware.json; do
             gh attestation verify "$package" --repo "$GITHUB_REPOSITORY" \
               --signer-workflow zvenson/fm1-build/.github/workflows/build.yml \
+              --signer-digest "$BUILDER" \
               --source-ref "$GITHUB_REF" --source-digest "$GITHUB_SHA"
           done
       - name: Publish the verified draft
