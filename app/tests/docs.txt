@@ -200,3 +200,32 @@ expect over 1012
 shot screen-small.png
 expect fine 1
 expect fails 0
+# the node's own on/off list (last: so the screens above stay as they are): the figures off, a kaleid at the end,
+# its on/off on, off, on, off
+tap GLO
+tap GLO
+turn K1 -1
+turn K2 -1
+tap HOME
+expect over 0
+turn SELECT 9
+tapkey 3
+tapkey 9
+expect n 8
+tap SEQ
+turn ALGO 5
+expect target 4
+tapkey w0
+tapkey w2
+tapkey w3
+tapkey w3
+expect j7 4
+expect z701 1
+expect z702 0
+expect z703 1
+expect z704 0
+wait 600
+expect i7 1
+shot screen-seq-onoff.png
+expect fine 1
+expect fails 0

@@ -123,6 +123,7 @@ In the hints, **light blue text is the name of a button or knob**, and the grey 
 | `ADD HERE`, `ALGORITHM CHOOSE` | An empty place is open. Turn ALGORITHM to choose (6. Build a chain) |
 | `OCT+ TAKE IT` | You are choosing a kind. OCT+ confirms |
 | `HOLD A KEY: A STEP` | On the SEQ page with no list yet. Hold a white key and turn a knob to make a step (8. SEQ) |
+| `PRESS A KEY: A STEP` | On the on/off of the SEQ page with no list yet. Press a white key to make a step (8. SEQ) |
 | `OCT+ OCT- LENGTH` | On the SEQ page with a list. OCT+ and OCT− change the number of steps |
 | `PRESS OP1 OP2 OR OP3` | On the ENV page with no key attached yet (10. Trigger keys OP1 to OP3 (ENV)) |
 | `OCT- REMOVE` | On the ENV page with a key attached, or the LFO page with an LFO. OCT− removes it |
@@ -153,9 +154,9 @@ Each mark has its own colour and place. They sit at the right end of the box, EN
 | --- | --- | --- | --- |
 | Violet | Left | A key OP1 to OP3 is attached (10. Trigger keys OP1 to OP3 (ENV)) | ENV |
 | Green | Middle | An LFO is attached (9. LFO) | LFO |
-| Pink | Right end | There is a list of steps, knob values in order (8. SEQ) | SEQ |
+| Pink | Right end | There is a list of steps, knob values or on/off in order (8. SEQ) | SEQ |
 
-A mark shows when any knob of the node has it (violet also when the on/off of the node has a key: that is what it means when no knob shows a key's name). On a node that is off, the marks are darker. The knobs, the page tags and the pictures and bars on each page use the same colours.
+A mark shows when any knob of the node has it (violet and pink also when the on/off of the node has a key or a list: violet with no key's name on any knob means a key on on/off, and pink with no list on any knob means a list on on/off). On a node that is off, the marks are darker. The knobs, the page tags and the pictures and bars on each page use the same colours.
 
 ### Knobs
 
@@ -213,7 +214,7 @@ On the SEQ page, the ENV page, the FX page and the 2 pages of GLO, some keys and
 | Black keys (slots page and page 2 of GLO) | Off |
 | White keys | Dim light marks the keys that have a kind in the chosen group. Full light marks the kind of the focused node |
 | White keys (ENV and FX pages, and page 2 of GLO) | Off |
-| White keys (SEQ page) | Dim light marks the steps in the list, full light marks the current step |
+| White keys (SEQ page) | Dim light marks the steps in the list (on on/off, the steps that are on), full light marks the current step |
 | White keys 1 to 5 (slots page) | Dim light on 1 to 4 marks slots with something in them, and 5 is `NEW`. Full light marks the chosen row |
 | PLAY | Blinks on every beat |
 | REC | The buffer you work on is going to the camera |
@@ -337,6 +338,7 @@ Press **ARP** briefly, and the focused node stops working. It stays in the chain
 - If you move the focus while holding, the node that returns is the one you pressed on.
 - You cannot turn off a source (`THE SOURCE STAYS`). While a `+` is open, it shows `NO NODE HERE`.
 - You can use it on home and on the LFO, SEQ and ENV pages. It does nothing on FX, slots and page 2 of GLO.
+- A node with an on/off list made in SEQ comes and goes by the list only while it is on (8. SEQ).
 
 When you turn off a node that takes a branch (BLEND or MODULATE), the branch no longer shows either. One line runs through the chain, from the source of the branch to that node. Put the focus on a node in the branch, and the header shows the node that stops it next to the name, like `OFF BY lay`. Turning its knobs does not change the picture. To bring it back, put the focus on the node that stops it (`lay` in this example) and press ARP.
 
@@ -357,7 +359,7 @@ Hold **EDIT** and press **OCT−** to undo what the table below lists as undone,
 | Adding, removing, moving and changing the kind of nodes | Values you set by turning (knob values, RATE, FROM, TO, DECAY, step values, fast, smooth and so on) |
 | Putting an LFO on or removing it (OCT−, or K1 from or to OFF) | Changing one form of LFO to another |
 | Attaching, changing or removing a key OP1 to OP3 (on/off too) | ARP off and on |
-| Changing the length of a list of steps (OCT−, OCT+, tapping a white key, or turning a knob with a step held so that the list grows) | |
+| Changing the length of a list of steps (OCT−, OCT+, tapping a white key, or turning a knob with a step held so that the list grows; on/off lists too) | Switching a step of an on/off list on or off |
 
 There is one exception. Just after you load a slot, or just after you start over with `NEW`, holding EDIT and pressing OCT− goes back to the whole patch from before (14. Slots). This works until you change something, and while you hold EDIT the header shows `OCT- GOES BACK`. There is no redo for this, so load the slot or use `NEW` again.
 
@@ -483,7 +485,7 @@ When the branch has colour, `mod` and `modSca` act sideways by the strength of r
 
 ## 8. SEQ
 
-SEQ puts up to 16 values of one knob in a list and goes through them in time with the tempo. Each entry in the list is called a **step**. It is not a sequencer that makes rows of notes.
+SEQ puts up to 16 values of one knob in a list and goes through them in time with the tempo. Each entry in the list is called a **step**. It is not a sequencer that makes rows of notes. You can put a node's on and off in steps in the same way (see "A node on and off (on/off)" below).
 
 If you move a value that affects brightness with a fast list of steps, the picture flashes (see "About flashing light" in 7. The nodes).
 
@@ -511,7 +513,7 @@ The bottom row always shows **what K1 to K4 change right now**.
 
 | | No white key held | A white key held |
 | --- | --- | --- |
-| Top row | The knob names of the node. Amber is the knob whose list is shown as bars. A pink dot on the left marks a knob that has a list | `STEP` and the number of the held step |
+| Top row | The knob names of the node, then `on/off` (not for sources). Amber is the knob whose list is shown as bars. A pink dot on the left marks a knob that has a list | `STEP` and the number of the held step |
 | Bars (pink) | The list of the amber knob | The held step is white |
 | Bottom row | fast, smooth, ease, offset (how the list moves) | The knob names of the node, and their values at that step |
 
@@ -521,7 +523,7 @@ A grey value while you hold a step means that the list of that knob does not hav
 
 | Action | Result |
 | --- | --- |
-| ALGORITHM | Goes to the list of another knob of the same node |
+| ALGORITHM | Goes to the list of another knob of the same node. After the last knob comes `on/off` |
 | Hold a white key (1st to 16th) and turn a knob | Sets the value of the knob you turn at that step. If you turn another knob, the page moves to that knob too |
 | Hold several white keys and turn | Changes all the held steps together |
 | Tap a white key without turning a knob | The list grows to that step (it never gets shorter) |
@@ -561,6 +563,39 @@ The picture is drawn at most 30 times a second. At 120 BPM, a beat is 15 frames,
 The move is split in half, one half on each side of the switching point. So with in, the move looks late against the beat, and with out it looks early. If that bothers you, adjust it with offset.
 
 A node with a list has a pink mark above the right end of its box in the chain (4. The screen).
+
+### A node on and off (on/off)
+
+Go with ALGORITHM past the last knob, and you reach `on/off`, in the same place as on the ENV page. Here you set in a list of steps whether the node is in or out, and it comes and goes in time with the tempo. Sources do not have it. On a node with 4 knobs (`rep`, `mrep`, `scr`, `col`), `on/off` shows in the top row only once you go there (the knob names move one place to the left).
+
+Add `kaleid` as in "Adding a node" in 6. Build a chain, and try it.
+
+1. With the focus on `kaleid`, press **SEQ**, and turn ALGORITHM to the right to `on/off`.
+2. Press the 2nd white key. You get a list of 2 steps, off and on, and the kaleidoscope is out for one beat and in for the next.
+3. To bring it in only every fourth beat, press OCT− twice to remove the list, then press the 4th white key.
+
+![The SEQ page of the on/off of kaleid. The header has the pink SEQ tag, kaleid and OCT+ OCT- LENGTH. The top row shows nSides, smoothness, amount and on/off in amber, with a pink dot to the left of on/off. Below are 4 pink bars, high, low, high, low, then KEYS 1 TO 16: ON, OFF, fast 1 and offset 0.00. kaleid at the end of the chain is filled with amber and has a pink mark above it](img/screen-seq-onoff.png "A list that brings kaleid in every other beat")
+
+This page works differently from the list of a knob.
+
+| Action | Result |
+| --- | --- |
+| Press a white key (1st to 16th) | Swaps that step between on and off, the moment you press |
+| Press a white key past the end of the list | The list grows to that step. The step you press is on, the ones in between are off |
+| OCT+ | Adds 1 step like the last one (the very first one is on) |
+| OCT− | Removes 1 step. When all are gone, the list is gone and the node is on as usual |
+| K1, K4 | fast and offset (as in "How the list moves") |
+
+- There is no smooth or ease, and K2 and K3 do nothing. Holding a white key and turning K1 to K4 does not set knob values. To make steps for a knob, go back to it with ALGORITHM.
+- A high pink bar is on, a low one is off. On the white keys, steps that are on are lit dim, and the current step is lit fully.
+- The header reads `PRESS A KEY: A STEP` with no list, and `OCT+ OCT- LENGTH` with one.
+- The list counts only while the node is on. Turn it off with ARP, and it stays off (bring it back with ARP, and it follows the list again). With a key on on/off on the ENV page, it follows the list only while the key has the node on.
+- The line through the chain, `OFF` in the header and the ARP light show ARP and the key only. They do not change with the steps.
+- A node that takes a branch (BLEND or MODULATE) comes and goes with its whole branch.
+- After you have been on `on/off`, SEQ and ENV open on it again until you turn a knob on home (or open the LFO page).
+- Changes to the length of the list (making and removing it included) can be undone. Switching a step on or off cannot, so press it again.
+- As with other lists, it is saved in slots, and `REVERSE` and `RUSH` on the FX page act on it.
+- If you bring a node that changes brightness in and out with a fast list, the picture flashes (see "About flashing light" in 7. The nodes).
 
 ---
 
@@ -663,9 +698,10 @@ Go with ALGORITHM past the last knob, and you reach `on/off`, which attaches the
 
 - With a key attached, the node is **on only while you hold the key**. It is off while you do not, so it is struck through in the chain.
 - Turn K4 (TO) to the left to `OFF`, and it is the reverse: off only while held. Turn it to the right to go back to `ON`.
-- Remove the key with OCT−, and the node is on.
+- Remove the key with OCT−, and the node is on (with an on/off list, it follows the list).
 - A short press of ARP on a node with a key swaps what it does when released and when held.
 - on/off has no DECAY. It switches at once.
+- On the SEQ page, on/off can also have a list of steps. The list counts only while the key has the node on (see "A node on and off (on/off)" in 8. SEQ).
 
 ---
 
@@ -841,7 +877,7 @@ On other pages, the effects also show on the screen if the buffer you work on go
 
 There are 4 slots. One slot holds all of the following.
 
-- The 4 chains (with knobs, lists of steps, LFOs and ARP off)
+- The 4 chains (with knobs, lists of steps (on/off lists too), LFOs and ARP off)
 - OP1 to OP3 assignments, TO and DECAY (TO and DECAY only for knobs that have a key)
 - The buffer that goes to the camera
 - The tempo
@@ -968,6 +1004,7 @@ Reading the buttons and knobs, and USB handling, are not counted.
 | Turning a knob changes nothing | Check whether a `+` is open, you are choosing a kind, you are on a GLO page, you are on the FX page (the knobs belong to the effects), the node is off (`OFF` or `OFF BY` in the header), or the source is o0 to o3 (no knobs) |
 | Turning K1 to K4 changes something else | You are on the SEQ, LFO or ENV page. On the FX page, K1 and K2 change the values of `BLACK` to `GLITCH`, and in page 2 of GLO, K1, K2 and K4 change the settings of FPS, LOAD and MASTER. Go back with HOME |
 | An unfamiliar page opened when I pressed ENV | It is the ENV page. Press ENV again or HOME to go back |
+| A node comes and goes by itself | It has a list of steps on on/off (the sign: a pink mark in the chain although no knob has a list). On the SEQ page, turn ALGORITHM to `on/off`, and press OCT− until the list is gone. If a whole branch comes and goes, look on the node that takes the branch |
 | I want to turn a node off | Press ARP briefly. The same brings it back |
 | I switch with ARP, but it goes back when I let go | A press longer than 0.4 seconds switches only while held. Press briefly to keep it switched |
 | Pressing ARP does not turn the node off | A source cannot be turned off (a branch source neither). It also does not work while a `+` is open, or on FX, slots and page 2 of GLO |
