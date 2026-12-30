@@ -86,6 +86,9 @@ void lg_advance(lg_node_t *n, float dt);
 int lg_prepare(const lg_node_t *n, uint32_t count, uint8_t *out, const uint8_t *const bufs[LG_BUFS], uint32_t gray);
 void lg_rows(uint32_t a, uint32_t b, uint32_t part, uint32_t n);
 extern uint32_t lg_fails;        /* chains that did not fit the engine's lists (none should) */
+#ifdef PLAT_HOST
+uint32_t lg_ops(void);           /* the simulator: how many operations the last picture took */
+#endif
 
 /* The effects of what goes out (engine/out.c). lg_out_set: once for a picture, what they are, row by row; lg_out_rows: rows
  * y .. y + n - 1 of picture px through them, brightness to to[0 .. n * FB_W), colour to to[n * FB_W ..). With `on` 0 there

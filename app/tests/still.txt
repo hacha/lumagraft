@@ -1,0 +1,127 @@
+# Work that would change nothing is not done, and the picture is the one it would have been. ops: how many operations the
+# last picture took; kept: pictures not made again, as nothing in them had moved, since the last look
+wait 300
+# osc noi mod, the bend turned down to 0: its noise is not drawn (once the knob is all the way there: it glides)
+expect n 3
+expect ops 8
+turn SELECT 2
+spin K1 -20
+expect v20 0
+wait 6500
+expect ops 5
+expect flat 0
+turn K1 1
+wait 100
+expect ops 8
+# a source that is the same everywhere does not ask where: a solid, turned round, is a value and its bytes
+turn PRESET 1
+tapkey b0
+tapkey w6
+expect t0 6
+expect n 1
+tapkey b1
+tapkey w0
+expect n 2
+tap REC
+expect used 2
+turn SELECT -1
+turn K1 -1
+wait 100
+expect ops 2
+# moving pictures are made every time
+turn PRESET -1
+tap REC
+expect used 1
+wait 300
+expect kept >-1
+wait 330
+expect kept 0
+# a shape that stands still: its picture is made once
+turn PRESET 2
+expect t0 4
+tap REC
+expect used 4
+wait 1000
+expect kept >20
+expect keep 0
+wait 330
+expect kept >8
+expect changed 0
+# and again as soon as a knob of it moves, a node comes in or goes out
+turn K2 5
+wait 100
+expect changed 1
+wait 1000
+expect kept >8
+expect keep 0
+tapkey b1
+tapkey w0
+expect n 2
+spin K2 10
+wait 100
+expect changed 1
+expect kept >-1
+wait 330
+expect kept 0
+tap ARP
+wait 100
+expect changed 0
+tap OCT-
+expect n 1
+wait 1000
+expect kept >8
+expect changed 0
+# FREEZE held, another buffer sent out meanwhile: the picture that stood still stays with what goes out, each buffer gets
+# its own again
+expect keep 0
+tap FX
+key b5 down
+wait 200
+turn PRESET 1
+tap REC
+expect out 3
+wait 200
+key b5 up
+wait 100
+tap HOME
+turn PRESET -1
+expect buf 2
+wait 200
+expect changed 0
+# a buffer that reads another changes with it, though nothing in its own chain moves: o1 is o2's picture
+turn PRESET -1
+turn SELECT 1
+tap OCT-
+expect n 1
+tapkey b0
+tapkey w9
+expect t0 9
+tap REC
+expect used 6
+wait 300
+expect keep 0
+turn PRESET 1
+spin K2 -20
+turn PRESET -1
+expect buf 1
+wait 300
+expect changed 1
+# a start: every picture is made (what was there is gone)
+turn PRESET 1
+tapkey b0
+tapkey w6
+expect t0 6
+spin K2 60
+tap REC
+wait 1000
+expect kept >8
+expect gray 0
+expect keep 0
+tap SAVE
+tap SAVE
+wait 300
+reboot
+wait 1000
+expect buf 2
+expect changed 0
+expect fails 0

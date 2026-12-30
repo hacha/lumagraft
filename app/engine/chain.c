@@ -170,7 +170,8 @@ static uint32_t hash32(uint32_t x)
 enum { OP_FILL, OP_AFFINE, OP_CLAMP, OP_REPEAT, OP_MREPEAT, OP_KALEID, OP_PIXELATE, OP_SCROLL, OP_MIRROR,
        OP_MOD, OP_MODROT, OP_MODSCA,
        OP_OSC, OP_NOISE, OP_VORONOI, OP_SHAPE, OP_GRADIENT, OP_BUF, OP_COPY, OP_CONST, OP_TABLE, OP_TONE, OP_BLEND,
-       OP_STORE };
+       OP_STORE,
+       OP_NONE };                /* nothing reads what it made (prune) */
 enum { F_RGB = 1u, F_ALPHA = 2u, F_RGB2 = 4u, F_ALPHA2 = 8u,   /* the colour's channels; the second picture's */
        F_BUF = 16u };            /* a buffer's in it: as bytes, 1 can come back as a little less */
 typedef struct {
@@ -185,6 +186,7 @@ typedef struct {
 #define CHUNK 80u                /* half a row */
 #define UVREGS 10u
 #define CREGS (LG_STACK + 1u)
+#define NOTHING CREGS            /* a colour's register that is none: all 0 */
 #define OPS 120u
 #define TAB 257u                 /* a table: 256 steps and the end */
 #define AUX (TAB * 20u)
@@ -203,6 +205,8 @@ typedef struct { uint32_t reg, fl; } col_t;
 static struct {
     uint32_t nop, naux, nslot, bad;
     op_t op[OPS];
+    uint32_t ndo;                /* those to do, in their order: the others' work nobody reads (prune) */
+    uint8_t todo[OPS];
     op_t none;                   /* where the operations of a chain that does not fit go */
     const lg_node_t *nd;
     uint8_t *out;
@@ -973,6 +977,50 @@ static col_t picture(uint32_t s, uint32_t e, uv_t *c)
     return r;
 }
 
+/* What the picture does not need is left out of the list, never to a byte's difference: the picture a blend or a modulate
+ * takes in none of (its amount 0: its sums are the same with 0 there), and whatever no operation after it reads (the
+ * points a solid is drawn at). Only once the list is whole: what goes on a source's table, what has a colour, is settled
+ * by then */
+static void prune(void)
+{
+    uint32_t i, n = 0, uv = 0, col = 0;      /* bit r: register r is read further on */
+    for (i = P.nop; i-- > 0u;) {
+        op_t *o = &P.op[i];
+        uint32_t s = 1u << o->s, d = 1u << o->d, k = o->k | ND_BLEND, fl = o->fl;
+        if (o->op == OP_STORE) {
+            col |= s;
+        } else if (!((o->op <= OP_MODSCA ? uv : col) & d)) {
+            o->op = OP_NONE;
+        } else if (o->op <= OP_MODSCA) {
+            uv &= ~d;
+            uv |= o->op == OP_FILL ? 0u : s;
+            if (o->op >= OP_MOD) {
+                if (o->f[0] == 0.0f)
+                    o->b = NOTHING;
+                col |= 1u << o->b;
+            }
+        } else if (o->op < OP_COPY) {        /* a source, at its points */
+            col &= ~d;
+            uv |= s;
+        } else if (o->op <= OP_CONST) {
+            col &= ~d;
+        } else if (o->op == OP_BLEND) {
+            if (o->f[0] == 0.0f) {
+                o->s = NOTHING;
+                /* (it may still give the picture its colours or its opacity, or keep it in bounds) */
+                if (((k == ND_BLEND && (fl & F_ALPHA || !(fl & F_ALPHA2))) || (k == ND_LAYER && !(fl & F_ALPHA))
+                     || k == ND_ADD || k == ND_SUB || k == ND_DIFF) && (fl & F_RGB || !(fl & F_RGB2)))
+                    o->op = OP_NONE;
+            }
+            col |= o->op == OP_NONE ? 0u : 1u << o->s;
+        }
+    }
+    for (i = 0; i < P.nop; i++)
+        if (P.op[i].op != OP_NONE)
+            P.todo[n++] = (uint8_t)i;
+    P.ndo = n;
+}
+
 int lg_prepare(const lg_node_t *n, uint32_t count, uint8_t *out, const uint8_t *const bufs[LG_BUFS], uint32_t gray)
 {
     uint32_t i, sp = 0, st[LG_STACK + 1u];
@@ -1023,8 +1071,12 @@ int lg_prepare(const lg_node_t *n, uint32_t count, uint8_t *out, const uint8_t *
         lg_fails++;
     }
     o->fl = (uint8_t)r.fl;
+    prune();
     return !(r.fl & F_RGB);
 }
+#ifdef PLAT_HOST
+uint32_t lg_ops(void) { return P.ndo; }
+#endif
 
 /* ------------------------------------------------------------------- rows --- */
 static inline int32_t noise_at(const int16_t *l, uint32_t ix, uint32_t iy, int32_t wx, int32_t wy)   /* +-127 << 18 */
@@ -1285,17 +1337,21 @@ static void op_blend(const op_t *o, float *const d[4], float *const s[4])
     }
 }
 
+static const float none[CHUNK];              /* NOTHING's, each of its channels (only read) */
+#define ROW(core, r) ((r) < CREGS ? C[core][r][0] : (float *)none)
+#define NEXT(r) ((r) < CREGS ? CHUNK : 0u)   /* from a channel to the next */
+
 static void half_row(uint32_t y, uint32_t x0, uint32_t core)
 {
     uint32_t i, x, k;
-    for (i = 0; i < P.nop; i++) {
-        const op_t *o = &P.op[i];
+    for (i = 0; i < P.ndo; i++) {
+        const op_t *o = &P.op[P.todo[i]];
         const float *f = o->f;
         uint32_t coords = o->op <= OP_MODSCA;   /* what its registers are */
         float *u = U[core][coords || o->op < OP_COPY ? o->s : 0], *v = V[core][coords || o->op < OP_COPY ? o->s : 0];
         float *du = U[core][coords ? o->d : 0], *dv = V[core][coords ? o->d : 0];
-        float (*cr)[CHUNK] = C[core][coords ? o->b : o->d];
-        float *const c[4] = {cr[0], cr[1], cr[2], cr[3]};
+        uint32_t r = coords ? o->b : o->d, next = NEXT(r);
+        float *cr = ROW(core, r), *const c[4] = {cr, cr + next, cr + 2u * next, cr + 3u * next};
         float a, b;
         switch (o->op) {
         case OP_FILL:
@@ -1455,8 +1511,7 @@ static void half_row(uint32_t y, uint32_t x0, uint32_t core)
             break;
         case OP_TONE: tone(o, c, CHUNK, o->fl); break;
         case OP_BLEND: {
-            float (*sr)[CHUNK] = C[core][o->s];
-            float *const s[4] = {sr[0], sr[1], sr[2], sr[3]};
+            float *sr = ROW(core, o->s), *const s[4] = {sr, sr + NEXT(o->s), sr + 2u * NEXT(o->s), sr + 3u * NEXT(o->s)};
             op_blend(o, c, s);
             break;
         }

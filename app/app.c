@@ -2170,6 +2170,32 @@ static float knob_at(const node_t *n, uint32_t k, const lg_param_t *q)   /* knob
 }
 
 static lg_node_t plan[LG_MAX];
+static struct {                              /* what each buffer's picture, pict[cur[b]], was made from */
+    uint32_t n;                              /* nodes; 0: not known */
+    lg_node_t node[LG_MAX];
+} made[LG_BUFS] PLAT_POOL;
+#ifdef PLAT_HOST
+static uint32_t kept_n;                      /* the simulator: pictures that were not made again */
+#endif
+
+static int as_made(uint32_t b, uint32_t n)   /* the plan makes the picture buffer b has: the same nodes, nothing moved, and
+                                              * no buffer read (those change) */
+{
+    uint32_t i, k;
+    if (made[b].n != n)
+        return 0;
+    for (i = 0; i < n; i++) {
+        const lg_node_t *p = &plan[i], *q = &made[b].node[i];
+        if (p->type != q->type || p->off != q->off || p->ph[0] != q->ph[0] || p->ph[1] != q->ph[1])
+            return 0;
+        if (p->type >= ND_O0 && p->type <= ND_O3)
+            return 0;
+        for (k = 0; k < LG_NP; k++)
+            if (p->v[k] != q->v[k])
+                return 0;
+    }
+    return 1;
+}
 
 static void buffer_step(uint32_t b, float dt, float move, int draw)   /* its knobs dt on, its movement `move` (seconds
                                               * both; below 0: back), and its picture drawn, or not */
@@ -2202,6 +2228,12 @@ static void buffer_step(uint32_t b, float dt, float move, int draw)   /* its kno
     }
     if (!draw)
         return;
+    if (as_made(b, ch[b].n)) {
+#ifdef PLAT_HOST
+        kept_n++;
+#endif
+        return;
+    }
     for (i = 0; i < LG_BUFS; i++)
         bufs[i] = pict[cur[i]];
     spare_free();
@@ -2211,6 +2243,9 @@ static void buffer_step(uint32_t b, float dt, float move, int draw)   /* its kno
     cur[b] = spare;
     spare = i;
     gray = (gray & ~(1u << b)) | k << b;
+    made[b].n = ch[b].n;
+    for (i = 0; i < ch[b].n; i++)
+        made[b].node[i] = plan[i];
 }
 
 static uint32_t bufs_read(uint32_t m)        /* bit b: buffer b is one of m, or read by one of these */
@@ -2261,6 +2296,7 @@ static void fx_still(int on)                 /* on: the picture that went out la
             ;
         cur[b] = cur[sent];
         cur[sent] = fx.still;
+        made[b].n = made[sent].n = 0;        /* (each has the other's) */
         g = (gray >> b ^ gray >> sent) & 1u;
         gray ^= g << b | g << sent;
     }
@@ -5175,8 +5211,10 @@ void app_init(void)
     vid.held = -1;
     vid.q = VQ_MAX;
     lg_init();
-    for (i = 0; i < LG_BUFS; i++)
+    for (i = 0; i < LG_BUFS; i++) {
         cur[i] = i;
+        made[i].n = 0;
+    }
     spare = LG_BUFS;
     for (i = 0; i <= LG_BUFS; i++)           /* black: no brightness, no colour */
         for (k = FB_N; k < FB_BYTES; k++)
@@ -5585,6 +5623,10 @@ int app_expect(const char *what, int *got)
         *got = chains_fine();
     else if (!strcmp(what, "fails"))
         *got = (int)lg_fails;
+    else if (!strcmp(what, "ops"))           /* how many operations the last picture made took */
+        *got = (int)lg_ops();
+    else if (!strcmp(what, "kept"))          /* pictures not made again (nothing in them had moved) since the last look */
+        *got = (int)kept_n, kept_n = 0;
     else if (!strcmp(what, "group"))
         *got = (int)ui.group;
     else if (!strcmp(what, "pick"))
