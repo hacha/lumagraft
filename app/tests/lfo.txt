@@ -187,3 +187,59 @@ release SEL
 # every change was one of undo's steps, and each goes back to just what was there (undo_check in app.c)
 expect slips 0
 expect idle 0
+# FROM and TO both on the knob's value are ends like any others: there again after OCT- takes the LFO away, and after a slot
+# (a start as new: the slots and the journal erased)
+data_erase 0xB7000
+data_erase 0xBA000
+data_erase 0xBD000
+data_erase 0xC0000
+data_erase 0xC3000
+data_erase 0xC6000
+data_erase 0xC9000
+data_erase 0xCC000
+data_erase 0xCF000
+reboot
+wait 600
+expect n 3
+expect slots 0
+expect bpm 1200
+turn K1 1
+expect v00 201
+tap LFO
+turn K1 1
+press SEL
+turn K3 100
+release SEL
+expect a00 201
+expect b00 201
+tap OCT-
+expect f00 0
+turn K1 1
+expect a00 201
+expect b00 201
+tap OCT-
+expect f00 0
+tap SAVE
+tap SAVE
+wait 100
+expect slots 1
+tap GLO
+turn ALGO 9
+tap OCT+
+wait 100
+tap GLO
+turn ALGO -9
+tap OCT+
+wait 100
+tap LFO
+expect f00 0
+turn K1 1
+expect a00 201
+expect b00 201
+# one never put on starts with its range around the value
+turn ALGO 1
+turn K1 1
+expect f01 1
+expect a01 5
+expect b01 15
+expect fails 0

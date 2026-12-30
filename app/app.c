@@ -85,7 +85,8 @@ typedef struct {
     uint8_t decay[LG_NP];                    /* and how long it takes back, let go: decay_of, decay_set */
     uint8_t ky;                              /* the knobs' keys, two bits each: 0 none, 1..3 OP1, OP2, OP3 */
     uint8_t oky;                             /* the node's: while it is held, the node is the other way from `off` */
-    uint8_t decay9;                          /* (bit k: knob k's decay's ninth; a byte more than one each would not fit) */
+    uint8_t decay9;                          /* (bit k: knob k's decay's ninth; a byte more than one each would not fit; bit
+                                              * 4 + k: its LFO's FROM and TO are chosen, be they both where the knob is) */
     uint8_t glen, gfast, goff;               /* the node's own list, on or off: its steps (0 none), fast, offset */
     uint16_t gate;                           /* bit i: on at step i */
     float cur[LG_NP];                        /* the knobs' glide */
@@ -155,6 +156,8 @@ static void decay_set(node_t *n, uint32_t k, uint32_t v)
     n->decay[k] = (uint8_t)v;
     n->decay9 = (uint8_t)((n->decay9 & ~(1u << k)) | (v >> 8 & 1u) << k);
 }
+static uint32_t ends_set(const node_t *n, uint32_t k) { return n->decay9 >> (4u + k) & 1u; }
+static void ends_are_set(node_t *n, uint32_t k) { n->decay9 = (uint8_t)(n->decay9 | 16u << k); }
 static uint32_t knob_key(const node_t *n, uint32_t k) { return (uint32_t)n->ky >> (2u * k) & 3u; }
 
 static node_t *node_at(uint32_t i) { return &nodes[ch[ed].ix[i]]; }
@@ -218,7 +221,7 @@ static uint32_t node_new(uint32_t type)      /* its knobs where that kind starts
     d = &nodes[at];
     d->id = ++next_id;
     d->type = (uint8_t)type;
-    d->off = d->ky = d->oky = 0;
+    d->off = d->ky = d->oky = d->decay9 = 0;
     for (i = 0; i < LG_NP; i++) {
         d->p[i] = df->p[i].def;
         d->cur[i] = (float)d->p[i];
@@ -940,7 +943,7 @@ static uint32_t patch_pack(uint8_t *o)       /* 0: too much for a slot */
             bits = p++;
             *bits = 0;
             for (k = 0; k < LG_NP; k++) {
-                if (n->lf[k] || n->lr[k] != LR_FIRST || n->le[0][k] || n->le[1][k]) {
+                if (n->lf[k] || n->lr[k] != LR_FIRST || ends_set(n, k)) {
                     *bits |= (uint8_t)(1u << k);
                     *p++ = n->lf[k];
                     *p++ = n->lr[k];
@@ -1018,6 +1021,9 @@ static void aspect_now(node_t *n)            /* read as an aspect: its first kno
     n->lr[2] = n->lr[0];
     n->lf[0] = LF_OFF;
     n->lr[0] = LR_FIRST;
+    if (ends_set(n, 0))
+        ends_are_set(n, 2);
+    n->decay9 &= (uint8_t)~16u;
     for (j = 0; j < 2u; j++) {
         n->le[j][2] = (int16_t)(one_over(r + n->le[j][0]) - v);
         n->le[j][0] = 0;
@@ -1117,6 +1123,7 @@ static int patch_unpack(const uint8_t *s, uint32_t len, uint32_t ver)   /* into 
             if (e - s < 1)
                 return 0;
             bits = *s++;
+            n->decay9 = 0;
             for (k = 0; k < LG_NP; k++) {
                 const lg_param_t *q = &d->p[k];
                 n->lf[k] = LF_OFF;
@@ -1149,6 +1156,8 @@ static int patch_unpack(const uint8_t *s, uint32_t len, uint32_t ver)   /* into 
                         }
                         s += 6;
                     }
+                    if (n->lf[k] || n->le[0][k] || n->le[1][k] || (ver > 7u && n->lr[k] == LR_FIRST))
+                        ends_are_set(n, k);  /* (the last: else it would not have been saved) */
                 }
                 if (bits >> (k + 4u) & 1u) {
                     uint32_t per = ver < 4u ? 5u : 1u;   /* (they were twentieths) */
@@ -4323,9 +4332,10 @@ static void lfo_turn(node_t *n, uint32_t k, int32_t d, int32_t pace, int both)  
         uint32_t to = (uint32_t)clamp((int32_t)n->lf[g] + d, 0, (int32_t)LF_N - 1);
         if (!to != !n->lf[g])                /* put there, or away: as with a button */
             undo_mark(ST_LFO, g, n->lf[g], 0);
-        if (!n->lf[g] && d > 0 && !n->le[0][g] && !n->le[1][g]) {
+        if (!n->lf[g] && d > 0 && !ends_set(n, g)) {
             n->le[1][g] = lfo_reach(q, n->p[g]);
             n->le[0][g] = (int16_t)-n->le[1][g];
+            ends_are_set(n, g);
         }
         n->lf[g] = (uint8_t)to;
         scr.ui_dirty |= UI_CHAIN;
@@ -4346,6 +4356,8 @@ static void lfo_turn(node_t *n, uint32_t k, int32_t d, int32_t pace, int both)  
         n->le[k][g] = (int16_t)(turned(q, u, d, pace) - n->p[g]);
         if (both)
             n->le[k ^ 1u][g] = (int16_t)-n->le[k][g];
+        if (n->le[0][g] || n->le[1][g])
+            ends_are_set(n, g);
     }
     scr.ui_dirty |= UI_KNOBS;
 }
