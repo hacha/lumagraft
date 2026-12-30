@@ -1254,12 +1254,13 @@ static struct {
     int32_t slot;                            /* loaded or saved last: the one in use; -1 none */
     uint32_t sel;                            /* chosen on the page; SEL_NEW: the row under the slots */
     uint8_t job;                             /* flash work asked for: run between two pictures */
+    uint8_t at;                              /* the slot it is about: the one chosen when it was asked for */
     uint8_t ask;                             /* OCT- pressed once: again, and the chosen slot is deleted */
     uint32_t bpm10;                          /* the tempo in the patch loaded last */
     char word[40];
 } sl;
 
-enum { JOB_NONE, JOB_SAVE, JOB_DELETE };
+enum { JOB_NONE, JOB_SAVE, JOB_DELETE, JOB_NOTE };   /* NOTE: the slot in use, into a journal that is full */
 
 static uint32_t crc32(const uint8_t *p, uint32_t n)
 {
@@ -1284,6 +1285,12 @@ static int slot_head(uint32_t s, uint32_t copy, slot_hdr_t *h)   /* 1: a save is
     for (i = 0; i < sizeof *h; i++)
         o[i] = f[i];
     return h->magic == SLOT_MAGIC && h->ver && h->ver <= SLOT_VER && h->len <= PATCH_MAX && h->hcrc == crc32(o, sizeof *h - 4u);
+}
+
+static int slot_whole(uint32_t s, uint32_t copy, slot_hdr_t *h)   /* 1: and the patch after it */
+{
+    const uint8_t *f = plat_data(slot_at(s, copy) + SLOT_BODY);
+    return f && slot_head(s, copy, h) && crc32(f, h->len) == h->crc;
 }
 
 static void slot_look(uint32_t s)            /* what is in slot s */
@@ -1342,7 +1349,8 @@ static int journal_put(uint32_t i, uint32_t v)
     return plat_data_write(SLOT_JOURNAL + i, io, 1u);
 }
 
-static void journal_add(uint32_t v, int saving)   /* saving: it may be begun again (an erase: everything stops a moment) */
+static void journal_add(uint32_t v, int saving)   /* saving: it may be begun again (an erase: everything stops a moment).
+                                              * Else a slot that finds it full waits for that moment (run) */
 {
     static uint8_t io[4];
     uint32_t i = journal_end(), k;
@@ -1350,6 +1358,8 @@ static void journal_add(uint32_t v, int saving)   /* saving: it may be begun aga
         return;
     if (!i || i >= SECTOR) {
         uint32_t keep[2] = {journal_last(SHOW_MARK), journal_last(0)};
+        if (!saving && !sl.job)
+            sl.job = JOB_NOTE;
         if (!saving || plat_data_erase(SLOT_JOURNAL))
             return;
         io[0] = (uint8_t)JOURNAL_MAGIC;
@@ -1382,11 +1392,16 @@ static int slot_save(uint32_t s, uint8_t *im)   /* im: PATCH_MAX bytes of RAM to
                                               * still there */
 {
     static slot_hdr_t h;
-    uint32_t len = patch_pack(im), at = slot_at(s, sl.s[s].copy == 0u), i;
-    const uint8_t *f = plat_data(at);
-    int ok = f != 0;
+    uint32_t len = patch_pack(im), keep = sl.s[s].copy, at, i;
+    const uint8_t *f;
+    int ok;
     if (!len)
         return SAVE_BIG;
+    if (keep < 2u && !slot_whole(s, keep, &h) && slot_whole(s, keep ^ 1u, &h))
+        keep ^= 1u;                          /* (the newer one is damaged: over that, not over the one that can be read) */
+    at = slot_at(s, keep == 0u);
+    f = plat_data(at);
+    ok = f != 0;
     h.magic = SLOT_MAGIC;
     h.ver = SLOT_VER;
     h.seq = 0;
@@ -1441,7 +1456,7 @@ static int slot_load(uint32_t s)             /* the patch before it stays in bac
     for (t = 0; t < 2u; t++) {               /* the newer copy; should it be damaged, the one before */
         c = sl.s[s].copy ^ t;
         f = plat_data(slot_at(s, c) + SLOT_BODY);
-        if (slot_head(s, c, &h) && crc32(f, h.len) == h.crc)
+        if (slot_whole(s, c, &h))
             break;
     }
     if (t > 1u)
@@ -1728,23 +1743,23 @@ static void slots_back(void)                 /* undo right after a load, or NEW 
 
 static void slots_save(uint8_t *im)          /* the page's SAVE */
 {
-    int r = slot_save(sl.sel, im);
+    int r = slot_save(sl.at, im);
     if (r != SAVE_OK) {
         if (r == SAVE_BIG)
             say("TOO MANY LISTS TO SAVE");
         else
-            slot_word("COULD NOT SAVE ", sl.sel, "");
+            slot_word("COULD NOT SAVE ", sl.at, "");
         return;
     }
-    sl.slot = (int32_t)sl.sel;
-    slot_word("SAVED ", sl.sel, "");
+    sl.slot = (int32_t)sl.at;
+    slot_word("SAVED ", sl.at, "");
     ui.face = FACE_KNOBS;
     scr.ui_dirty |= UI_ALL;
 }
 
 static void slots_delete(void)               /* the page's second OCT-: the page stays */
 {
-    slot_word(slot_delete(sl.sel) ? "DELETED " : "COULD NOT DELETE ", sl.sel, "");
+    slot_word(slot_delete(sl.at) ? "DELETED " : "COULD NOT DELETE ", sl.at, "");
     scr.ui_dirty |= UI_KNOBS;
 }
 
@@ -4630,6 +4645,11 @@ static void input(void)
     }
     if (ui.face == FACE_SLOTS) {             /* the slots' page: the chain is out of reach */
         int asked = sl.ask;
+        uint32_t was = sl.sel;
+        if (sl.job) {                        /* (the save or the delete just asked for comes first: nothing else until then) */
+            sel = 0;
+            down = kdown = 0;
+        }
         if (asked && (down || sel || kdown)) {   /* (whatever comes answers) */
             sl.ask = 0;
             scr.ui_dirty |= UI_HEAD | UI_KNOBS;
@@ -4644,10 +4664,13 @@ static void input(void)
             ;                                /* (no: that, and nothing else) */
         } else if (sl.sel == SEL_NEW && down & (1u << B_SAVE | 1u << B_OCTDN)) {
             say("CHOOSE A SLOT FIRST");
+        } else if (sl.sel != was && down & (1u << B_SAVE | 1u << B_OCTUP)) {
+            say("PRESS IT AGAIN");           /* (both since the last picture: which came first, nobody knows) */
         } else if ((sl.sel == SEL_NEW || slot_empty(sl.sel)) && down >> B_OCTUP & 1u) {
             slots_new();
         } else if (down >> B_SAVE & 1u) {
             sl.job = JOB_SAVE;               /* (when the screen has taken its last part: run) */
+            sl.at = (uint8_t)sl.sel;
         } else if (down >> B_OCTUP & 1u) {
             slots_load();
         } else if (down >> B_OCTDN & 1u) {
@@ -4655,6 +4678,7 @@ static void input(void)
                 slot_word("SLOT ", sl.sel, " IS EMPTY");
             } else if (asked && !sel && !kdown) {
                 sl.job = JOB_DELETE;
+                sl.at = (uint8_t)sl.sel;
             } else {
                 sl.ask = 1;
                 ui.msg = 0;
@@ -5188,8 +5212,10 @@ static void run(void)                        /* every pass of the main loop: the
         sl.job = JOB_NONE;
         if (job == JOB_SAVE)
             slots_save((uint8_t *)band_px);
-        else
+        else if (job == JOB_DELETE)
             slots_delete();
+        else if (sl.slot >= 0)
+            journal_add((uint32_t)sl.slot, 1);
         ck.ms = plat_ms();                   /* (the clocks the computer held back meanwhile come only now: not lost) */
     }
     now3 = plat_ms() * 3u;                   /* (thirds of a millisecond: 100 a picture) */

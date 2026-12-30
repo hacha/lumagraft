@@ -102,3 +102,45 @@ expect bpm 1270
 wait 100
 expect fine 1
 expect fails 0
+# the newer copy's body damaged, and a save with no load between: it goes over that one, not over the one that can be read
+# (the save's number is the byte at +8 of a header)
+# (a start as new: the slots and the journal erased)
+data_erase 0xB7000
+data_erase 0xBA000
+data_erase 0xBD000
+data_erase 0xC0000
+data_erase 0xC3000
+data_erase 0xC6000
+data_erase 0xC9000
+data_erase 0xCC000
+data_erase 0xCF000
+reboot
+wait 600
+expect n 3
+expect slots 0
+expect bpm 1200
+tap SAVE
+tap SAVE
+wait 50
+turn K1 5
+tap SAVE
+tap SAVE
+wait 50
+expect data.0xB7008 1
+expect data.0xBA008 2
+data_write 0xBA110 00000000
+turn K1 5
+expect patchkeep 0
+tap SAVE
+tap SAVE
+wait 50
+expect data.0xB7008 1
+expect data.0xBA008 3
+turn K1 2
+expect patchchanged 1
+tap GLO
+tap OCT+
+wait 50
+expect patchchanged 0
+expect slot 1
+expect fails 0

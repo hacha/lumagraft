@@ -1,0 +1,247 @@
+# A delete or a save waits for the screen to take its picture: it is still about the slot chosen when it was asked for
+# (the waits fall where a build without that fix goes wrong; they move if anything above them in this file changes)
+wait 300
+# a delete asked for 9 ms into a slow screen, slot 1 chosen at once after: slot 2, the one asked about, goes
+# (a start as new: the slots and the journal erased)
+data_erase 0xB7000
+data_erase 0xBA000
+data_erase 0xBD000
+data_erase 0xC0000
+data_erase 0xC3000
+data_erase 0xC6000
+data_erase 0xC9000
+data_erase 0xCC000
+data_erase 0xCF000
+reboot
+wait 600
+expect n 3
+expect slots 0
+expect bpm 1200
+tap SAVE
+tap SAVE
+wait 300
+tap GLO
+tapkey w1
+tap SAVE
+wait 300
+expect slots 3
+tap GLO
+wait 100
+tapkey w1
+tap OCT-
+slowlcd 4
+wait 9
+press OCT-
+key w0 down
+wait 200
+expect slots 1
+release OCT-
+key w0 up
+slowlcd 0
+wait 100
+# a delete asked for 32 ms into a slow screen, slot 1 chosen at once after: slot 2, the one asked about, goes
+# (a start as new: the slots and the journal erased)
+data_erase 0xB7000
+data_erase 0xBA000
+data_erase 0xBD000
+data_erase 0xC0000
+data_erase 0xC3000
+data_erase 0xC6000
+data_erase 0xC9000
+data_erase 0xCC000
+data_erase 0xCF000
+reboot
+wait 600
+expect n 3
+expect slots 0
+expect bpm 1200
+tap SAVE
+tap SAVE
+wait 300
+tap GLO
+tapkey w1
+tap SAVE
+wait 300
+expect slots 3
+tap GLO
+wait 100
+tapkey w1
+tap OCT-
+slowlcd 4
+wait 32
+press OCT-
+key w0 down
+wait 200
+expect slots 1
+release OCT-
+key w0 up
+slowlcd 0
+wait 100
+# a delete asked for 65 ms into a slow screen, slot 1 chosen at once after: slot 2, the one asked about, goes
+# (a start as new: the slots and the journal erased)
+data_erase 0xB7000
+data_erase 0xBA000
+data_erase 0xBD000
+data_erase 0xC0000
+data_erase 0xC3000
+data_erase 0xC6000
+data_erase 0xC9000
+data_erase 0xCC000
+data_erase 0xCF000
+reboot
+wait 600
+expect n 3
+expect slots 0
+expect bpm 1200
+tap SAVE
+tap SAVE
+wait 300
+tap GLO
+tapkey w1
+tap SAVE
+wait 300
+expect slots 3
+tap GLO
+wait 100
+tapkey w1
+tap OCT-
+slowlcd 4
+wait 65
+press OCT-
+key w0 down
+wait 200
+expect slots 1
+release OCT-
+key w0 up
+slowlcd 0
+wait 100
+# a save asked for 29 ms into it, slot 2 chosen at once after: it goes to slot 3, the one asked for
+# (a start as new: the slots and the journal erased)
+data_erase 0xB7000
+data_erase 0xBA000
+data_erase 0xBD000
+data_erase 0xC0000
+data_erase 0xC3000
+data_erase 0xC6000
+data_erase 0xC9000
+data_erase 0xCC000
+data_erase 0xCF000
+reboot
+wait 600
+expect n 3
+expect slots 0
+expect bpm 1200
+tap SAVE
+tap SAVE
+wait 300
+tap GLO
+wait 100
+tapkey w2
+slowlcd 4
+wait 29
+press SAVE
+key w1 down
+wait 200
+expect slots 5
+release SAVE
+key w1 up
+slowlcd 0
+wait 100
+# a save asked for 62 ms into it, slot 2 chosen at once after: it goes to slot 3, the one asked for
+# (a start as new: the slots and the journal erased)
+data_erase 0xB7000
+data_erase 0xBA000
+data_erase 0xBD000
+data_erase 0xC0000
+data_erase 0xC3000
+data_erase 0xC6000
+data_erase 0xC9000
+data_erase 0xCC000
+data_erase 0xCF000
+reboot
+wait 600
+expect n 3
+expect slots 0
+expect bpm 1200
+tap SAVE
+tap SAVE
+wait 300
+tap GLO
+wait 100
+tapkey w2
+slowlcd 4
+wait 62
+press SAVE
+key w1 down
+wait 200
+expect slots 5
+release SAVE
+key w1 up
+slowlcd 0
+wait 100
+# a save asked for 95 ms into it, slot 2 chosen at once after: it goes to slot 3, the one asked for
+# (a start as new: the slots and the journal erased)
+data_erase 0xB7000
+data_erase 0xBA000
+data_erase 0xBD000
+data_erase 0xC0000
+data_erase 0xC3000
+data_erase 0xC6000
+data_erase 0xC9000
+data_erase 0xCC000
+data_erase 0xCF000
+reboot
+wait 600
+expect n 3
+expect slots 0
+expect bpm 1200
+tap SAVE
+tap SAVE
+wait 300
+tap GLO
+wait 100
+tapkey w2
+slowlcd 4
+wait 95
+press SAVE
+key w1 down
+wait 200
+expect slots 5
+release SAVE
+key w1 up
+slowlcd 0
+wait 100
+# another slot chosen and SAVE pressed in one pass (SELECT turned with no time between: a white key cannot be put in the same
+# pass as SAVE here): the slot is chosen, nothing is saved; SAVE again saves there
+# (a start as new: the slots and the journal erased)
+data_erase 0xB7000
+data_erase 0xBA000
+data_erase 0xBD000
+data_erase 0xC0000
+data_erase 0xC3000
+data_erase 0xC6000
+data_erase 0xC9000
+data_erase 0xCC000
+data_erase 0xCF000
+reboot
+wait 600
+expect n 3
+expect slots 0
+expect bpm 1200
+tap SAVE
+tap SAVE
+wait 300
+tap GLO
+wait 100
+expect slotsel 1
+expect slots 1
+turn SELECT 1 0
+press SAVE
+release SAVE
+wait 300
+expect slotsel 2
+expect slots 1
+expect face 4
+tap SAVE
+wait 300
+expect slots 3
