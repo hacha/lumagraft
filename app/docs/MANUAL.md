@@ -159,7 +159,7 @@ A mark shows when any knob of the node has it (violet also when the on/off of th
 
 ### Knobs
 
-The names, values and bars of K1 to K4 are shown. The top row is the hint `OCT+ ADD  OCT- CUT  SEL MOVE  ARP OFF  EDIT UNDO` (add, remove, move with SEL, turn off with ARP, undo with OCT− while you hold EDIT). When the focused node is off, it says `ARP ON`. While you hold **SEL**, the row changes to `SEL +   SELECT MOVE THE NODE` (hold SEL and move with SELECT). While you hold **EDIT**, the row is blank.
+The names, values and bars of K1 to K4 are shown. The top row is the hint `OCT+ ADD  OCT- CUT  SEL MOVE  ARP OFF  EDIT UNDO` (add, remove, move with SEL, turn off with ARP, undo with OCT− while you hold EDIT). When the focused node is off, it says `ARP ON`. While you hold **SEL**, the row changes to `SEL +   SELECT MOVE THE NODE` (hold SEL and move with SELECT). While you hold **EDIT**, the row is blank. Words for buttons that have no effect on the focused node are dark (for example, CUT, MOVE and OFF on the source at the head of the chain).
 
 | Look | Meaning |
 | --- | --- |
@@ -544,7 +544,7 @@ While no white key is held, K1 to K4 set how the list moves.
 | Knob | Name | What it does |
 | --- | --- | --- |
 | K1 | fast | Steps per beat: 1/32, 1/16, 1/8, 1/4, 1/3, 1/2, 3/4, 1, 1.5, 2, 3, 4, 6, 8, 12, 16, 24, 32 (first value 1) |
-| K2 | smooth | 0.00 switches at once. 1.00 is always gliding (half of the change is before the switching point, half after) |
+| K2 | smooth | 0.00 switches at once. 1.00 is always gliding (half of the change is before the switching point, half after). In between, the value holds, then changes over that fraction of a step, centred on the switching point (0.50: half a step) |
 | K3 | ease | The curve of the glide (table below). The drawing on the right shows the move from the step before (bottom left) to the next step (top right). It has no effect when smooth is 0, so the drawing is grey. If you turn it then, smooth becomes 1.00 |
 | K4 | offset | 0.00 to 0.99. The change comes that fraction of a step early |
 
