@@ -23,6 +23,12 @@ for t in "$@"; do
     log=$("$OUT/lumagraft_host" "app/tests/$t.txt" "$OUT" 2>&1)
     rc=$?
     oks=$(printf '%s\n' "$log" | grep -c '^  ok')
+    if [ "$t" = jpeg ] && [ $rc -eq 0 ]; then    # the pictures it wrote are looked into: the JPEGs, decoded
+        if ! checked=$("${PYTHON:-python3}" tools/jpeg_check.py "$OUT" 2>&1); then
+            echo "FAIL  $t"; printf '%s\n' "$checked"; fails=$((fails + 1))
+            continue
+        fi
+    fi
     case $rc in
     0) echo "ok    $t ($oks checks)" ;;
     1) echo "FAIL  $t"; printf '%s\n' "$log" | grep FAIL; fails=$((fails + 1)) ;;

@@ -1,0 +1,112 @@
+# The picture as the USB camera gets it: `jpeg` writes it as it is sent, `ppm` the same buffer as the simulator
+# decodes it, one straight after the other. tools/jpeg_check.py (run by ./test.sh after this) decodes the JPEGs and
+# compares. The files go to app/build/host from the repository's root (`jpeg` and `ppm` take their path from there,
+# not from OUTDIR). A name here is a name in the checker.
+# No camera open: the quality stays at its top, 75
+cam 0
+wait 300
+expect vq 75
+# the first picture: osc noi mod
+expect n 3
+jpeg app/build/host/jpeg-first.jpg
+ppm app/build/host/jpeg-first.ppm
+# a solid: one colour everywhere (red)
+# (in an empty buffer, sent out)
+turn PRESET 1
+tap REC
+wait 100
+expect out 1
+tapkey b0
+tapkey w6
+wait 300
+expect t0 6
+expect n 1
+expect flat 1
+expect gray 0
+jpeg app/build/host/jpeg-solid.jpg
+ppm app/build/host/jpeg-solid.ppm
+# noise: gray, no colour
+tapkey w1
+wait 300
+expect t0 1
+expect n 1
+expect gray 1
+expect flat 0
+jpeg app/build/host/jpeg-gray.jpg
+ppm app/build/host/jpeg-gray.ppm
+# a triangle: black and white, hard edges
+tapkey w4
+wait 300
+expect t0 4
+expect gray 1
+expect brightest >250
+jpeg app/build/host/jpeg-hard.jpg
+ppm app/build/host/jpeg-hard.ppm
+# osc, its colours apart (offset), turned an eighth: smooth, strong colour, detail both ways
+tapkey w0
+turn K3 30
+tapkey b1
+tapkey w0
+turn K1 39
+wait 300
+expect t0 0
+expect t1 16
+expect gray 0
+expect flat 0
+jpeg app/build/host/jpeg-colour.jpg
+ppm app/build/host/jpeg-colour.ppm
+# (in the next buffer)
+turn PRESET 1
+tap REC
+wait 100
+expect out 2
+# gradient, repeated: every colour, hard edges between the tiles
+tapkey b0
+tapkey w5
+tapkey b1
+tapkey w3
+turn K1 2
+turn K2 2
+wait 300
+expect t0 5
+expect t1 19
+expect n 2
+expect gray 0
+jpeg app/build/host/jpeg-tiles.jpg
+ppm app/build/host/jpeg-tiles.ppm
+# the same in small square pixels, turned: the finest colour detail
+tapkey w2
+turn K1 44
+turn K2 25
+tapkey w0
+turn K1 25
+wait 300
+expect n 4
+jpeg app/build/host/jpeg-pixels.jpg
+ppm app/build/host/jpeg-pixels.ppm
+# osc with its colours apart, turned a quarter (in the last buffer): flat stripes, strong colour that changes down
+# the picture only
+turn PRESET 1
+tap REC
+wait 100
+expect out 3
+tapkey b0
+tapkey w0
+turn K3 100
+tapkey b1
+tapkey w0
+turn K1 107
+wait 300
+expect t0 0
+expect t1 16
+expect gray 0
+jpeg app/build/host/jpeg-stripes.jpg
+ppm app/build/host/jpeg-stripes.ppm
+# BLACK held on the FX page: what goes out is black, whatever the buffer has (no ppm: it does not have the effects)
+tap FX
+key b3 down
+wait 100
+expect fx 8
+expect outbright 0
+jpeg app/build/host/jpeg-black.jpg
+key b3 up
