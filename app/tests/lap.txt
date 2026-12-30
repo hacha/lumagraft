@@ -1,0 +1,221 @@
+# The beat goes round at 24576: the lists and LFOs go on over it
+# (a start as new: the slots and the journal erased)
+data_erase 0xB7000
+data_erase 0xBA000
+data_erase 0xBD000
+data_erase 0xC0000
+data_erase 0xC3000
+data_erase 0xC6000
+data_erase 0xC9000
+data_erase 0xCC000
+data_erase 0xCF000
+reboot
+wait 600
+expect n 3
+expect slots 0
+expect bpm 1200
+# a DRIFT LFO, over all the knob's range, moves only a little from just before the crossing to just after (freq, and the third knob)
+turn SELECT -9
+tap LFO
+turn K1 6
+expect f00 6
+press SEL
+spin K3 -3000
+release SEL
+beat 24575.9
+wait 40
+expect x00 >45
+expect x00 <63
+wait 60
+expect beat100 <30
+expect x00 >45
+expect x00 <63
+tap HOME
+turn K3 1
+turn K3 -1
+tap LFO
+turn K1 6
+expect f02 6
+press SEL
+spin K3 -3000
+release SEL
+beat 24575.9
+wait 40
+expect x02 >66
+expect x02 <86
+wait 60
+expect beat100 <30
+expect x02 >66
+expect x02 <86
+# lists of 5, 7 and 4 steps: after the crossing the next step (4 comes out even there: it always did)
+# (a start as new: the slots and the journal erased)
+data_erase 0xB7000
+data_erase 0xBA000
+data_erase 0xBD000
+data_erase 0xC0000
+data_erase 0xC3000
+data_erase 0xC6000
+data_erase 0xC9000
+data_erase 0xCC000
+data_erase 0xCF000
+reboot
+wait 600
+expect n 3
+expect slots 0
+expect bpm 1200
+turn SELECT -9
+tap SEQ
+tapkey w4
+expect l00 5
+beat 24575.6
+wait 40
+expect keylit 0
+wait 300
+expect beat100 <100
+expect keylit 1
+turn ALGO 1
+tapkey w6
+expect l01 7
+beat 24575.6
+wait 40
+expect keylit 5
+wait 300
+expect keylit 6
+turn ALGO 1
+tapkey w3
+expect l02 4
+beat 24575.6
+wait 40
+expect keylit 3
+wait 300
+expect keylit 0
+# a PLAY tap well after the crossing begins at step 1 again
+turn ALGO -2
+wait 2100
+press PLAY
+wait 40
+release PLAY
+wait 10
+expect keylit 0
+# a node's own list, on or off, of 5 steps
+tap HOME
+turn SELECT 9
+turn SELECT -1
+expect focus 2
+tap SEQ
+turn ALGO 9
+expect target 4
+tapkey w4
+expect j2 5
+beat 24575.6
+wait 40
+expect keylit 0
+wait 300
+expect keylit 1
+# REVERSE held right after a PLAY tap goes back through zero without a jump: the picture out (o2, a shape that stands still,
+# its radius a list of 5) is the one of the step before, five times over
+# (a start as new: the slots and the journal erased)
+data_erase 0xB7000
+data_erase 0xBA000
+data_erase 0xBD000
+data_erase 0xC0000
+data_erase 0xC3000
+data_erase 0xC6000
+data_erase 0xC9000
+data_erase 0xCC000
+data_erase 0xCF000
+reboot
+wait 600
+expect n 3
+expect slots 0
+expect bpm 1200
+turn PRESET 2
+tap REC
+wait 100
+expect out 2
+tap SEQ
+turn ALGO 1
+expect target 1
+key w0 down
+spin K2 1
+key w0 up
+key w1 down
+spin K2 13
+key w1 up
+key w2 down
+spin K2 25
+key w2 up
+key w3 down
+spin K2 37
+key w3 up
+key w4 down
+spin K2 49
+key w4 up
+expect l01 5
+tap FX
+# step 5
+beat 4.5
+wait 40
+expect outkeep 0
+wait 2100
+press PLAY
+wait 40
+release PLAY
+key b6 down
+wait 290
+expect outchanged 0
+key b6 up
+wait 40
+# step 4
+beat 3.5
+wait 40
+expect outkeep 0
+wait 2100
+press PLAY
+wait 40
+release PLAY
+key b6 down
+wait 790
+expect outchanged 0
+key b6 up
+wait 40
+# step 3
+beat 2.5
+wait 40
+expect outkeep 0
+wait 2100
+press PLAY
+wait 40
+release PLAY
+key b6 down
+wait 1290
+expect outchanged 0
+key b6 up
+wait 40
+# step 2
+beat 1.5
+wait 40
+expect outkeep 0
+wait 2100
+press PLAY
+wait 40
+release PLAY
+key b6 down
+wait 1790
+expect outchanged 0
+key b6 up
+wait 40
+# step 1
+beat 0.5
+wait 40
+expect outkeep 0
+wait 2100
+press PLAY
+wait 40
+release PLAY
+key b6 down
+wait 2290
+expect outchanged 0
+key b6 up
+wait 40
+expect fails 0

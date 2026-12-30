@@ -545,12 +545,15 @@ static void chains_first(void)               /* o0: bent waves. The others: some
 static uint32_t bpm10 = 1200u;
 #define BEATS 24576                          /* the beat goes round there: whole cycles of every LFO (3 x 2^13) */
 static float beat;
+static int32_t lap;                          /* how often it has gone round since it was last begun: a list of five steps, or
+                                              * seven, does not come out even there (list_x) */
 static float beat_rest;                      /* to the next picture's step: what the last ones' were more than `beat` could
                                               * take (an hour on, a float is so coarse that the tempo would be half a BPM off);
                                               * less what was gone of it when the beat was set anew */
 static float beat_cut;                       /* that, since the last picture */
 static float beat_off;                       /* while a buffer is drawn whose time is changed (RUSH, REVERSE): how far its
                                               * beat is from it (their sum: 0 .. BEATS, as the beat itself). Else 0 */
+static int32_t lap_off;                      /* and its lap */
 static struct {
     uint32_t last, n, iv[4];
     uint8_t any;
@@ -713,6 +716,7 @@ static uint32_t ck_poll(void)                /* what came in by MIDI: -> 1 the t
         if (ck.start == port + 1) {
             ck.pos = 0;
             beat = 0.0f;
+            lap = 0;
             ck.beat_t = t;
             ck.snap = 1;
         }
@@ -729,12 +733,15 @@ static uint32_t ck_poll(void)                /* what came in by MIDI: -> 1 the t
     return did;
 }
 
-static void beat_set(float to)               /* it is that beat at this moment: the next picture's step only from here on */
+static void beat_set(float to, int anew)     /* it is that beat at this moment: the next picture's step only from here on.
+                                              * anew: counted from here, not the one it was about to be anyway */
 {
     float gone = beat_gone();
     beat_rest -= gone;
     beat_cut += gone;
-    beat = beat_wrap(to);
+    to = beat_wrap(to);
+    lap = anew ? 0 : lap + (beat - to > 0.5f * (float)BEATS);
+    beat = to;
     ck.beat_t = ck_now();
 }
 
@@ -742,14 +749,17 @@ static void ck_tap(uint32_t t)               /* PLAY, pressed at t, with a clock
                                               * next ones, in time: it is a beat there */
 {
     float at = beat_now() - (float)(plat_ms() - t) * (float)bpm10 * (1.0f / 600000.0f);
-    float to = !tap.any || t - tap.last > 2000u ? 0.0f : fm_floorf(at + 0.5f);
-    int32_t by = (int32_t)fm_floorf((to - at) * 24.0f + 0.5f);
+    float to;
+    int anew = !tap.any || t - tap.last >= 2000u;
+    int32_t by;
+    to = anew ? 0.0f : fm_floorf(at + 0.5f);
+    by = (int32_t)fm_floorf((to - at) * 24.0f + 0.5f);
     tap.any = 1;
     tap.last = t;
     tap.n = 0;
     ck.pos = (uint32_t)((int32_t)(ck.pos + CK_WRAP) + by) % CK_WRAP;
     at = beat_now() + (float)by * (1.0f / 24.0f);
-    beat_set(at < to ? to : at);             /* (up to half a clock before it: already there, the clock catches up) */
+    beat_set(at < to ? to : at, anew);             /* (up to half a clock before it: already there, the clock catches up) */
 }
 
 static void tap_beat(uint32_t t)             /* PLAY, pressed at t: in time, the tempo from the last four gaps; the first, a new bar */
@@ -760,10 +770,10 @@ static void tap_beat(uint32_t t)             /* PLAY, pressed at t: in time, the
         return;
     }
     tap.last = t;
-    if (!tap.any || iv < 150u || iv > 2000u) {
+    if (!tap.any || iv < 150u || iv >= 2000u) {
         tap.any = 1;
         tap.n = 0;
-        beat_set((float)(plat_ms() - t) * (float)bpm10 * (1.0f / 600000.0f));
+        beat_set((float)(plat_ms() - t) * (float)bpm10 * (1.0f / 600000.0f), 1);
         return;
     }
     tap.iv[tap.n & 3u] = iv;
@@ -773,7 +783,7 @@ static void tap_beat(uint32_t t)             /* PLAY, pressed at t: in time, the
         sum += tap.iv[i];
     bpm10 = (uint32_t)clamp((int32_t)(600000u * n / sum), 400, 2400);
     beat_set((float)(tap.n & 1023u)          /* (each tap a beat since the first) */
-             + (float)(plat_ms() - t) * (float)bpm10 * (1.0f / 600000.0f));
+             + (float)(plat_ms() - t) * (float)bpm10 * (1.0f / 600000.0f), 1);
 }
 
 /* the presses, from the 1 kHz tick: a pass of the main loop can take a picture's time, a quick press less */
@@ -815,7 +825,8 @@ static float lfo_rand(int32_t n, uint32_t seed)   /* -1..1, the same for the sam
     return (float)(x & 0xFFFFu) * (1.0f / 32767.5f) - 1.0f;
 }
 
-static float lfo_wave(uint32_t form, float cyc, uint32_t seed)   /* cyc in cycles, 0 or more -> -1..1 */
+static float lfo_wave(uint32_t form, float cyc, uint32_t seed, int32_t all)   /* cyc in cycles, 0 or more; after `all` of
+                                              * them the first again -> -1..1 */
 {
     int32_t n = (int32_t)cyc;
     float t = cyc - (float)n, a;
@@ -824,10 +835,10 @@ static float lfo_wave(uint32_t form, float cyc, uint32_t seed)   /* cyc in cycle
     case LF_TRI: return t < 0.25f ? 4.0f * t : t < 0.75f ? 2.0f - 4.0f * t : 4.0f * t - 4.0f;
     case LF_RAMP: return 2.0f * t - 1.0f;
     case LF_SQUARE: return t < 0.5f ? 1.0f : -1.0f;
-    case LF_RANDOM: return lfo_rand(n, seed);
+    case LF_RANDOM: return lfo_rand(n % all, seed);
     case LF_DRIFT:
-        a = lfo_rand(n, seed);
-        return a + (lfo_rand(n + 1, seed) - a) * t * t * (3.0f - 2.0f * t);
+        a = lfo_rand(n % all, seed);
+        return a + (lfo_rand((n + 1) % all, seed) - a) * t * t * (3.0f - 2.0f * t);
     default: return 0.0f;
     }
 }
@@ -846,21 +857,23 @@ static float ease_at(uint32_t e, float t)
 
 static float list_x(uint32_t len, uint32_t fast, float by)   /* where in its steps a list is now, `by` steps on */
 {
-    float n = (float)len, x = (beat + beat_off) * FAST[fast] + by;
+    int32_t l = (int32_t)len, on = (int32_t)((float)BEATS * FAST[fast] + 0.5f) % l * ((lap + lap_off) % l) % l;
+    float n = (float)len, x = (beat + beat_off) * FAST[fast] + by + (float)on;   /* (on: what the laps so far leave) */
     if (x < 0.0f)
         x += n;
     return x - n * (float)(int32_t)(x / n);
 }
 
-static uint32_t gate_at(const node_t *n)     /* the step the node's own list is at */
+static uint32_t step_now(uint32_t len, uint32_t fast, uint32_t offset)   /* the step a list is at */
 {
-    uint32_t i = (uint32_t)list_x(n->glen, n->gfast, (float)n->goff * (1.0f / (float)HUNDREDTH));
-    return i < n->glen ? i : 0u;             /* (rounding) */
+    uint32_t i = (uint32_t)list_x(len, fast, (float)offset * (1.0f / (float)HUNDREDTH));
+    return i < len ? i : 0u;                 /* (rounding) */
 }
+static uint32_t gate_at(const node_t *n) { return step_now(n->glen, n->gfast, n->goff); }   /* the node's own */
 
 /* knob k's list now, as far from the knob as it is: a value a beat (fast: more), each one's change to the next spread
- * over `smooth` of it, half before and half after it is due; *at: the step */
-static float list_at(const node_t *n, uint32_t k, uint32_t *at)
+ * over `smooth` of it, half before and half after it is due (step_now) */
+static float list_at(const node_t *n, uint32_t k)
 {
     float sm = (float)n->smooth[k] * (1.0f / (float)HUNDREDTH), x = (float)n->offset[k] * (1.0f / (float)HUNDREDTH), t, a, b;
     uint32_t i;
@@ -870,15 +883,12 @@ static float list_at(const node_t *n, uint32_t k, uint32_t *at)
     i = (uint32_t)x;
     if (i >= n->len[k])                      /* (rounding) */
         i = 0;
-    *at = i;
     a = (float)n->step[k][i];
     if (!n->smooth[k])
         return a;
     b = (float)n->step[k][(i + 1u) % n->len[k]];
     t = (x - (float)i) / sm;
     t = t < 1.0f ? t : 1.0f;
-    if (t > 0.5f)
-        *at = (i + 1u) % n->len[k];
     return a + (b - a) * ease_at(n->ease[k], t);
 }
 
@@ -1826,8 +1836,10 @@ static struct {
     uint8_t stopped;                         /* FREEZE: it stands still */
     float slow;                              /* its seconds so far */
     uint32_t roll_line, stutter_line;        /* the last line of their grids */
-    float from;                              /* ROLL: the beat it goes back to, as the lists have it */
-    float off;                               /* beats the lists and LFOs of what goes out are from the true one, now */
+    float from;                              /* ROLL: the beat it goes back to, as the lists have it, */
+    int32_t from_lap;                        /* and its lap */
+    float off;                               /* beats the lists and LFOs of what goes out are from the true one, now; */
+    int32_t lap;                             /* laps, too */
 } fx;
 static struct {                              /* ROLL: every node's movement at the press */
     uint32_t who;                            /* (its number and kind: another one there since keeps its own) */
@@ -1853,6 +1865,7 @@ static void fx_reset(void)
     fx.still = PICT_NONE;
     fx.roll = fx.stutter = fx.stopped = 0;
     fx.off = fx.slow = 0.0f;
+    fx.lap = 0;
     for (i = 0; i < NKEY; i++)
         fx.since[i] = LONG_AGO;
     for (i = 0; i < FX_N; i++)
@@ -2132,14 +2145,14 @@ static float knob_at(const node_t *n, uint32_t k, const lg_param_t *q)   /* knob
                                               * its key on top of both */
 {
     float lo = (float)q->lo, hi = (float)q->hi, v = n->cur[k], a, b;
-    uint32_t at;
     if (n->len[k])
-        v += list_at(n, k, &at);
+        v += list_at(n, k);
     v = fm_clampf(v, lo, hi);
     if (n->lf[k]) {                          /* between its ends, as far as the knob goes */
         a = fm_clampf(v + (float)n->le[0][k], lo, hi);
         b = fm_clampf(v + (float)n->le[1][k], lo, hi);
-        v = a + (b - a) * (0.5f + 0.5f * lfo_wave(n->lf[k], (beat + beat_off) / RATE_BEATS[n->lr[k]], n->id * 4u + k));
+        v = a + (b - a) * (0.5f + 0.5f * lfo_wave(n->lf[k], (beat + beat_off) / RATE_BEATS[n->lr[k]], n->id * 4u + k,
+                                                  (int32_t)((float)BEATS / RATE_BEATS[n->lr[k]])));
     }
     a = key_level(n, k);
     if (a > 0.0f)                            /* (as far as the knob goes; back from there) */
@@ -2244,14 +2257,30 @@ static void fx_still(int on)                 /* on: the picture that went out la
     }
 }
 
-static int fx_roll(float was, uint32_t out)  /* ROLL: 1 = just now back to where the press had it (the buffers `out`), and
-                                              * past the line that did it. was: the lists' beat in the last picture */
+static void fx_round(void)                   /* the beat of what goes out: 0 .. BEATS, as the true one */
+{
+    while (beat + fx.off < 0.0f)
+        fx.off += (float)BEATS, fx.lap--;
+    while (beat + fx.off >= (float)BEATS)
+        fx.off -= (float)BEATS, fx.lap++;
+}
+
+static void time_of(int out)                 /* the lists and LFOs from here on: 1 as what goes out has them, 0 on the beat */
+{
+    beat_off = out ? fx.off : 0.0f;
+    lap_off = out ? fx.lap : 0;
+}
+
+static int fx_roll(float was, int32_t was_lap, uint32_t out)   /* ROLL: 1 = just now back to where the press had it (the
+                                              * buffers `out`), and past the line that did it. was, was_lap: the lists' beat
+                                              * in the last picture */
 {
     float lines = GRID(fx.v[FX_ROLL][0]);
     uint32_t i, b, line = (uint32_t)(beat * lines);
     int go = fx.on >> FX_ROLL & 1u, back = go && fx.roll && line != fx.roll_line;
     if (go && !fx.roll) {
         fx.from = was;
+        fx.from_lap = was_lap;
         for (i = 0; i < NNODES; i++) {
             fx_from[i].who = nodes[i].id | (uint32_t)nodes[i].type << 16;
             fx_from[i].ph[0] = nodes[i].ph[0];
@@ -2285,29 +2314,31 @@ static void make_frame(void)                 /* every buffer in use, once */
     float dt = frame_dt(), rate = fx_rate(), move, over, at = beat + fx.off, left = fx_freeze(dt),
           beats = ck.on ? ck_beats(dt, ck_now()) : fm_maxf(dt * (float)bpm10 * (1.0f / 600.0f) + beat_rest, 0.0f);
     uint32_t b, todo, m = bufs_used(), out = bufs_read(1u << sent), was = ld_to(LD_DRAW);
+    int32_t at_lap = lap + fx.lap;
     int ice = fx.stopped, stutter;
     over = beat;
     beat += beats;                           /* (all of it: a save stops the pictures, not the beat) */
     beat_rest = beats - (beat - over);
     ck.beat_t = ck_now();
     if (beat >= (float)BEATS)
-        beat -= (float)BEATS;
+        beat -= (float)BEATS, lap++;
     dt = fm_minf(dt, 0.2f);
     if (!ice)                                /* (those it reads: slower with it, then on again, unseen) */
         rate *= left;
     move = dt * rate;
-    if (fx_roll(at, out)) {
+    if (fx_roll(at, at_lap, out)) {
         over = beat - (float)fx.roll_line / GRID(fx.v[FX_ROLL][0]);   /* (beats since that line) */
         fx.off = fx.from + over * rate - beat;
+        fx.lap = fx.from_lap - lap;
         move = over * rate * 600.0f / (float)bpm10;
+    } else if (rate == 1.0f && !fx.roll) {
+        fx.off = 0.0f;
+        fx.lap = 0;
     } else {
-        fx.off = rate == 1.0f && !fx.roll ? 0.0f : fx.off + (beats + beat_cut) * (rate - 1.0f);
+        fx.off += (beats + beat_cut) * (rate - 1.0f);
     }
     beat_cut = 0.0f;
-    while (beat + fx.off < 0.0f)
-        fx.off += (float)BEATS;
-    while (beat + fx.off >= (float)BEATS)
-        fx.off -= (float)BEATS;
+    fx_round();
     stutter = fx_stutter();
     fx_still(ice || stutter);
     keys_step(dt);
@@ -2315,11 +2346,11 @@ static void make_frame(void)                 /* every buffer in use, once */
         m &= ~(1u << sent);
     for (todo = m; todo; todo &= ~(1u << b)) {
         b = buf_next(todo);
-        beat_off = out >> b & 1u ? fx.off : 0.0f;
+        time_of(out >> b & 1u);
         buffer_step(b, dt, out >> b & 1u ? move : dt, !(b == sent && stutter));
     }
     bufs_drawn = m | (ice ? bufs_drawn & 1u << sent : 0u);
-    beat_off = 0.0f;
+    time_of(0);
     fx_picture();
     ld_to(was);
 }
@@ -3440,7 +3471,7 @@ static void draw_form(int32_t x, int32_t y, uint32_t form)   /* how an LFO goes,
     float step = form >= LF_RANDOM ? 5.0f / (float)FORM_W : 1.0f / (float)(FORM_W - 1);
     int32_t i, v, h, was = 0;
     for (i = 0; i < FORM_W; i++) {           /* two dots thick, joined to the last */
-        v = FORM_H - 1 - (int32_t)((0.5f + 0.5f * lfo_wave(form, (float)i * step, 120u)) * (float)(FORM_H - 1) + 0.5f);
+        v = FORM_H - 1 - (int32_t)((0.5f + 0.5f * lfo_wave(form, (float)i * step, 120u, BEATS)) * (float)(FORM_H - 1) + 0.5f);
         was = i ? was : v;                   /* (120: values well apart) */
         h = was < v ? v - was : was - v;
         cv_rect(x + i, y + (was < v ? was : v), h > 3 ? 2 : 1, h + 2, form ? C_LFO : C_GRAY);
@@ -4558,10 +4589,10 @@ static void lights(void)
         for (k = 0; k < seq_len(n); k++)     /* (the node's own: where it is on) */
             dim |= (ui.whole ? n->gate >> k & 1u : 1u) << WK[k];
         if (seq_len(n)) {
-            if (ui.whole)
-                at = gate_at(n);
-            else
-                list_at(n, ui.target, &at);
+            fx_round();                      /* (the beat may have been set anew since the last picture) */
+            time_of(bufs_read(1u << sent) >> ed & 1u);
+            at = ui.whole ? gate_at(n) : step_now(n->len[ui.target], n->fast[ui.target], n->offset[ui.target]);
+            time_of(0);
             keys |= 1u << WK[at];
         }
     } else if (ui.face != FACE_SHOW) {       /* (no key does anything there) */
@@ -5141,6 +5172,7 @@ void app_init(void)
     gray = (1u << LG_BUFS) - 1u;
     bpm10 = 1200u;                           /* (the simulator starts again without clearing anything) */
     beat = beat_rest = beat_cut = 0.0f;
+    lap = 0;
     bufs_drawn = 0;
     ck.on = ck.start = 0;
     ck.beat_t = ck_now();
@@ -5332,7 +5364,7 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
             intro_start();
         }
     } else if (!strcmp(cmd, "beat"))
-        beat = (float)atof(a);
+        beat = (float)atof(a), lap = 0;
     else if (!strcmp(cmd, "refresh"))
         pan.ok = atoi(a) != 0;
     else if (!strcmp(cmd, "bench"))

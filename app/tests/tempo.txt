@@ -215,3 +215,39 @@ expect x00 201
 wait 11
 expect x00 201
 wait 11
+# two PLAY taps 2000 ms apart are no tempo: the second starts anew. 1999 ms apart they are (30 to the minute: held to 40)
+# (a start as new: the slots and the journal erased)
+data_erase 0xB7000
+data_erase 0xBA000
+data_erase 0xBD000
+data_erase 0xC0000
+data_erase 0xC3000
+data_erase 0xC6000
+data_erase 0xC9000
+data_erase 0xCC000
+data_erase 0xCF000
+reboot
+wait 600
+expect n 3
+expect slots 0
+expect bpm 1200
+wait 2100
+press PLAY
+wait 40
+release PLAY
+wait 1956
+press PLAY
+wait 40
+release PLAY
+wait 50
+expect bpm 1200
+wait 2100
+press PLAY
+wait 40
+release PLAY
+wait 1955
+press PLAY
+wait 40
+release PLAY
+wait 50
+expect bpm 400

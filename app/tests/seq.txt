@@ -191,3 +191,117 @@ beat 2.5
 expect x00 800
 wait 40
 expect keylit 2
+# With smooth at 1.00 the lit key is still the step the beat is at, also just on the beat
+# (a start as new: the slots and the journal erased)
+data_erase 0xB7000
+data_erase 0xBA000
+data_erase 0xBD000
+data_erase 0xC0000
+data_erase 0xC3000
+data_erase 0xC6000
+data_erase 0xC9000
+data_erase 0xCC000
+data_erase 0xCF000
+reboot
+wait 600
+expect n 3
+expect slots 0
+expect bpm 1200
+tap SEQ
+tapkey w0
+key w1 down
+turn K1 5
+key w1 up
+spin K2 100
+expect s00 100
+beat 0
+wait 1
+expect keylit 0
+beat 0.5
+wait 1
+expect keylit 0
+beat 1
+wait 1
+expect keylit 1
+beat 1.5
+wait 1
+expect keylit 1
+beat 0
+wait 1
+expect keylit 0
+# RUSH held (b7 on the FX page), the SEQ page opened meanwhile: the lit key goes with the picture, at the beat (beat100) and
+# what goes out is ahead (fxbeat, tenths); xNN is the value on the true beat (steps 1, 2, 3 here), not the picture's
+# (a start as new: the slots and the journal erased)
+data_erase 0xB7000
+data_erase 0xBA000
+data_erase 0xBD000
+data_erase 0xC0000
+data_erase 0xC3000
+data_erase 0xC6000
+data_erase 0xC9000
+data_erase 0xCC000
+data_erase 0xCF000
+reboot
+wait 600
+expect n 3
+expect slots 0
+expect bpm 1200
+turn SELECT -9
+tap SEQ
+key w0 down
+spin K1 1
+key w0 up
+key w1 down
+spin K1 21
+key w1 up
+key w2 down
+spin K1 41
+key w2 up
+key w3 down
+spin K1 61
+key w3 up
+key w4 down
+spin K1 81
+key w4 up
+key w5 down
+spin K1 101
+key w5 up
+key w6 down
+spin K1 121
+key w6 up
+key w7 down
+spin K1 141
+key w7 up
+expect l00 8
+tap FX
+key b7 down
+tap SEQ
+expect face 2
+beat 0
+wait 350
+expect beat100 >60
+expect beat100 <80
+expect fxbeat >23
+expect fxbeat <29
+expect x00 201
+expect keylit 3
+wait 350
+expect beat100 >130
+expect beat100 <150
+expect fxbeat >45
+expect fxbeat <51
+expect x00 221
+expect keylit 6
+wait 350
+expect beat100 >200
+expect beat100 <220
+expect fxbeat >65
+expect fxbeat <71
+expect x00 241
+expect keylit 0
+# let go: on the beat again
+key b7 up
+beat 2.5
+wait 40
+expect keylit 2
+expect fails 0
