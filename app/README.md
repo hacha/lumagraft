@@ -1,6 +1,6 @@
 # Lumagraft: the app
 
-This directory holds Lumagraft's own code, on top of fm1-base in `../base/`, a git submodule. It is the `rasterbloom`
+This directory holds Lumagraft's own code, on top of fm1-base in `../base/`, a git submodule. It is the `usb-video`
 branch of [hacha/fm1-base](https://github.com/hacha/fm1-base), a fork of
 [charlesvestal/fm1-base](https://github.com/charlesvestal/fm1-base), with the USB camera. For what Lumagraft is, what
 the toolchain needs and how to install, see the [root README](../README.md).
