@@ -157,3 +157,27 @@ expect fails 0
 # every change was one of undo's steps, and each goes back to just what was there (undo_check in app.c)
 expect slips 0
 expect idle 0
+# a little smooth, or half: still on the step the beat is at, half the change before it is due and half after
+tap HOME
+turn SELECT -9
+tapkey b0
+tapkey w0
+tap SEQ
+key w1 down
+spin K1 100
+key w1 up
+key w2 down
+spin K1 200
+key w2 up
+spin K2 1
+beat 0.5
+expect x00 600
+beat 1.5
+expect x00 700
+beat 2.5
+expect x00 800
+spin K2 49
+beat 1.5
+expect x00 700
+beat 2.5
+expect x00 800

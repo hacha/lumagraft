@@ -829,7 +829,9 @@ static float list_at(const node_t *n, uint32_t k, uint32_t *at)
 {
     float len = (float)n->len[k], sm = (float)n->smooth[k] * (1.0f / (float)HUNDREDTH), x, t, a, b;
     uint32_t i;
-    x = (beat + beat_off) * FAST[n->fast[k]] + (float)n->offset[k] * (1.0f / (float)HUNDREDTH) - 0.5f * sm;
+    x = (beat + beat_off) * FAST[n->fast[k]] + (float)n->offset[k] * (1.0f / (float)HUNDREDTH);
+    if (n->smooth[k])                        /* (not hydra's - 0.5 smooth: that is early by what smooth is short of 1) */
+        x += 0.5f * sm - 1.0f;
     if (x < 0.0f)
         x += len;
     x -= len * (float)(int32_t)(x / len);
