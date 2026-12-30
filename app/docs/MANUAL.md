@@ -2,8 +2,6 @@
 
 Lumagraft is firmware that turns the M-VAVE FM-1 into a video synthesizer. You connect small parts one at a time to build a picture on the spot, and you play it with the knobs. The picture shows on the FM-1 screen, and it also goes to a computer as a USB camera. It makes no sound.
 
-This firmware is a prototype. The controls may change, and SEQ in particular (8. SEQ) may change.
-
 ![Lumagraft in play. Under a picture of blue and amber waves folded like a kaleidoscope are the header (o0, kaleid, 120.0), the chain osc, kaleid, noi, mod with a faint + at the end, the line of hints, and the knobs nSides 4, smoothness 0.00, amount 1.00. kaleid is filled with amber, and there is a line under noi and mod](img/screen-playing.png "Folding waves with a kaleidoscope")
 
 ---
@@ -50,36 +48,27 @@ Read this chain, `osc → noi → mod`, from the left like this.
 
 ## 2. Install
 
-You install over USB from the computer where you have this repository. You need the following.
+You need an FM-1, a USB cable that carries data, and a computer with Chrome or Edge.
 
-| For | You need |
-| --- | --- |
-| Build | The JieLi toolchain for Linux (`~/.jieli/toolchain`, or set the environment variable `JIELI_TOOLCHAIN` if it is elsewhere), the AC79 SDK (`~/fw-AC79_AIoT_SDK`, or `AC79_SDK` if it is elsewhere), and Python with Pillow. On macOS, also Docker (the toolchain runs inside it) |
-| Install | Python with mido and python-rtmidi |
+1. Connect the FM-1 to the computer with the USB cable.
+2. Open the [install page](https://hacha.github.io/lumagraft/install/) in Chrome or Edge.
+3. Press **Install**. The page asks you to confirm: check **I've backed up, or have nothing to keep.** and press **Install**.
+4. The browser asks once to allow MIDI. Allow it.
+5. Wait until the page says it is done. It can take several minutes. Then the FM-1 restarts with Lumagraft.
 
-The first time, go to the repository folder and fetch the base files (`base/`).
-
-```
-git submodule update --init --recursive
-```
-
-Connect the FM-1 over USB and run this in the same folder.
-
-```
-./install.sh
-```
-
-| Command | What it does |
-| --- | --- |
-| `./install.sh` | Builds, then installs over USB |
-| `./install.sh --no-build` | Installs the last build without building again |
-| `./install.sh --info` | Only shows what is on the connected FM-1 |
-
-- **Save first.** A patch that is not saved in a slot (the storage on the device) is lost at restart (14. Slots).
+- **Save first.** If Lumagraft is already on the FM-1, a patch that is not saved in a slot (the storage on the device) is lost at restart (14. Slots).
 - Do not unplug the cable while it writes.
-- When the writing is done, the FM-1 restarts by itself.
+- You install Lumagraft at your own risk. The slots use a part of the flash memory that another firmware may also use (14. Slots).
 
 If it no longer starts, see 15. Troubleshooting.
+
+**From the command line.** You can also download the package, `lumagraft-X.Y.fwsc`, from [Releases](https://github.com/hacha/lumagraft/releases). Then get a copy of the source with its submodules (`git clone --recurse-submodules https://github.com/hacha/lumagraft`), and run this in its folder, with the path to the package. It needs Python with mido and python-rtmidi.
+
+```
+python3 base/tools/fm1_install.py lumagraft-X.Y.fwsc
+```
+
+**From the source.** `./install.sh` builds Lumagraft and installs it. What the build needs is in the [README](https://github.com/hacha/lumagraft#build-and-install).
 
 ---
 
@@ -884,8 +873,6 @@ There are 4 slots. One slot holds all of the following.
 
 The undo history is not included.
 
-Slots saved with earlier versions can be read. Those saved with a version whose keys were A, B and C are read with TO turned into a difference and RELEASE into DECAY. ATTACK is gone. Slots saved with this version cannot be read by earlier versions of the firmware.
-
 Press **SAVE** or **GLO** to go to the slots page.
 
 | Action | Result |
@@ -1058,12 +1045,12 @@ They show in the header for about 1 second (`DELETE n?   OCT- AGAIN` stays until
 
 If the firmware crashes 2 times while starting, the FM-1 starts in **SAFE MODE**.
 
-- USB works, so you can install again with `./install.sh --no-build`. The screen says `REINSTALL FROM THE WEB INSTALLER`, but Lumagraft has no installer for the browser.
+- USB works, so you can install again. The screen says `REINSTALL FROM THE WEB INSTALLER`: use the [install page](https://hacha.github.io/lumagraft/install/), as in 2. Install. If you build from the source, `./install.sh --no-build` works too.
 - Press **PLAY** to try starting once more.
 
-If it does not even reach SAFE MODE, you can write the factory firmware back (macOS, Linux).
+If it does not even reach SAFE MODE, you can write the stock firmware (M-VAVE's own) back (macOS, Linux). This needs a copy of the source with its submodules (2. Install).
 
-1. Run the command below in the repository folder. It downloads what it needs and the M-VAVE factory firmware. On the way, it asks for the password of your computer.
+1. Run the command below in the repository folder. It downloads what it needs and the M-VAVE stock firmware. On the way, it asks for the password of your computer.
 2. When it says it is waiting, connect the FM-1 and turn it on while holding **REC**. This puts the chip into its own update mode.
 3. Follow the instructions on the screen. Before writing, the current contents are saved to the computer.
 
@@ -1071,4 +1058,14 @@ If it does not even reach SAFE MODE, you can write the factory firmware back (ma
 base/bsp/tools/fm1_rescue.sh
 ```
 
-You can use the same steps to return a working FM-1 to the factory firmware. These steps have not yet been checked on an FM-1 with Lumagraft installed.
+These steps have not yet been checked on an FM-1 with Lumagraft installed. If the FM-1 runs, or is in SAFE MODE, use the steps below instead.
+
+### Going back to the stock firmware
+
+While the FM-1 runs, or is in SAFE MODE, you can do this from the install page.
+
+1. Download M-VAVE's `FM-1.fwsc` from [www.m-vave.com/download](https://www.m-vave.com/download).
+2. Open the [install page](https://hacha.github.io/lumagraft/install/) in Chrome or Edge. Under **Back to the stock firmware**, choose that file.
+3. Connect the FM-1 by USB and press **Install the stock firmware**. Confirm, as in 2. Install.
+
+What Lumagraft saved may be lost. This has not been tried yet on an FM-1 with Lumagraft.

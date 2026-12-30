@@ -7,6 +7,8 @@
   "tagline": "A video synthesizer you play live on the FM-1",
   "description": "Lumagraft is a video synthesizer for the M-VAVE FM-1, influenced by hydra. You build a picture live from a chain of small nodes and play it with the knobs and keys. It goes to a computer as a USB camera.",
   "tags": ["experimental"],
+  "install": "https://hacha.github.io/lumagraft/install/",
+  "site": "https://hacha.github.io/lumagraft/",
   "source": "https://github.com/hacha/lumagraft",
   "screenshot": "app/docs/img/screen-playing.png",
   "hardware": {

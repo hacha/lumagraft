@@ -1,0 +1,10 @@
+{
+  "what": "A video synthesizer: no sound, only pictures. You build a picture live from a chain of small nodes, strongly influenced by hydra, and play it with the knobs, lists of steps, LFOs, trigger keys and effects. The picture goes to a computer as a USB camera.",
+  "author": "hacha",
+  "kinds": ["other"],
+  "play": "https://hacha.github.io/lumagraft/emu/",
+  "cheat": "https://hacha.github.io/lumagraft/manual/",
+  "image": "app/docs/img/screen-playing.png",
+  "color": "#ffb340",
+  "sounds": "none – it makes no sound"
+}

@@ -1,0 +1,109 @@
+/* SPDX-License-Identifier: GPL-3.0-only
+ * Copyright (C) 2026 hacha
+ * Lumagraft's site, as its screen: black, the amber of what is chosen, the light blue of a button's name, a band as the
+ * first picture's waves, amber to blue. Put last in every page's <head> by app/site/theme.py, over fm1-base's paper
+ * (whatever the system's light or dark). */
+:root, :root:not([data-theme="light"]), :root[data-theme="dark"], :root[data-theme="light"] {
+  --lg-ground: #08090d; --lg-sheet: #14171f; --lg-rule: #2b303c; --lg-ink: #e8eaf0; --lg-muted: #a2a8b6;
+  --lg-violet: #b084ff; --lg-blue: #5ac8ff; --lg-amber: #ffb340; --lg-sand: #ffcf86;
+  --lg-blue-t: rgba(90, 200, 255, .13); --lg-on-blue: #03131d;
+  --lg-band: linear-gradient(90deg, #ffb340, #ffe3b3 30%, #8fd8ff 62%, #3d8be0);
+  /* the manual and the front page */
+  --paper: var(--lg-ground) !important; --sheet: var(--lg-sheet) !important; --rule: var(--lg-rule) !important;
+  --ink: var(--lg-ink) !important; --muted: var(--lg-muted) !important;
+  --hot: var(--lg-blue) !important; --hot-t: var(--lg-blue-t) !important; --hot-ink: var(--lg-blue) !important;
+  --cool: var(--lg-amber) !important; --cool-t: var(--lg-sheet) !important;
+  /* the installer */
+  --bg: var(--lg-ground) !important; --fg: var(--lg-ink) !important; --dim: var(--lg-muted) !important;
+  --accent: var(--lg-blue) !important; --on-accent: var(--lg-on-blue) !important; --focus: var(--lg-amber) !important;
+  --bad: #ff7d6b !important;
+  /* the emulator */
+  --ground: var(--lg-ground) !important; --card: var(--lg-sheet) !important; --teal: var(--lg-blue) !important;
+  color-scheme: dark !important;
+}
+html { background: var(--lg-ground); }
+body { font-family: "IBM Plex Sans", "Noto Sans JP", "Helvetica Neue", Arial, sans-serif; }
+:lang(ja) body, body:lang(ja) { font-family: "IBM Plex Sans", "Noto Sans JP", "Hiragino Sans", sans-serif; line-height: 1.8; }
+h1, h2, h3, .site .home, th { font-family: "Barlow Semi Condensed", "Noto Sans JP", "Helvetica Neue", Arial, sans-serif; }
+h2 .num { font-family: "Barlow Semi Condensed", ui-monospace, monospace; }
+
+/* the width follows the window; the contents beside the text when there is room */
+main, .page > .site { max-width: 60rem; }
+/* the text: a little larger on a wider window, but a line no longer than the eye takes in one sweep (about 80
+   letters, 38 Japanese characters); pictures and tables keep the column's whole width. Short paragraphs, air
+   between them. */
+main { font-size: clamp(1rem, .86rem + .32vw, 1.18rem); }
+p, li { max-width: 40em; }
+:lang(ja) p, :lang(ja) li { max-width: 38em; }
+main p { margin: 0 0 1.15em; }
+main li { margin: .55em 0; }
+main li > p { margin: 0 0 .55em; }
+main li > p:last-child { margin-bottom: 0; }
+main li > ul, main li > ol { margin: .4em 0 .2em; }
+.page { max-width: 72rem; margin: 0 auto; }
+
+/* the band: the title, the rules, the header's line; the first words larger */
+main > p.lede { font-size: 1.14em; line-height: 1.7; color: #fff; max-width: 38em; }
+:lang(ja) main > p.lede { font-size: 1.07em; line-height: 1.9; max-width: 36em; }
+h1 { background: var(--lg-band); -webkit-background-clip: text; background-clip: text; color: transparent;
+     font-size: clamp(2.2rem, 5vw, 3.2rem); letter-spacing: .04em; width: fit-content; }   /* (the whole band in it) */
+.site { border-bottom: 2px solid transparent !important; border-image: var(--lg-band) 1; }
+.site .home { letter-spacing: .1em; text-transform: uppercase; }
+h2 { border-top: 1px solid var(--lg-rule) !important; position: relative; letter-spacing: .03em; }
+h2::before { content: ""; position: absolute; left: 0; top: -1px; width: 4.5rem; height: 2px; background: var(--lg-band); }
+h2 .num { color: var(--lg-amber); margin-right: .55em; }
+main > h2 { font-size: clamp(1.5rem, 2.6vw, 1.9rem); margin-top: 3.2rem; padding-top: 1.1rem; }
+main > h3 { font-size: 1.2rem; margin-top: 2.2rem; }
+h3 { color: var(--lg-blue); letter-spacing: .03em; }
+h4 { color: var(--lg-amber); letter-spacing: .03em; margin: 1.6rem 0 .4rem; }
+li::marker { color: var(--lg-violet); }
+strong { color: #fff; }
+em { color: var(--lg-amber); font-style: normal; font-weight: 600; }
+a { color: var(--lg-ink); text-decoration-color: var(--lg-blue); }
+main a, header nav a { color: var(--lg-blue); }
+a:hover { background: var(--lg-blue-t); }
+.site nav a[aria-current] { color: var(--lg-amber); }
+.site nav a[hreflang] { border: 1px solid var(--lg-rule); border-radius: 3px; padding: 0 .45em; text-decoration: none; }
+.site nav a[hreflang]:hover { border-color: var(--lg-blue); }
+code { color: var(--lg-sand); background: var(--lg-sheet); }
+th { color: var(--lg-muted); border-bottom: 1px solid var(--lg-violet) !important; letter-spacing: .08em; }
+td:first-child { color: #fff; font-weight: 600; }
+tbody tr:hover td { background: rgba(255, 255, 255, .03); }
+
+/* the screen as it shows on the FM-1: its pixels, a thin frame */
+figure.shot img { width: 480px; image-rendering: pixelated; border-radius: 2px;
+                  box-shadow: 0 0 0 1px var(--lg-rule), 0 0 28px rgba(255, 179, 64, .12); }
+figcaption { max-width: 480px; color: var(--lg-muted); }
+.figs { gap: 24px; }
+img { max-width: 100%; height: auto; }
+
+/* the contents: in the text on a narrow window, beside it on a wide one */
+nav.contents { background: var(--lg-sheet); border-radius: 6px; padding: .2rem 1.2rem .4rem; margin: 1rem 0 0; }
+nav.contents h2 { border: 0 !important; margin-top: .8rem; padding-top: 0; font-size: 1rem; color: var(--lg-muted); }
+nav.contents h2::before { display: none; }
+nav.contents li::marker { color: var(--lg-amber); }
+nav.contents a { text-decoration: none; color: var(--lg-ink); }
+nav.contents a:hover { color: var(--lg-blue); }
+aside.toc { display: none; }
+@media (min-width: 1180px) {
+  .page.has-toc { display: grid; grid-template-columns: 14rem minmax(0, 1fr); column-gap: 3rem; }
+  .page.has-toc > .site { grid-column: 1 / -1; max-width: none; width: 100%; }
+  .page.has-toc > main { grid-column: 2; margin: 0; }
+  .page.has-toc main nav.contents { display: none; }
+  aside.toc { display: block; grid-column: 1; grid-row: 2; position: sticky; top: 1.5rem; align-self: start;
+              max-height: calc(100vh - 3rem); overflow-y: auto; font-size: .9rem; }
+  aside.toc h2 { font-size: .8rem; letter-spacing: .14em; text-transform: uppercase; color: var(--lg-muted); margin: 0 0 .6rem; }
+  aside.toc ol { list-style: none; padding: 0; margin: 0; border-left: 1px solid var(--lg-rule); }
+  aside.toc li { margin: 0; }
+  aside.toc a { display: block; padding: .28rem 0 .28rem .9rem; margin-left: -1px; border-left: 2px solid transparent;
+                color: var(--lg-muted); text-decoration: none; line-height: 1.35; }
+  aside.toc a:hover { color: var(--lg-ink); background: none; }
+  aside.toc a.here { color: var(--lg-ink); border-left-color: var(--lg-blue); }
+  aside.toc .n { color: var(--lg-amber); font-family: "Barlow Semi Condensed", monospace; margin-right: .5em; }
+}
+
+/* the emulator's own colours */
+.start button { background: var(--lg-blue) !important; color: var(--lg-on-blue) !important; }
+.held .btnface, .held .keyface { stroke: var(--lg-blue) !important; }
+.latched .btnface, .latched .keyface { stroke: var(--lg-violet) !important; }
+.hit:focus-visible { outline-color: var(--lg-amber) !important; box-shadow: 0 0 0 6px var(--lg-ground) !important; }

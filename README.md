@@ -6,12 +6,24 @@ with the knobs and keys. The picture goes to a computer as a USB camera. Lumagra
 It is strongly influenced by [hydra](https://hydra.ojack.xyz), the live-coding video synth, and its nodes follow hydra's
 functions. See [Influences](#influences).
 
-It is a prototype, and the controls may still change.
+**Version 1.0.** You install it at your own risk.
 
 ![The FM-1 screen while playing: a kaleidoscope of blue and orange waves above the chain osc, kaleid, noi, mod and three knobs of kaleid](app/docs/img/screen-playing.png)
 
 - [Manual](app/docs/MANUAL.md)
 - [日本語マニュアル](app/docs/MANUAL.ja.md) (Japanese manual)
+
+## Get it
+
+- The web page, with the manual and an emulator to try it in the browser (no FM-1 needed):
+  https://hacha.github.io/lumagraft/
+- Install: connect the FM-1 by USB, open the install page, https://hacha.github.io/lumagraft/install/, in Chrome or
+  Edge, press Install and allow MIDI when the browser asks. It writes the package for you.
+- Download: the package (`lumagraft-X.Y.fwsc`) is on [GitHub Releases](https://github.com/hacha/lumagraft/releases).
+  It is built there from this source, and signed with build provenance so that you can check it. To install it from
+  the command line, in a clone with its submodules, run `python3 base/tools/fm1_install.py lumagraft-X.Y.fwsc` (needs
+  Python with mido and python-rtmidi).
+- To build it yourself, see [Build and install](#build-and-install).
 
 ## What it can do
 
@@ -86,11 +98,14 @@ fast: a fast SEQ list, a SQUARE or RANDOM LFO, fast trigger keys, or `inv` in fe
 there. A save in Lumagraft can overwrite it, and the other firmware can overwrite your slots. Lumagraft cannot back up
 its slots yet.
 
-**Your own risk.** You install Lumagraft at your own risk. To go back to the stock firmware, see
-"15. Troubleshooting" in the [manual](app/docs/MANUAL.md). This has not been tried yet on an FM-1 with
-Lumagraft.
+**Your own risk.** You install Lumagraft at your own risk. To go back to the stock firmware, use "Back to the stock
+firmware" on the install page, with the file you download from M-VAVE. This has not been tried yet on an FM-1 with
+Lumagraft. The last resort is a rescue script; it has not been tried with Lumagraft either. See
+"15. Troubleshooting" in the [manual](app/docs/MANUAL.md).
 
 ## Build and install
+
+This is for building from the source. `./install.sh` builds, then installs over USB.
 
 To build for the FM-1 you need:
 
@@ -115,18 +130,19 @@ git submodule update --init --recursive
 ./build.sh                            # device package (JieLi toolchain + AC79 SDK)
 ./install.sh                          # build it and install it on an FM-1 over USB (--no-build: the last build)
 ./install.sh --info                   # the connected FM-1's identity only
+./site.sh --preview                   # the site's front pages and manuals, in app/build/site
 ```
 
 ## Licence and credits
 
-Lumagraft is GPL-3.0-only (see [LICENSE](LICENSE)).
+Lumagraft is GPL-3.0-only (see [LICENSE](LICENSE)). [LICENSING.md](LICENSING.md) says what is under which licence.
 
 - It is built on [fm1-base](https://github.com/charlesvestal/fm1-base) (MPL-2.0) and felucca-bsp, which come from
   Felucca by Leo Kuroshita (Hügelton Instruments).
 - Its nodes follow the functions of [hydra](https://github.com/hydra-synth/hydra) by Olivia Jack and its contributors, and
   of the fork [hacha/hydra-synth](https://github.com/hacha/hydra-synth). Their code is not used here.
-- It started from fm1-base's template by Charles Vestal. Files taken from that template keep their MPL-2.0 notices.
-- The JPEG encoder (`app/engine/vjpeg.c`) and the USB camera are from
+- It started from fm1-base's template by Charles Vestal.
+- The JPEG encoder and the USB camera are from
   [Synthesthetic](https://github.com/michaeljsmalley/synthesthetic) (GPL-3.0-only).
 
 M-VAVE and FM-1 are trademarks of their owners. Lumagraft is not affiliated with M-VAVE.

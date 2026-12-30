@@ -10,7 +10,7 @@ follow hydra's functions. The names on the screen follow the fork
 
 ![The FM-1 screen while playing: a kaleidoscope of blue and orange waves above the chain osc, kaleid, noi, mod and three knobs of kaleid](manual/img/screen-playing.png "Lumagraft on the FM-1's screen")
 
-This is version {{VERSION}}. It is a prototype, and the controls may still change. You install it at your own risk.
+This is version {{VERSION}}. You install it at your own risk.
 
 > **Flashing light:** Lumagraft can make pictures that flash fast. This can affect people with photosensitive
 > epilepsy. Warn your audience and use it with care. This applies in the browser too.
@@ -37,8 +37,8 @@ This is version {{VERSION}}. It is a prototype, and the controls may still chang
 **Slots share flash memory.** Another firmware may keep data where Lumagraft keeps its slots. Saving in one can
 overwrite the other's data. Lumagraft cannot back up its slots yet. See [Slots](manual/#s14) in the manual.
 
-**Going back to the stock firmware** is described under [Troubleshooting](manual/#s15) in the manual. It has not been
-tried yet on an FM-1 with Lumagraft.
+**Going back to the stock firmware:** the [installer](install/) puts it back on, from the file you download from
+M-VAVE. It has not been tried yet on an FM-1 with Lumagraft. See [Troubleshooting](manual/#s15) in the manual.
 
 ## Credits
 
