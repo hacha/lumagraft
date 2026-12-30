@@ -1,0 +1,429 @@
+# SEQ after a node's last knob: the node itself, on or off at each step. jN: that list's length, zNSS: on at step SS, iN: the
+# node is in the picture now
+wait 300
+expect n 3
+# a source has none: the knobs end at its last one
+tap SEQ
+turn ALGO 9
+expect target 2
+tap SEQ
+# mod: one knob, then the node (a kaleid after the branch, to try it on)
+turn SELECT 9
+tapkey b1
+tapkey w5
+expect n 4
+expect t3 21
+tap SEQ
+expect target 0
+turn ALGO 9
+expect target 4
+turn ALGO -1
+expect target 2
+turn ALGO 1
+expect j3 0
+expect i3 1
+expect undos 1
+# a key past the end: on there, off up to it
+tapkey w3
+expect j3 4
+expect z301 0
+expect z302 0
+expect z303 0
+expect z304 1
+expect undos 2
+expect g3 4
+# in the list: the other way, and no step of undo's
+tapkey w0
+expect z301 1
+tapkey w0
+expect z301 0
+tapkey w1
+expect z302 1
+expect j3 4
+expect undos 2
+# on where the list says, a step a beat; the step it is at has the bright light, on or off
+beat 0.5
+wait 40
+expect i3 0
+expect keylit 0
+expect keylights 8
+beat 1.5
+wait 40
+expect i3 1
+expect keylit 1
+beat 2.5
+wait 40
+expect i3 0
+expect keylit 2
+beat 3.5
+wait 40
+expect i3 1
+beat 4.5
+wait 40
+expect i3 0
+beat 5.5
+wait 40
+expect i3 1
+# the line through a node, OFF and ARP's light are ARP's and the keys', not the steps'
+expect c3 -1
+beat 0.5
+wait 40
+expect c3 -1
+expect stale 0
+# K1 fast, K4 offset; nothing between on and off: K2 and K3 are none, and a held key is no knob's step
+expect patchkeep 0
+turn K2 5
+turn K3 5
+expect patchchanged 0
+key w1 down
+expect z302 0
+turn K2 5
+expect l31 0
+key w1 up
+tapkey w1
+expect z302 1
+expect patchchanged 0
+turn K1 2
+beat 0.75
+wait 40
+expect i3 1
+expect keylit 1
+beat 1.25
+wait 40
+expect i3 0
+expect keylit 2
+turn K1 -2
+beat 0.5
+wait 40
+expect i3 0
+turn K4 60
+beat 0.5
+wait 40
+expect i3 1
+expect keylit 1
+beat 0.25
+wait 10
+expect i3 0
+turn K4 -90
+beat 0.5
+wait 40
+expect i3 0
+# as drawn: off by a step is off by ARP, on by a step is on without a list (the chain stands still: no speed)
+tap HOME
+turn SELECT -9
+spin K2 -50
+expect v01 0
+turn SELECT 1
+spin K2 -100
+expect v11 0
+turn SELECT 2
+expect focus 3
+wait 1500
+beat 0.5
+wait 40
+expect i3 0
+expect outkeep 0
+beat 1.5
+wait 40
+expect i3 1
+expect outchanged 1
+beat 0.5
+wait 40
+expect outchanged 0
+beat 1.5
+tap ARP
+wait 40
+expect i3 0
+expect outchanged 0
+# off by ARP: off throughout; on again: the list again. Held: as long as it is held
+expect c3 3
+beat 3.5
+wait 40
+expect i3 0
+tap ARP
+beat 3.5
+wait 40
+expect i3 1
+expect outkeep 0
+press ARP
+wait 40
+expect i3 0
+beat 1.5
+wait 600
+beat 1.5
+wait 40
+expect i3 0
+release ARP
+beat 1.5
+wait 40
+expect i3 1
+expect outchanged 0
+beat 0.5
+wait 40
+expect i3 0
+# its length: OCT+ one as the last one, OCT- the last one away; undo has it back, on or off as it was
+tap SEQ
+expect target 0
+turn ALGO 9
+expect target 4
+tap OCT+
+expect j3 5
+expect z305 1
+tapkey w4
+expect z305 0
+tap OCT+
+expect z306 0
+tap OCT-
+tap OCT-
+tap OCT-
+tap OCT-
+tap OCT-
+tap OCT-
+expect j3 0
+expect i3 1
+expect g3 0
+tap OCT-
+expect j3 0
+expect n 4
+press EDIT
+tap OCT-
+tap OCT-
+tap OCT-
+tap OCT-
+release EDIT
+expect j3 4
+expect z301 0
+expect z302 1
+expect z303 0
+expect z304 1
+expect target 4
+press EDIT
+tap OCT+
+release EDIT
+expect j3 3
+press EDIT
+tap OCT-
+release EDIT
+expect j3 4
+expect z304 1
+# from the home screen too: the step before (a knob's list) shows its knob, then the node's
+turn ALGO -1
+expect target 2
+tapkey w2
+expect l32 3
+turn ALGO 1
+tapkey w7
+expect j3 8
+expect z307 0
+expect z308 1
+press EDIT
+tap OCT-
+expect j3 4
+expect target 4
+tap OCT-
+expect target 2
+expect l32 0
+release EDIT
+# the first step by OCT+: on, as without one
+turn ALGO 9
+tap OCT-
+tap OCT-
+tap OCT-
+tap OCT-
+expect j3 0
+tap OCT+
+expect j3 1
+expect z301 1
+expect i3 1
+# sixteen at most
+tapkey w15
+expect j3 16
+tap OCT+
+expect j3 16
+expect z316 1
+expect z315 0
+expect slips 0
+expect idle 0
+expect fine 1
+# with a key of its own (ENV): there only while the key is held, and then as the list says. The page stays about the node
+tapkey w14
+expect z315 1
+tap ENV
+expect face 7
+expect target 4
+key b0 down
+wait 40
+expect y3 1
+beat 0.5
+wait 40
+expect i3 1
+beat 1.5
+wait 40
+expect i3 0
+beat 14.5
+wait 40
+expect i3 1
+key b0 up
+beat 14.5
+wait 40
+expect i3 0
+expect c3 3
+# TO OFF: the other way round
+turn K4 -1
+expect o3 0
+beat 14.5
+wait 40
+expect i3 1
+beat 1.5
+wait 40
+expect i3 0
+tap SEQ
+expect face 2
+expect target 4
+tap ENV
+tap OCT-
+expect y3 0
+expect j3 16
+beat 0.5
+wait 40
+expect i3 1
+# the LFO page is about a knob, and SEQ after it
+tap LFO
+expect target 2
+tap SEQ
+expect target 2
+tap HOME
+# with a key on a knob as well, and lists on knobs: all of it kept in a slot, and there after a start
+turn K3 -1
+tap ENV
+tapkey b1
+expect k32 2
+tap SEQ
+tapkey w1
+expect l32 2
+turn ALGO 1
+expect target 4
+turn K1 1
+turn K4 7
+expect patchkeep 0
+tap SAVE
+tap SAVE
+wait 100
+expect slots 1
+tap OCT-
+tapkey w0
+turn K1 1
+expect patchchanged 1
+tap GLO
+tap OCT+
+wait 50
+expect patchchanged 0
+expect j3 16
+expect z301 1
+expect z302 0
+expect z315 1
+expect z316 1
+expect k32 2
+expect l32 2
+expect undos 0
+expect fine 1
+reboot
+wait 2500
+expect patchchanged 0
+expect j3 16
+expect z316 1
+# a list and no key at all, in a slot
+turn SELECT 9
+turn SELECT -1
+tap ENV
+turn ALGO 2
+tap OCT-
+expect k32 0
+tap SEQ
+turn ALGO 9
+expect patchkeep 0
+tap SAVE
+tap SAVE
+wait 100
+tap OCT-
+tap GLO
+tap OCT+
+wait 50
+expect patchchanged 0
+expect j3 16
+expect k32 0
+# NEW, and another kind in its place: nodes without one
+tap GLO
+turn ALGO 9
+tap OCT+
+wait 50
+expect j2 0
+turn SELECT 9
+tapkey b1
+tapkey w5
+expect j3 0
+tap SEQ
+turn ALGO 9
+tapkey w1
+expect j3 2
+tap HOME
+turn ALGO 1
+tap OCT+
+expect t3 22
+expect j3 0
+press EDIT
+tap OCT-
+release EDIT
+expect t3 21
+expect j3 2
+# REVERSE and RUSH take the list along, and the page is right all the while
+tap FX
+key b4 down
+wait 400
+expect stale 0
+key b4 up
+key b5 down
+wait 400
+key b5 up
+tap FX
+wait 300
+# four knobs: the names one place on, with on/off
+turn SELECT 9
+tapkey b1
+tapkey w3
+tap SEQ
+turn ALGO 3
+wait 60
+expect target 3
+turn ALGO 1
+wait 60
+expect target 4
+tapkey w1
+wait 60
+expect stale 0
+# a node that takes a branch goes with all of it
+tap HOME
+turn SELECT 9
+tapkey b3
+tapkey w1
+expect n 8
+expect t7 49
+turn SELECT 9
+turn SELECT -1
+tap SEQ
+turn ALGO 9
+tapkey w1
+wait 300
+beat 0.5
+wait 40
+expect i7 0
+expect outkeep 0
+beat 1.5
+wait 40
+expect i7 1
+expect outchanged 1
+expect stale 0
+expect slips 0
+expect idle 0
+expect fails 0
+expect fine 1
