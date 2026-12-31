@@ -5,6 +5,7 @@
   "play": "https://hacha.github.io/lumagraft/emu/",
   "cheat": "https://hacha.github.io/lumagraft/manual/",
   "image": "app/docs/img/screen-playing.png",
+  "video": "https://www.youtube.com/watch?v=UrxZkNssw50",
   "color": "#ffb340",
   "sounds": "none – it makes no sound",
   "verify": "hub-13818a07"
