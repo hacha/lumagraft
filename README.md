@@ -6,7 +6,7 @@ with the knobs and keys. The picture goes to a computer as a USB camera. Lumagra
 It is strongly influenced by [hydra](https://hydra.ojack.xyz), the live-coding video synth, and its nodes follow hydra's
 functions. See [Influences](#influences).
 
-**Version 1.0.** You install it at your own risk.
+**Version 1.0.1.** You install it at your own risk.
 
 ![The FM-1 screen while playing: a kaleidoscope of blue and orange waves above the chain osc, kaleid, noi, mod and three knobs of kaleid](app/docs/img/screen-playing.png)
 
