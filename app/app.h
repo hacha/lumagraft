@@ -64,8 +64,10 @@ int app_expect(const char *what, int *got);
  * goes behind it), `splash 0|1` (1: the start's wordmark, now and at every start from here on; not at all without),
  * `figures 13400602 1033 300` (the load and the rates shown, from here on: the first core's draw, JPEG, screen, wait; the
  * second's two, 0 off; both rates in tenths),
- * `beat 24575.9` (the beat, now), `cam 0|1` (an app has the camera open or not), `through 1` (a picture goes the effects' way out without any too: it must
- * come out the same), `bench` (each node's time, to the console), `jpeg PATH` and `ppm PATH`
+ * `beat 24575.9` (the beat, now), `cam 0|1` (an app has the camera open or not),
+ * `hold MS` (the main loop does nothing for that long, as while the flash is written; MIDI that comes meanwhile is
+ * taken after it), `through 1` (a picture goes the effects' way out without any too: it must come out the same),
+ * `bench` (each node's time, to the console), `jpeg PATH` and `ppm PATH`
  * (the picture sent out, as the camera gets it and as it is) */
 #define APP_HOST_CMD
 int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, const char *d);

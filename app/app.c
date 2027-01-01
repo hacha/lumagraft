@@ -582,7 +582,9 @@ static struct {
     uint8_t port;                            /* from there: another port's are left out meanwhile */
     uint8_t start;                           /* a start came from that port + 1, its first one not yet */
     uint8_t snap;                            /* the beat has just been put at 0: the next picture takes it as it is */
-    uint8_t n, bad;                          /* how many the line goes through, up to CK_N; how many in a row were off it */
+    uint8_t n;                               /* how many the line goes through, up to CK_N */
+    int32_t bad;                             /* how many in a row were off it; below 0: so many more may be (held up) */
+    uint32_t held;                           /* the longest the flash's writing took, in ms (the console's: read, it is 0) */
     uint32_t pos;                            /* the last one's number: 24 times its beat */
     uint32_t at, came;                       /* when it was due, when it came, in ticks */
     float per;                               /* ticks between two, by the line */
@@ -645,7 +647,7 @@ static int ck_line(uint32_t t)               /* one that came at t: the line; 1 
         ck.at += (uint32_t)(ck.per + 0.5f);
         e = (float)(int32_t)(t - ck.at);
         if (ck.n > 6u && (e < 0.0f ? -e : e) > 0.5f * ck.per) {
-            if (++ck.bad < 24u)
+            if (++ck.bad < 24)
                 return 0;
             ck.at = t;
             ck.n = 0;
@@ -724,6 +726,10 @@ static uint32_t ck_poll(void)                /* what came in by MIDI: -> 1 the t
             ck.snap = 1;
         }
         ck.start = 0;
+        if (ck.n < 3u && (float)(t - ck.came) < 0.5f * CK_GAP(4000.0f))   /* (the first ones all at once: a computer
+                                              * that had sent nothing for a while held them back (a Mac: 7, for a
+                                              * seventh of a second). The line from the last of them on) */
+            ck.n = 0;
         ck.came = t;
         ck.ms = plat_ms();
         if (ck_line(t) && ck_show())
@@ -2505,6 +2511,8 @@ static struct {
     uint32_t shot, mixed;                    /* the picture whose first band went; bands of another one after it (or
                                               * with other effects) */
     uint32_t shot_fx;
+    uint8_t hold_on;                         /* `hold MS`: since when, until when */
+    uint32_t hold_from, hold_until;
 } sim;
 static void sim_sent(void)
 {
@@ -4217,7 +4225,7 @@ static void scr_second(void)                 /* once a second: the rates, the lo
     *p = 0;
     out_line(t);
     if (ck.on) {                             /* the MIDI clock: its count, its tempo in 1/1000 BPM; the beat by it, and ours,
-                                              * in 1/1000 */
+                                              * in 1/1000; the longest the flash's writing held it up */
         p = t;
         put_str(&p, "CLOCK ");
         put_uint(&p, ck.pos);
@@ -4227,6 +4235,9 @@ static void scr_second(void)                 /* once a second: the rates, the lo
         put_uint(&p, (uint32_t)(int32_t)(beat_wrap(ck_beat(ck_now())) * 1000.0f));
         put_str(&p, " ours ");
         put_uint(&p, (uint32_t)(int32_t)(beat_now() * 1000.0f));
+        put_str(&p, " held ");
+        put_uint(&p, ck.held);
+        ck.held = 0;
         *p = 0;
         out_line(t);
     }
@@ -5249,6 +5260,7 @@ void app_init(void)
     intro.armed = 1;
 #ifdef PLAT_HOST
     intro.armed = sim.intro;                 /* (`splash 1`) */
+    sim.hold_on = 0;
 #endif
 }
 
@@ -5286,10 +5298,31 @@ static void clock_in(void)                   /* the MIDI clock, and what shows i
         scr.ui_dirty |= UI_HEAD | (ui.tempo ? UI_KNOBS : 0u);
 }
 
+static void ck_held(uint32_t from)           /* the flash was written from then (plat_ms) till now: the computer held
+                                              * its clocks back too, and they come only now, all at once: not lost,
+                                              * and so many more may be off the line. (Take what has come before the
+                                              * writing: one on time, taken after it, would end that allowance) */
+{
+    uint32_t now = plat_ms();
+    ck.ms = now;
+    if (now - from > ck.held)
+        ck.held = now - from;
+    if (ck.on)
+        ck.bad -= (int32_t)((float)(now - from) * (1000.0f * (float)PLAT_TICKS_PER_US) / ck.gap);
+}
+
 static void run(void)                        /* every pass of the main loop: the input, the screen; a picture every
                                               * 1/30 s */
 {
     uint32_t t0, now3;
+#ifdef PLAT_HOST
+    if (sim.hold_on) {                       /* `hold MS`: nothing meanwhile, as while the flash is written */
+        if ((int32_t)(plat_ms() - sim.hold_until) < 0)
+            return;
+        sim.hold_on = 0;
+        ck_held(sim.hold_from);
+    }
+#endif
     clock_in();
     input();
 #ifdef PLAT_HOST
@@ -5307,19 +5340,23 @@ static void run(void)                        /* every pass of the main loop: the
     }
     if (show.keep && !scr.left && lcd_free()) {
         show.keep = 0;
+        clock_in();
+        t0 = plat_ms();
         journal_add(SHOW_MARK | show.on, 1);
-        ck.ms = plat_ms();
+        ck_held(t0);
     }
     if (sl.job && !scr.left && lcd_free()) { /* (a picture half sent would stand there all the while) */
         uint32_t job = sl.job;
         sl.job = JOB_NONE;
+        clock_in();
+        t0 = plat_ms();
         if (job == JOB_SAVE)
             slots_save((uint8_t *)band_px);
         else if (job == JOB_DELETE)
             slots_delete();
         else if (sl.slot >= 0)
             journal_add((uint32_t)sl.slot, 1);
-        ck.ms = plat_ms();                   /* (the clocks the computer held back meanwhile come only now: not lost) */
+        ck_held(t0);
     }
     now3 = plat_ms() * 3u;                   /* (thirds of a millisecond: 100 a picture) */
     if (now3 - pic_t3 >= 100u) {
@@ -5394,7 +5431,11 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
         sim.lcd_ms = (uint32_t)atoi(a);
     else if (!strcmp(cmd, "cam"))
         sim.nocam = !atoi(a);
-    else if (!strcmp(cmd, "through"))
+    else if (!strcmp(cmd, "hold")) {
+        sim.hold_on = 1;
+        sim.hold_from = plat_ms();
+        sim.hold_until = sim.hold_from + (uint32_t)atoi(a);
+    } else if (!strcmp(cmd, "through"))
         fx_through = atoi(a) != 0;
     else if (!strcmp(cmd, "figures")) {
         uint32_t i, v = (uint32_t)atoi(a);   /* the first core's four in one number, two digits each; the second's */
