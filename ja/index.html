@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LUMAGRAFT · FM-1 で弾くビデオシンセサイザー</title>
+<meta name="description" content="Lumagraft は、M-VAVE FM-1 をビデオシンセサイザーにするファームウェアです。小さなノードをつないだ鎖で映像をその場で組み立て、ノブと鍵盤で演奏します。">
+<style>
+/* paper and ink: warm white paper, ink-blue type, vermilion for what is played, mustard for asides; a shade of the
+   paper for code and callouts (CTL-1's; a firmware may restyle its site) */
+:root {
+  --paper: #fbf8f1; --sheet: #efe9dc; --rule: #ddd4c2; --ink: #1e2b5a; --muted: #5d6585;
+  --hot: #e5482e; --hot-t: #f8d3c9; --cool: #d9a21b; --cool-t: #f5e4b8;
+  --hot-ink: #c23a22;                                 /* the vermilion as text: 4.5:1 on the paper */
+  color-scheme: light;
+}
+body {
+  background: var(--paper); color: var(--ink); margin: 0;
+  font: 400 17px/1.6 "Helvetica Neue", Helvetica, Arial, sans-serif;
+  padding-inline: 16px; padding-block: 32px 64px;
+}
+main { max-width: 46rem; margin: 0 auto; }
+.page > .site { max-width: 46rem; margin-inline: auto; }
+main:focus { outline: none; }
+h1, h2, h3 { font-family: inherit; text-wrap: balance; line-height: 1.2; }
+h1 { font-size: 2.2rem; font-weight: 700; margin: 0 0 .4rem; letter-spacing: .02em; }
+h2 { font-size: 1.3rem; font-weight: 700; margin: 3rem 0 .8rem; padding-top: .8rem; border-top: 2px solid var(--ink); }
+h2 .num { color: var(--hot); margin-right: .5em; font-variant-numeric: tabular-nums; }
+h3 { font-size: 1.1rem; font-weight: 700; margin: 2rem 0 .5rem; }
+p, li { max-width: 65ch; }
+p { margin: 0 0 1rem; }
+ul, ol { padding-left: 1.3rem; margin: 0 0 1rem; }
+li { margin: .2rem 0; }
+li::marker { color: var(--hot); }
+strong { font-weight: 700; }
+a { color: var(--ink); text-decoration-color: var(--hot); text-decoration-thickness: 2px; text-underline-offset: 3px; }
+a:hover { background: var(--hot-t); }
+:focus-visible { outline: 3px solid var(--hot-ink); outline-offset: 2px; }
+.skip { position: absolute; left: 16px; top: -100px; background: var(--ink); color: var(--paper); padding: 8px 14px; border-radius: 0 0 6px 6px; z-index: 1; }
+.skip:focus { top: 0; }
+code, pre { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .86em; }
+code { background: var(--sheet); padding: .08em .35em; border-radius: 3px; }
+pre { background: var(--sheet); border-radius: 6px; padding: 14px 16px; overflow-x: auto; line-height: 1.45; margin: 0 0 1.2rem; }
+pre code { background: none; padding: 0; font-size: inherit; }
+hr { display: none; }
+.table { overflow-x: auto; margin: 0 0 1.3rem; }
+table { border-collapse: collapse; width: 100%; font-size: .95rem; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; vertical-align: top; padding: .45rem .7rem .45rem 0; border-bottom: 1px solid var(--rule); }
+th { font-weight: 700; text-transform: uppercase; letter-spacing: .06em; font-size: .78rem; color: var(--muted); border-bottom: 2px solid var(--ink); }
+td:first-child { white-space: nowrap; }
+.lede { margin-bottom: 1.6rem; }
+.status { background: var(--sheet); border-radius: 6px; padding: 12px 16px; }
+.status p { margin: 0; }
+.site { display: flex; flex-wrap: wrap; align-items: baseline; gap: .3rem 1.2rem; margin: 0 0 1.6rem; padding-bottom: .5rem; border-bottom: 2px solid var(--ink); }
+.site .home { font-size: 1.1rem; font-weight: 700; letter-spacing: .04em; color: var(--ink); text-decoration: none; }
+.site .home:hover { color: var(--hot-ink); background: none; }
+.site nav { margin-left: auto; display: flex; flex-wrap: wrap; gap: .2rem 1rem; font-size: .92rem; }
+.site nav a { color: var(--ink); text-underline-offset: 3px; }
+.site nav a[aria-current] { text-decoration: none; color: var(--hot-ink); }
+a.home { color: inherit; text-decoration: none; }
+a.home:hover { background: none; color: var(--hot-ink); }
+main > a.home { display: inline-block; font-size: .9rem; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 0 0 .4rem; }
+.callout { border-left: 4px solid var(--cool); background: var(--cool-t); padding: 10px 16px; margin: 0 0 1.2rem; max-width: 65ch; border-radius: 0 6px 6px 0; }
+.callout p { margin: 0; }
+details { background: var(--sheet); border-radius: 6px; padding: 0 16px; margin: 0 0 1.2rem; }
+details > summary { cursor: pointer; padding: 10px 0; }
+details[open] > summary { margin-bottom: .4rem; }
+details > :last-child { margin-bottom: 1rem; }
+.swatch { display: inline-block; width: .7em; height: .7em; margin-right: .4em; vertical-align: .02em; }
+nav.contents ol { columns: 2 14rem; column-gap: 2rem; padding-left: 1.3rem; }
+.figs { display: flex; flex-wrap: wrap; gap: 20px; margin: .4rem 0 1.6rem; }
+figure { margin: 0; flex: 0 1 auto; }
+figure img { display: block; max-width: 100%; height: auto; }
+figure.shot img { width: 300px; image-rendering: pixelated; border-radius: 4px; box-shadow: 0 0 0 1px var(--rule); }
+figure.wide { flex-basis: 100%; }
+figure.wide img { width: 100%; }
+figcaption { color: var(--muted); font-size: .88rem; margin-top: .4rem; max-width: 300px; }
+figure.wide figcaption { max-width: none; }
+nav.contents li { break-inside: avoid; }
+@media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+</style>
+<!-- lumagraft theme -->
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%230a0c12'/><path d='M16 3l13 13-13 13L3 16z' fill='%231d4f86'/><path d='M16 8l8 8-8 8-8-8z' fill='%235ac8ff'/><g transform='rotate(0 16 16)'><path d='M16 15C10 14 7 10 6 6c4 1 8 4 9 10z' fill='%23ffb340'/><path d='M15 15c-3-1-5-3-6-6 3 1 5 3 6 6z' fill='%23fff1d6'/></g><g transform='rotate(90 16 16)'><path d='M16 15C10 14 7 10 6 6c4 1 8 4 9 10z' fill='%23ffb340'/><path d='M15 15c-3-1-5-3-6-6 3 1 5 3 6 6z' fill='%23fff1d6'/></g><g transform='rotate(180 16 16)'><path d='M16 15C10 14 7 10 6 6c4 1 8 4 9 10z' fill='%23ffb340'/><path d='M15 15c-3-1-5-3-6-6 3 1 5 3 6 6z' fill='%23fff1d6'/></g><g transform='rotate(270 16 16)'><path d='M16 15C10 14 7 10 6 6c4 1 8 4 9 10z' fill='%23ffb340'/><path d='M15 15c-3-1-5-3-6-6 3 1 5 3 6 6z' fill='%23fff1d6'/></g></svg>">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="LUMAGRAFT">
+<meta property="og:title" content="LUMAGRAFT · FM-1 で弾くビデオシンセサイザー">
+<meta property="og:description" content="Lumagraft は、M-VAVE FM-1 をビデオシンセサイザーにするファームウェアです。小さなノードをつないだ鎖で映像をその場で組み立て、ノブと鍵盤で演奏します。">
+<meta property="og:url" content="https://hacha.github.io/lumagraft/ja/">
+<meta property="og:image" content="https://hacha.github.io/lumagraft/manual/img/screen-playing.png">
+<meta property="og:image:width" content="240">
+<meta property="og:image:height" content="240">
+<meta name="twitter:card" content="summary">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=IBM+Plex+Sans:wght@400;600&family=Noto+Sans+JP:wght@400;700&display=swap">
+<style>
+/* SPDX-License-Identifier: GPL-3.0-only
+ * Copyright (C) 2026 hacha
+ * Lumagraft's site, as its screen: black, the amber of what is chosen, the light blue of a button's name, a band as the
+ * first picture's waves, amber to blue. Put last in every page's <head> by app/site/theme.py, over fm1-base's paper
+ * (whatever the system's light or dark). */
+:root, :root:not([data-theme="light"]), :root[data-theme="dark"], :root[data-theme="light"] {
+  --lg-ground: #08090d; --lg-sheet: #14171f; --lg-rule: #2b303c; --lg-ink: #e8eaf0; --lg-muted: #a2a8b6;
+  --lg-violet: #b084ff; --lg-blue: #5ac8ff; --lg-amber: #ffb340; --lg-sand: #ffcf86;
+  --lg-blue-t: rgba(90, 200, 255, .13); --lg-on-blue: #03131d;
+  --lg-band: linear-gradient(90deg, #ffb340, #ffe3b3 30%, #8fd8ff 62%, #3d8be0);
+  /* the manual and the front page */
+  --paper: var(--lg-ground) !important; --sheet: var(--lg-sheet) !important; --rule: var(--lg-rule) !important;
+  --ink: var(--lg-ink) !important; --muted: var(--lg-muted) !important;
+  --hot: var(--lg-blue) !important; --hot-t: var(--lg-blue-t) !important; --hot-ink: var(--lg-blue) !important;
+  --cool: var(--lg-amber) !important; --cool-t: var(--lg-sheet) !important;
+  /* the installer */
+  --bg: var(--lg-ground) !important; --fg: var(--lg-ink) !important; --dim: var(--lg-muted) !important;
+  --accent: var(--lg-blue) !important; --on-accent: var(--lg-on-blue) !important; --focus: var(--lg-amber) !important;
+  --bad: #ff7d6b !important;
+  /* the emulator */
+  --ground: var(--lg-ground) !important; --card: var(--lg-sheet) !important; --teal: var(--lg-blue) !important;
+  color-scheme: dark !important;
+}
+html { background: var(--lg-ground); }
+body { font-family: "IBM Plex Sans", "Noto Sans JP", "Helvetica Neue", Arial, sans-serif; }
+:lang(ja) body, body:lang(ja) { font-family: "IBM Plex Sans", "Noto Sans JP", "Hiragino Sans", sans-serif; line-height: 1.8; }
+h1, h2, h3, .site .home, th { font-family: "Barlow Semi Condensed", "Noto Sans JP", "Helvetica Neue", Arial, sans-serif; }
+h2 .num { font-family: "Barlow Semi Condensed", ui-monospace, monospace; }
+
+/* the width follows the window; the contents beside the text when there is room */
+main, .page > .site { max-width: 60rem; }
+/* the text: a little larger on a wider window, but a line no longer than the eye takes in one sweep (about 80
+   letters, 38 Japanese characters); pictures and tables keep the column's whole width. Short paragraphs, air
+   between them. */
+main { font-size: clamp(1rem, .86rem + .32vw, 1.18rem); }
+p, li { max-width: 40em; }
+:lang(ja) p, :lang(ja) li { max-width: 38em; }
+main p { margin: 0 0 1.15em; }
+main li { margin: .55em 0; }
+main li > p { margin: 0 0 .55em; }
+main li > p:last-child { margin-bottom: 0; }
+main li > ul, main li > ol { margin: .4em 0 .2em; }
+.page { max-width: 72rem; margin: 0 auto; }
+
+/* the band: the title, the rules, the header's line; the first words larger */
+main > p.lede { font-size: 1.14em; line-height: 1.7; color: #fff; max-width: 38em; }
+:lang(ja) main > p.lede { font-size: 1.07em; line-height: 1.9; max-width: 36em; }
+h1 { background: var(--lg-band); -webkit-background-clip: text; background-clip: text; color: transparent;
+     font-size: clamp(2.2rem, 5vw, 3.2rem); letter-spacing: .04em; width: fit-content; }   /* (the whole band in it) */
+.site { border-bottom: 2px solid transparent !important; border-image: var(--lg-band) 1; }
+.site .home { letter-spacing: .1em; text-transform: uppercase; }
+h2 { border-top: 1px solid var(--lg-rule) !important; position: relative; letter-spacing: .03em; }
+h2::before { content: ""; position: absolute; left: 0; top: -1px; width: 4.5rem; height: 2px; background: var(--lg-band); }
+h2 .num { color: var(--lg-amber); margin-right: .55em; }
+main > h2 { font-size: clamp(1.5rem, 2.6vw, 1.9rem); margin-top: 3.2rem; padding-top: 1.1rem; }
+main > h3 { font-size: 1.2rem; margin-top: 2.2rem; }
+h3 { color: var(--lg-blue); letter-spacing: .03em; }
+h4 { color: var(--lg-amber); letter-spacing: .03em; margin: 1.6rem 0 .4rem; }
+li::marker { color: var(--lg-violet); }
+strong { color: #fff; }
+em { color: var(--lg-amber); font-style: normal; font-weight: 600; }
+a { color: var(--lg-ink); text-decoration-color: var(--lg-blue); }
+main a, header nav a { color: var(--lg-blue); }
+a:hover { background: var(--lg-blue-t); }
+.site nav a[aria-current] { color: var(--lg-amber); }
+.site nav a[hreflang] { border: 1px solid var(--lg-rule); border-radius: 3px; padding: 0 .45em; text-decoration: none; }
+.site nav a[hreflang]:hover { border-color: var(--lg-blue); }
+code { color: var(--lg-sand); background: var(--lg-sheet); }
+th { color: var(--lg-muted); border-bottom: 1px solid var(--lg-violet) !important; letter-spacing: .08em; }
+td:first-child { color: #fff; font-weight: 600; }
+tbody tr:hover td { background: rgba(255, 255, 255, .03); }
+
+/* the screen as it shows on the FM-1: its pixels, a thin frame */
+figure.shot img { width: 480px; image-rendering: pixelated; border-radius: 2px;
+                  box-shadow: 0 0 0 1px var(--lg-rule), 0 0 28px rgba(255, 179, 64, .12); }
+figcaption { max-width: 480px; color: var(--lg-muted); }
+.figs { gap: 24px; }
+img { max-width: 100%; height: auto; }
+
+/* the contents: in the text on a narrow window, beside it on a wide one */
+nav.contents { background: var(--lg-sheet); border-radius: 6px; padding: .2rem 1.2rem .4rem; margin: 1rem 0 0; }
+nav.contents h2 { border: 0 !important; margin-top: .8rem; padding-top: 0; font-size: 1rem; color: var(--lg-muted); }
+nav.contents h2::before { display: none; }
+nav.contents li::marker { color: var(--lg-amber); }
+nav.contents a { text-decoration: none; color: var(--lg-ink); }
+nav.contents a:hover { color: var(--lg-blue); }
+aside.toc { display: none; }
+@media (min-width: 1180px) {
+  .page.has-toc { display: grid; grid-template-columns: 14rem minmax(0, 1fr); column-gap: 3rem; }
+  .page.has-toc > .site { grid-column: 1 / -1; max-width: none; width: 100%; }
+  .page.has-toc > main { grid-column: 2; margin: 0; }
+  .page.has-toc main nav.contents { display: none; }
+  aside.toc { display: block; grid-column: 1; grid-row: 2; position: sticky; top: 1.5rem; align-self: start;
+              max-height: calc(100vh - 3rem); overflow-y: auto; font-size: .9rem; }
+  aside.toc h2 { font-size: .8rem; letter-spacing: .14em; text-transform: uppercase; color: var(--lg-muted); margin: 0 0 .6rem; }
+  aside.toc ol { list-style: none; padding: 0; margin: 0; border-left: 1px solid var(--lg-rule); }
+  aside.toc li { margin: 0; }
+  aside.toc a { display: block; padding: .28rem 0 .28rem .9rem; margin-left: -1px; border-left: 2px solid transparent;
+                color: var(--lg-muted); text-decoration: none; line-height: 1.35; }
+  aside.toc a:hover { color: var(--lg-ink); background: none; }
+  aside.toc a.here { color: var(--lg-ink); border-left-color: var(--lg-blue); }
+  aside.toc .n { color: var(--lg-amber); font-family: "Barlow Semi Condensed", monospace; margin-right: .5em; }
+}
+
+/* the emulator's own colours */
+.start button { background: var(--lg-blue) !important; color: var(--lg-on-blue) !important; }
+.held .btnface, .held .keyface { stroke: var(--lg-blue) !important; }
+.latched .btnface, .latched .keyface { stroke: var(--lg-violet) !important; }
+.hit:focus-visible { outline-color: var(--lg-amber) !important; box-shadow: 0 0 0 6px var(--lg-ground) !important; }
+</style>
+</head>
+<body>
+<a class="skip" href="#content">本文へ</a>
+<div class="page">
+<header class="site"><a class="home" href="./" aria-current="page">LUMAGRAFT</a><nav><a href="../emu/">エミュレーター</a><a href="../install/">インストール</a><a href="../manual/ja/">マニュアル</a><a href="https://github.com/hacha/lumagraft">ソース</a><a href="../" lang="en" hreflang="en">English</a></nav></header>
+<main id="content" tabindex="-1"><h1>LUMAGRAFT</h1>
+<p class="lede">Lumagraft は、M-VAVE FM-1 をビデオシンセサイザーにするファームウェアです。小さなノードをつないだ鎖で映像をその場で組み立て、ノブと鍵盤で演奏します。映像は FM-1 の画面に出るほか、USB カメラとしてコンピューターに送られます。音は出ません。</p>
+<p>ライブコーディングのビデオシンセ <a href="https://hydra.ojack.xyz">hydra</a>（Olivia Jack 作）の強い影響を受けていて、ノードは hydra の関数にならっています。画面に出る名前は、フォークの <a href="https://github.com/hacha/hydra-synth">hacha/hydra-synth</a> にならっています。コードは書きません。鍵盤でノードを入れ、ノブで動かします。</p>
+<div class="figs"><figure class="shot"><img src="../manual/img/screen-playing.png" alt="演奏中の FM-1 の画面。青と橙の波が万華鏡のように折り返された映像の下に、鎖 osc、kaleid、noi、mod と、kaleid のノブ 3 つが並んでいる" loading="lazy"><figcaption>FM-1 の画面に映る Lumagraft</figcaption></figure></div>
+<p>これはバージョン 1.0.1 です。インストールは自己責任です。</p>
+<div class="callout"><p><strong>光の点滅:</strong> Lumagraft は、速く点滅する映像を作ることがあります。光過敏性てんかんのある人に影響することがあります。見る人に知らせて、注意して使ってください。ブラウザーで試すときも同じです。<a href="../manual/ja/#s7">くわしくはマニュアルへ</a>。</p></div>
+<ul><li><a href="../emu/">ブラウザーで試す</a>。画面と操作パネルがここで動くので、FM-1 がなくてもかまいません。</li><li>FM-1 を USB でつなぎ、Chrome か Edge から<a href="../install/">インストール</a>します。</li><li><a href="../manual/ja/">マニュアル</a>では、画面、操作、ノード、保存を説明しています。</li><li>コマンドラインでインストールするときは、<a href="../firmware/lumagraft-1.0.1.fwsc">lumagraft-1.0.1.fwsc をダウンロード</a>します。サブモジュールを含めたソースのフォルダーで、ファイルの場所を指定して <code>python3 base/tools/fm1_install.py lumagraft-1.0.1.fwsc</code> を実行します。mido と python-rtmidi が必要です。</li><li><a href="https://github.com/hacha/lumagraft">ソース</a>は GPL-3.0-only です。</li></ul>
+<h2 id="">できること</h2>
+<ul><li>41 種類のノード（SOURCE、GEOMETRY、COLOR、BLEND、MODULATE の 5 グループ）を、24 個までの鎖に組む。</li><li>4 つのバッファーを混ぜる。映像を自分自身に戻すこともできる。</li><li>段の列、LFO、引き金の鍵でノブを動かす。</li><li>ストロボ、フリーズ、グリッチなどのエフェクトをかける。</li><li>テンポをタップする。MIDI クロックに合わせることもできる。</li><li>組んだ内容を 4 つのスロットに保存する。</li></ul>
+<h2 id="">インストールの前に</h2>
+<p><strong>スロットの保存場所:</strong> Lumagraft がスロットを置く場所に、ほかのファームウェアがデータを保存していることがあります。その場合、片方で保存すると、もう片方のデータを上書きしてしまいます。スロットのバックアップは、まだできません。マニュアルの<a href="../manual/ja/#s14">スロット</a>を参照してください。</p>
+<p><strong>純正ファームウェアに戻す:</strong> M-VAVE からダウンロードしたファイルを使って、<a href="../install/">インストーラー</a>で戻せます。Lumagraft を入れた FM-1 ではまだ確かめていません。マニュアルの<a href="../manual/ja/#s15">困ったとき</a>を参照してください。</p>
+<h2 id="">クレジット</h2>
+<ul><li><a href="https://github.com/charlesvestal/fm1-base">fm1-base</a>（MPL-2.0）と felucca-bsp の上に作られていて、どちらも Leo Kuroshita（Hügelton Instruments）の Felucca に由来します。</li><li>ノードは、Olivia Jack と貢献者たちの <a href="https://github.com/hydra-synth/hydra">hydra</a> と、フォークの <a href="https://github.com/hacha/hydra-synth">hacha/hydra-synth</a> の関数にならっています。コードは使っていません。</li><li>Charles Vestal の fm1-base のテンプレートから始めました。テンプレートから取ったファイルは、MPL-2.0 の表記をそのまま残しています。</li><li>JPEG エンコーダーと USB カメラは、<a href="https://github.com/michaeljsmalley/synthesthetic">Synthesthetic</a>（GPL-3.0-only）に由来します。</li></ul>
+<p>M-VAVE と FM-1 はそれぞれの所有者の商標です。Lumagraft は M-VAVE とは関係ありません。</p>
+</main>
+</div>
+</body>
+</html>
